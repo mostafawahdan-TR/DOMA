@@ -42,7 +42,7 @@ const a=html.indexOf('/*V46-START*/'),b=html.indexOf('/*V46-END*/');
 eval(html.slice(a,b));const M=DOMA_MEM;
 const m=M.seedMemory();
 const r=m.requirements.find(x=>x.id==='REQ-LANG-001');
-check('single REQ-LANG-001',m.requirements.filter(x=>x.id==='REQ-LANG-001').length===1&&m.requirements.length===30);
+check('single REQ-LANG-001',m.requirements.filter(x=>x.id==='REQ-LANG-001').length===1&&m.requirements.length===31);
 check('still in_progress/reported',r.implementation_status==='in_progress'&&r.verification_status==='reported');
 check('linked V46.4',r.linked_releases.includes('V46.4'));
 check('v52 tests linked',r.tests.some(t=>t.id==='tests/v52.test.js'));
@@ -58,11 +58,11 @@ check('merge adds V46.4 link/test/evidence',mr.linked_releases.includes('V46.4')
 check('merge preserves owner title/status',mr.title==='OWNER TITLE KEEP'&&mr.verification_status==='reported');
 const merged2=M.migrate(JSON.parse(JSON.stringify(merged)));
 const mr2=merged2.requirements.find(x=>x.id==='REQ-LANG-001');
-check('merge idempotent',merged2.requirements.length===30&&mr2.evidence.length===mr.evidence.length&&mr2.tests.length===mr.tests.length);
+check('merge idempotent',merged2.requirements.length===31&&mr2.evidence.length===mr.evidence.length&&mr2.tests.length===mr.tests.length);
 /* save/reload */
 const backing={};const store={getItem:k=>backing[k]||null,setItem:(k,v)=>{backing[k]=v;}};
 M.saveMemory(merged,store);const re=M.loadMemory(store);
 check('reload keeps REQ-LANG-001 V46.4',re.requirements.find(x=>x.id==='REQ-LANG-001').linked_releases.includes('V46.4'));
-check('SW/DOMA_VERSION v52',html.includes('var DOMA_VERSION="v55"')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v55'));
+check('SW/DOMA_VERSION v52',html.includes('var DOMA_VERSION="v56"')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v56'));
 console.log('V52: '+pass+' PASS / '+fail+' FAIL');
 process.exit(fail?1:0);

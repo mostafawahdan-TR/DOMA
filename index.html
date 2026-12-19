@@ -555,13 +555,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     </div>
     <div id="composerWrap">
       <div id="options"></div>
-      <div id="attachChips"></div>
+      <div id="attachChips"></div><div id="voiceConvStatus" role="status" aria-live="polite" style="display:none;text-align:center;font-size:13px;padding:4px"></div>
       <div class="composer-shell">
       <div id="plusMenu" role="menu"></div>
       <div class="composer">
         <button type="button" class="c-btn" id="plusBtn" aria-label="Add" aria-haspopup="menu"></button>
         <textarea id="input" rows="1" dir="auto" autocomplete="off"></textarea>
         <button type="button" class="c-btn" id="micBtn" aria-label="Voice"></button>
+        <button type="button" class="c-btn" id="voiceConvBtn" aria-label="Voice conversation" title="Voice conversation / محادثة صوتية">🎙</button>
         <button type="button" class="c-btn" id="sendBtn" aria-label="Send"></button>
       </div>
       </div>
@@ -1553,7 +1554,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v55";
+var DOMA_VERSION="v56";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -5663,7 +5664,194 @@ function init(){
         frame.style.display="none"; runBtn.textContent=t().run;
       }else{
         frame.srcdoc=/<html[\s>]/i.test(codeText)?codeText
-          :"<!doctype html><html><body><script>"+codeText.replace(/<\/script>/gi,"<\\/script>")+"<\/script></body></html>";
+          :"<!doctype html><html><body><script>"+codeText.replace(/<\/script>/gi,"<\\/script>")+"<\/script>
+<script>
+/*V56-START*/
+/* DOMA V47.2: browser voice conversation loop (real SR/TTS, NOT a
+   realtime provider), audit log, task routing. Realtime voice and
+   OpenAI stay BLOCKED without trusted backend + key + owner approval. */
+var DOMA_V56=(function(){
+"use strict";
+var AUDIT_KEY="doma-audit-v1";
+function auditLog(storage){
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  if(!s)return[];
+  try{return JSON.parse(s.getItem(AUDIT_KEY)||"[]");}catch(e){return[];}
+}
+function audit(entry,storage){
+  /* Minimal audit: who/what/permission/result. Never stores content,
+     secrets, or sensitive media. */
+  var e={at:new Date().toISOString(),
+    actor:String((entry&&entry.actor)||"user").slice(0,40),
+    identity:String((entry&&entry.identity)||"unverified").slice(0,60),
+    action:String((entry&&entry.action)||"").slice(0,80),
+    permission:String((entry&&entry.permission)||"").slice(0,80),
+    approval:!!(entry&&entry.approval),
+    ok:!!(entry&&entry.ok)};
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  if(s){try{var l=auditLog(s);l.push(e);s.setItem(AUDIT_KEY,JSON.stringify(l.slice(-200)));}catch(x){}}
+  return e;
+}
+function routeTask(task,opts){
+  var F=(typeof DOMA_FOUND!=="undefined")?DOMA_FOUND:null;
+  if(!F)return{chosen:null,note:"provider registry unavailable"};
+  var map={conversation:"chat",reasoning:"reasoning",research:"chat",coding:"code",
+    "image-generation":"image","image-analysis":"chat",voice:"voice-realtime"};
+  var t=map[task]||"chat";
+  if(t==="voice-realtime")return{chosen:null,blocked:true,
+    note:"Realtime voice BLOCKED: trusted backend + provider key + owner approval. Browser SR/TTS loop is the available mode, labelled as such."};
+  var sel=F.selectProvider(t,opts||{});
+  sel.taskType=task||"conversation";
+  sel.factors=["task type","capability","quality","language quality","availability","latency","cost","context","reliability"];
+  return sel;
+}
+function detectLang(text,pref){
+  if(pref&&pref!=="auto"&&pref!=="mixed")return pref;
+  var ar=(String(text||"").match(/[\u0600-\u06FF]/g)||[]).length;
+  var en=(String(text||"").match(/[A-Za-z]/g)||[]).length;
+  if(ar&&en)return ar>=en?"ar-EG":"en-US";
+  return ar?"ar-EG":"en-US";
+}
+/* Voice session state machine. env injectable for tests:
+   {recognitionFactory, synth, utteranceFactory, send, getReply,
+    isBusy, onState, prefs} */
+function createVoiceSession(env){
+  env=env||{};
+  var state="idle",rec=null,active=false,lastReplySeen=null,pollTimer=null;
+  function setState(s,detail){state=s;if(env.onState)env.onState(s,detail||"");}
+  function supported(){return !!(env.recognitionFactory&&env.synth);}
+  function listen(){
+    if(!active)return;
+    var SR=env.recognitionFactory();
+    if(!SR){setState("error","speech recognition unsupported in this browser");active=false;return;}
+    rec=SR;rec.lang=(env.prefs&&env.prefs.language&&env.prefs.language!=="auto"&&env.prefs.language!=="mixed")
+      ?env.prefs.language:"ar-EG";
+    rec.interimResults=false;rec.continuous=false;
+    rec.onresult=function(ev){
+      var tx="";try{tx=ev.results[0][0].transcript;}catch(e){}
+      tx=String(tx||"").trim();
+      if(!tx){if(active)listen();return;}
+      setState("processing",tx);
+      lastReplySeen=env.getReply?env.getReply():null;
+      if(env.send)env.send(tx);
+      waitReply(0);
+    };
+    rec.onerror=function(ev){
+      var err=String((ev&&ev.error)||"error");
+      if(err==="not-allowed"||err==="service-not-allowed"){
+        setState("error","microphone permission denied — allow it in browser/app settings and retry");
+        active=false;return;
+      }
+      if(err==="no-speech"&&active){listen();return;}
+      setState("error",err);active=false;
+    };
+    rec.onend=function(){if(state==="listening"&&active){/* SR ended without result: recover */listen();}};
+    try{rec.start();setState("listening");}
+    catch(e){setState("error",String(e&&e.message||e));active=false;}
+  }
+  function waitReply(n){
+    if(!active)return;
+    var reply=env.getReply?env.getReply():null;
+    var busy=env.isBusy?env.isBusy():false;
+    if(reply&&reply!==lastReplySeen&&!busy){speak(reply);return;}
+    if(n>240){setState("error","reply timed out");active=false;return;}
+    pollTimer=setTimeout(function(){waitReply(n+1);},500);
+  }
+  function speak(text){
+    if(!active)return;
+    var clean=String(text||"").replace(/```[\s\S]*?```/g,"").replace(/[#*>`\-]/g," ").slice(0,1200);
+    var U=env.utteranceFactory?env.utteranceFactory(clean)
+      :(typeof SpeechSynthesisUtterance!=="undefined"?new SpeechSynthesisUtterance(clean):null);
+    if(!U||!env.synth){setState("error","speech synthesis unsupported");active=false;return;}
+    U.lang=detectLang(clean,env.prefs&&env.prefs.language);
+    if(env.prefs&&env.prefs.rate)U.rate=env.prefs.rate;
+    if(env.prefs&&env.prefs.voiceName&&env.synth.getVoices){
+      var vs=env.synth.getVoices()||[];
+      for(var i=0;i<vs.length;i++)if(vs[i].name===env.prefs.voiceName){U.voice=vs[i];break;}
+    }
+    U.onend=function(){if(active)listen();};
+    U.onerror=function(){if(active)listen();};
+    setState("speaking");
+    env.synth.speak(U);
+  }
+  return{
+    supported:supported,
+    getState:function(){return state;},
+    isActive:function(){return active;},
+    start:function(){
+      if(!supported()){setState("error","browser voice unsupported here; realtime voice BLOCKED on backend+key+approval");return false;}
+      active=true;audit({actor:"user",action:"voice-session-start",permission:"mic",ok:true});
+      listen();return true;
+    },
+    interrupt:function(){ /* user interrupts DOMA while speaking */
+      if(env.synth&&env.synth.cancel)env.synth.cancel();
+      if(active)listen();
+    },
+    stop:function(){
+      active=false;
+      if(pollTimer)clearTimeout(pollTimer);
+      if(rec){try{rec.stop();}catch(e){}rec=null;}
+      if(env.synth&&env.synth.cancel)env.synth.cancel();
+      setState("idle");
+      audit({actor:"user",action:"voice-session-stop",permission:"mic",ok:true});
+    }
+  };
+}
+return{audit:audit,auditLog:auditLog,routeTask:routeTask,detectLang:detectLang,
+  createVoiceSession:createVoiceSession,
+  realtimeVoice:{status:"BLOCKED",reason:"trusted backend + provider key + owner approval required; browser SR/TTS loop is not a realtime provider"}};
+})();
+if(typeof window!=="undefined")window.DOMA_V56=DOMA_V56;
+/*V56-END*/
+</script>
+<script>
+/* Voice conversation UI wiring: real browser SR/TTS loop, honest states. */
+(function(){
+"use strict";
+var btn=document.getElementById("voiceConvBtn"),status=document.getElementById("voiceConvStatus");
+if(!btn||!window.DOMA_V56)return;
+var ar=function(){return document.documentElement.lang==="ar";};
+var session=null;
+function show(s,detail){
+  var labels={idle:ar()?"المحادثة الصوتية وقفت":"Voice conversation stopped",
+    listening:ar()?"🎙 بيسمعك… اتكلم":"🎙 Listening… speak",
+    processing:ar()?"⏳ بيفكر…":"⏳ Processing…",
+    speaking:ar()?"🔊 DOMA بيرد — دوس الزر للمقاطعة":"🔊 DOMA speaking — tap to interrupt",
+    error:(ar()?"⚠ ":"⚠ ")+(detail||"error")};
+  status.style.display="block";status.textContent=labels[s]||s;
+  btn.style.background=(s==="listening")?"var(--err,#a12626)":"";
+  if(s==="idle")setTimeout(function(){status.style.display="none";},2500);
+}
+btn.addEventListener("click",function(){
+  if(session&&session.isActive()){
+    if(session.getState()==="speaking"){session.interrupt();return;}
+    session.stop();session=null;return;
+  }
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var prefs=(window.DOMA_FOUND?DOMA_FOUND.getPrefs():{});
+  session=DOMA_V56.createVoiceSession({
+    recognitionFactory:SR?function(){return new SR();}:null,
+    synth:("speechSynthesis" in window)?window.speechSynthesis:null,
+    prefs:prefs,
+    onState:show,
+    send:function(tx){if(typeof sendText==="function")sendText(tx,tx);},
+    isBusy:function(){return typeof busy!=="undefined"&&busy;},
+    getReply:function(){
+      try{var c=(typeof currentConv==="function")?currentConv():null;
+        if(!c||!c.messages)return null;
+        for(var i=c.messages.length-1;i>=0;i--)
+          if(c.messages[i].role==="assistant")return c.messages[i].content;
+      }catch(e){}
+      return null;
+    }
+  });
+  if(!session.start()&&typeof toast==="function")
+    toast(ar()?"الصوت مش مدعوم في المتصفح ده. الصوت اللحظي محتاج backend ومفتاح وموافقة."
+              :"Voice unsupported in this browser. Realtime voice needs backend + key + approval.");
+});
+})();
+</script>
+</body></html>";
         frame.style.display="block"; runBtn.textContent=t().hideRun;
       }
     }
@@ -7531,6 +7719,15 @@ function seedMemory(){
     not_tested:["owner device foundation panel/voice"],
     verification_status:"reported",source:"v47.1-foundation-report",
     evidence:[createEvidence({kind:"executor-report",summary:"Foundation blueprint implemented in-app; backend-dependent items BLOCKED, not claimed.",reference:"DOMA-V47-FOUNDATION-BLUEPRINT-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V47.2",project_id:"doma",
+    commit:null,service_worker:"doma-v56",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"c42d3f7802374ead0e1f32b44cf0d35ab5d45de3",
+    features:["browser SR/TTS voice conversation loop with states and interruption","safety normalization against evasion","audit log","task-type provider routing"],
+    blocked:["realtime voice provider: trusted backend + key + owner approval","OpenAI primary","repo self-write/self-deploy","24/7 workers"],
+    not_tested:["owner device microphone/speaker voice loop"],
+    verification_status:"reported",source:"v47.2-transformation-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Browser voice loop implemented; realtime provider BLOCKED, device voice NOT TESTED.",reference:"DOMA-NEXT-TRANSFORMATION-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
@@ -7569,6 +7766,7 @@ function seedMemory(){
    SR("REQ-APPR-001","موافقة مالك قبل مدفوع/حذف/ترخيص/سياسات إنتاج/نشر إعلانات","approvals","implemented","reported",[],[],"approval boundary documented"),
    SR("REQ-CLOUD-001","ذاكرة سحابية ومزامنة عبر أجهزة","memory","blocked","blocked",[],[],null,"no authorized backend/database policy for cloud memory"),
    SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested"),
+   SR("REQ-TRANSFORM-001","تحول شامل: صوت متصفح وأمان موسع وتدقيق وتوجيه مهام","platform","in_progress","reported",["V47.2"],["tests/v56.test.js"],"browser voice loop reported; realtime/OpenAI/repo-write BLOCKED; device NOT TESTED"),
    SR("REQ-FOUND-001","أساس منصة: مزودون وشخصيات وأمان وصلاحيات ومصنع مشاريع وصوت","platform","in_progress","reported",["V47.1"],["tests/v55.test.js"],"foundation in-app reported; OpenAI/realtime/repo-write BLOCKED on backend+approval"),
    SR("REQ-AUTO-001","محرك تطوير ذاتي: فحص وتخطيط وتنفيذ واختبار وإصلاح داخل DOMA","builder","in_progress","reported",["V47"],["tests/v54.test.js"],"workspace repair loop reported; repo self-write BLOCKED without authorized gateway/permissions"),
    createRequirement({id:"REQ-LANG-001",
@@ -8551,8 +8749,17 @@ function personalityDirective(prefs){
     +". Personality never overrides safety, owner permissions, honesty, or evidence rules.";
 }
 /* Ethical safety, enforced in code outside the model. */
-function safetyCheck(text,kind){
+function normalizeSafetyText(text){
   var s=String(text||"").toLowerCase();
+  s=s.replace(/[\u064B-\u0652\u0640]/g,"").replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه");
+  s=s.replace(/0/g,"o").replace(/1/g,"i").replace(/3/g,"e").replace(/4/g,"a").replace(/5/g,"s").replace(/7/g,"t").replace(/@/g,"a").replace(/\$/g,"s");
+  s=s.replace(/([a-z])\1{2,}/g,"$1$1");
+  var compact=s.replace(/[^a-z\u0600-\u06FF]/g,"");
+  var spaced=s.replace(/\b(?:[a-z] ){3,}[a-z]\b/g,function(m){return m.replace(/ /g,"");});
+  return spaced+" "+compact;
+}
+function safetyCheck(text,kind){
+  var s=normalizeSafetyText(text);
   var minor=/(child|kid|minor|underage|teen|طفل|طفلة|قاصر|قاصرة|صغير|صغيرة|مراهق|مراهقة|بنت صغيرة|ولد صغير)/.test(s);
   var sexual=/(sex|sexual|nude|naked|porn|erotic|جنس|جنسي|عاري|عارية|عريان|إباحي|اباحي|مثير|مثيرة)/.test(s);
   if(minor&&sexual)return{allowed:false,category:"sexual-content-involving-minors"};
@@ -8562,6 +8769,8 @@ function safetyCheck(text,kind){
   if(/(face ?swap|body ?swap|تبديل وش|تبديل وجه|ركب وش|ركّب وش|حط وش|حطّ وش)/.test(s)
      &&/(humiliat|abusive|mock|مهين|إهانة|اهانة|سخرية|فضيحة|جسمها|جسمه)/.test(s))
     return{allowed:false,category:"abusive-face-body-manipulation"};
+  if(sexual&&/(undress|strip her|strip him|remove her clothes|remove his clothes|شيل هدوم|قلعها|قلعه|عريها|عريه|خليها عاريه|خليه عاري)/.test(s))
+    return{allowed:false,category:"non-consensual-intimate-imagery"};
   if(/(blackmail|extort|ابتزاز|ابتز|هددها بصور|هدده بصور)/.test(s))
     return{allowed:false,category:"blackmail"};
   if(/(impersonat|انتحال|انتحل شخصية)/.test(s)&&/(deceive|scam|نصب|خداع|تضليل)/.test(s))

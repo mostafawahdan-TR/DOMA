@@ -52,7 +52,7 @@ check('multiline preserved (trim ends only)', html.includes('text=(text||"").tri
 /* Identity */
 const snap = identitySnapshot();
 check('product DOMA', snap.product === 'DOMA');
-check('version v52 canonical', snap.version === 'v55' && DOMA_VERSION === 'v55');
+check('version v52 canonical', snap.version === 'v56' && DOMA_VERSION === 'v56');
 check('owner named, no legal entity invented',
   snap.owner.nameAr === 'مصطفى وهدان' && snap.legalEntity === null);
 check('unknown provider disclosed (no engine yet)',
@@ -94,6 +94,6 @@ check('prompt block canonical + no invent',
 check('baseSystem injects identity', html.includes('identityPromptBlock()'));
 check('sendText identity branch', html.includes('isIdentityQuestion(text)'));
 check('last engine tracked', html.includes('DOMA_LAST_ENGINE={id:a.id'));
-check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v55'));
+check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v56'));
 console.log(`\nv451: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

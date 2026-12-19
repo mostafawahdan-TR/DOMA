@@ -22,19 +22,25 @@
 ## Current state (2026-12-19)
 - Phase 1+2 published 2026-12-19 (commit fac5c0ae), verified live.
 - Phase 3 published 2026-12-19 after the owner approved the fastest one-link
-  route; Supabase tables/grants live, anon access denied. Real email-code
-  sign-in and cross-device sync still need the owner's phone test.
+  route; Supabase tables/grants live, anon access denied. REAL magic-link
+  sign-in verified on the owner's phone 2026-12-19 15:56 and Sync now returned
+  'Synced ✓' 15:58. Cross-device pull still untested.
+- Engines update published 2026-12-19 (commit f3f700b, cache doma-v11): smart
+  routing, engine health memory with 90s cooldown, XLSX/PPTX reading on-device.
+  Free vision failed testing, so image understanding is not claimed.
 - Never send users to GitHub ZIP/source downloads: ordinary users expect one
   link that opens/installs the app. The install guide's ZIP button was removed.
 - Publishing = upload changed `index.html` + `sw.js` (+ these three docs) to the
   repo, then verify the live link and cache version bump.
 
 ## Next logical step
-Owner tests real email-code sign-in on the official link. If the code email
-does not arrive (Supabase built-in email is very limited), add Google sign-in
-and/or custom SMTP before public launch. Then Phase 4: backend multi-model
-routing with protected keys and server-side usage/cost limits.
+Owner pastes the final review prompt to OpenAI/ChatGPT and brings back the reply
+for Juno to implement what is correct and flag what is wrong. Before public
+launch: Google sign-in and/or custom SMTP (built-in email rate limit is real).
+Then Phase 4: backend multi-model routing with protected keys and server-side
+usage/cost limits. Owner chose engines/capabilities before Google sign-in.
 
 ## Response format for development work (owner request)
-1. Current state 2. Proposed improvement 3. Implementation 4. Files
-5. Cost 6. Risks 7. Result 8. Next step — simple, practical language.
+12-part format (2026 directive): current state, objective, technical analysis,
+proposed solution, implementation, modified files, cost, security/risks, tests,
+final result, deployment status, next step — simple, practical language.

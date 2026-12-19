@@ -1329,7 +1329,8 @@ function baseSystem(){
     +"Reply in the user's language; Egyptian Arabic dialect gets Egyptian dialect. Result first, direct and decisive, no long introductions, no repeating the question, no generic praise or excessive disclaimers. "
     +"Never invent numbers, dates, prices or sources: if you don't know, say so plainly. "
     +"Use clean Markdown: short headings, bold key points, lists when they help. "
-    +"UNDERSTAND, EXECUTE, VERIFY, DELIVER. The user should not have to do your work for you.";
+    +"UNDERSTAND, EXECUTE, VERIFY, DELIVER. The user should not have to do your work for you."
+    +(function(){try{var m=JSON.parse(localStorage.getItem("doma-memory")||"[]");return m.length?"\nUser-approved memory (use when relevant): "+m.join(" | "):"";}catch(e){return "";}})();
 }
 function systemFor(mode){
   var base=baseSystem()+"\n";
@@ -2098,6 +2099,16 @@ function sendText(text,displayText){
   if(intent.mode==="images"){mode="images";imgMode=intent.imgMode;
     if(intent.followUp){var pc=currentConv();if(pc){for(var i=pc.messages.length-1;i>=0;i--){if(pc.messages[i].role==="user"&&/(صورة|صوره|image|picture)/.test(pc.messages[i].content)){text=pc.messages[i].content;break;}}}}}
   else if(mode==="chat")mode=intent.mode;
+  var memMatch=text.match(/^(افتكر|تذكر|احفظ|remember)(\s+إن|\s+ان|\s+that)?\s+(.+)$/i);
+  if(memMatch){try{var mm=JSON.parse(localStorage.getItem("doma-memory")||"[]");mm.push(memMatch[3].trim());localStorage.setItem("doma-memory",JSON.stringify(mm.slice(-50)));}catch(e){}
+    var mc=ensureConv(text,mode);mc.messages.push({role:"user",content:text,display:text});
+    mc.messages.push({role:"assistant",content:isAr()?"حفظتها ✓ هافتكرها في كلامنا الجاي. لو عايز تمسحها قول: امسح ذاكرتك":"Saved ✓ I will remember it. Say: forget my memory, to clear it."});
+    save();renderHistory();renderThread();return;}
+  if(/^(امسح ذاكرتك|انسى ذاكرتك|forget my memory|clear memory)$/i.test(text.trim())){
+    try{localStorage.removeItem("doma-memory");}catch(e){}
+    var fc=ensureConv(text,mode);fc.messages.push({role:"user",content:text,display:text});
+    fc.messages.push({role:"assistant",content:isAr()?"مسحت الذاكرة ✓":"Memory cleared ✓"});
+    save();renderHistory();renderThread();return;}
   var conv=ensureConv(text,mode);
   conv.mode=mode;
   conv.messages.push({role:"user",content:text,display:displayText||text});

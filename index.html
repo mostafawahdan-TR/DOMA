@@ -1507,8 +1507,7 @@ function renderEmpty(){
   $("empty").innerHTML=mascotHtml()
     +"<h1>"+esc(title)+"</h1><p>"+esc(sub)+"</p>"
     +(installed
-      ?'<div class="installed-note">'+icon("check",17)
-        +"<span>DOMA متثبّت على جهازك ✓ — DOMA is installed</span></div>"
+      ?"" /* already installed: no install banner on the home screen */
       :'<div class="install-cta-wrap">'
         +'<button type="button" class="install-cta" id="homeInstall">'
         +icon("download",22)
@@ -1578,13 +1577,12 @@ function renderNav(){
   }).join("");
   $("drawerShare").innerHTML=icon("share",21)+"<span>"
     +esc(isAr()?"شارك DOMA":"Share DOMA")+"</span>";
-  $("drawerInstall").innerHTML=icon(isStandaloneApp()?"check":"download",21)
+  $("drawerInstall").style.display=isStandaloneApp()?"none":"";
+  $("drawerInstall").innerHTML=icon("download",21)
     +'<span class="install-txt"><b>'
-    +(isStandaloneApp()?"DOMA متثبّت على جهازك ✓ — DOMA is installed"
-                       :"نزّل DOMA كتطبيق — Download DOMA app")
+    +"نزّل DOMA كتطبيق — Download DOMA app"
     +"</b><small>"
-    +(isStandaloneApp()?"شاركه مع غيرك — Share it with others"
-                       :"مجاني · Free — على التليفون والكمبيوتر · phone &amp; computer")
+    +"مجاني · Free — على التليفون والكمبيوتر · phone &amp; computer"
     +"</small></span>";
 }
 function plusItem(act,ic,label,active){

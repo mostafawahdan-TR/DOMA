@@ -61,3 +61,6 @@ Not yet verified on the owner's real phone — owner review pending.
 - Engine health memory on-device: success rate + latency order the fallbacks; a failed engine cools down for 90s instead of wasting time on every message.
 - New readable attachments: Excel (.xlsx, up to 10 sheets) and PowerPoint (.pptx, up to 60 slides), read on-device like PDF/DOCX.
 - Tested: JS syntax of all script blocks; PPTX text-extraction pattern. Real-device file test pending owner. Free vision test failed on both free providers (503/400), so image understanding is NOT claimed.
+
+## 2026-12-19 — No install banner when already installed
+- Owner feedback: opening the installed app showed a big "DOMA is installed" banner every time. Removed: home screen and drawer show no install UI when running as the installed app; the gold download button still shows for new visitors in the browser. sw cache doma-v12.

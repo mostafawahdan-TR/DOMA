@@ -1381,8 +1381,9 @@ function detectIntent(text){
   var negative=/(مش عجب|مش عاجب|مش حلو|وحشة|وحشه|سيئة|غلط|مش فاهم|don't like|do not like|not good|bad image|wrong)/.test(s);
   var imageAsk=/(اعمل|اعملي|ولّد|ولد|ارسم|صمم|هات|جيب|دور|ابحث|عايز|عاوز|طالب|make|generate|draw|create|find|search).{0,24}(صورة|صور|ثمبنيل|thumbnail|image|picture|photo)/.test(s)
     ||/(^|\s)صورة\s+(ل|عن)/.test(s)||/image of|picture of/.test(s);
+  if(/(فين|وين|where).{0,12}(الصورة|الصوره|picture|image)/.test(s))return{mode:"images",imgMode:"find",followUp:true};
   if(imageAsk&&!negative){
-    var find=/(دور|هات|جيب|ابحث|حقيقية|حقيقيه|find|search|real)/.test(s)&&!/(اعمل|ولّد|ولد|ارسم|generate|draw|create)/.test(s);
+    var find=!/(اعمل|ولّد|ولد|ارسم|صمم|generate|draw|create|design)/.test(s);
     return{mode:"images",imgMode:find?"find":"gen"};
   }
   if(/(ابحث|دور على|دور لي|بحث عن|مصادر|لينكات|search for|look up|sources)/.test(s))return{mode:"search"};
@@ -2089,11 +2090,10 @@ function sendText(text,displayText){
   text=(text||"").trim();
   if(!text||busy)return;
   var mode=S.mode, imgMode=S.imgMode;
-  if(mode==="chat"){
-    var intent=detectIntent(text);
-    mode=intent.mode;
-    if(intent.imgMode)imgMode=intent.imgMode;
-  }
+  var intent=detectIntent(text);
+  if(intent.mode==="images"){mode="images";imgMode=intent.imgMode;
+    if(intent.followUp){var pc=currentConv();if(pc){for(var i=pc.messages.length-1;i>=0;i--){if(pc.messages[i].role==="user"&&/(صورة|صوره|image|picture)/.test(pc.messages[i].content)){text=pc.messages[i].content;break;}}}}}
+  else if(mode==="chat")mode=intent.mode;
   var conv=ensureConv(text,mode);
   conv.mode=mode;
   conv.messages.push({role:"user",content:text,display:displayText||text});

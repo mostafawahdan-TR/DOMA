@@ -1402,7 +1402,7 @@ function detectIntent(text){
 function imageSubject(text){
   var s=text.trim()
     .replace(/^(من فضلك|لو سمحت|please)\s+/i,"")
-    .replace(/^(انا|أنا|احنا|إحنا)\s+/i,\"\")
+    .replace(/^(انا|أنا|احنا|إحنا)\s+/i,"")
     .replace(/^(اعمل|اعملي|ولّد|ولد|ارسم|صمم|هات|جيب|دور|ابحث|عايز|عاوز|طالب|make|generate|draw|create|find|search)(\s+لي|\s+me)?\s+/i,"")
     .replace(/^(صورة|صور|ثمبنيل|an?\s+image|image|picture|photo|thumbnail)\s+(ل|عن|of|for)?\s*/i,"")
     .trim();

@@ -2388,7 +2388,7 @@ function startInstall(btn){
   }catch(e){restore();openInstallGuide();}
 }
 function isStandaloneApp(){
-  return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)
+  return !!window.DomaNative||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)
     ||navigator.standalone===true;
 }
 function guidePlatform(){

@@ -1385,7 +1385,7 @@ function detectIntent(text){
   var s=text.toLowerCase();
   var negative=/(مش عجب|مش عاجب|مش حلو|وحشة|وحشه|سيئة|غلط|مش فاهم|don't like|do not like|not good|bad image|wrong)/.test(s);
   var imageAsk=/(اعمل|اعملي|ولّد|ولد|ارسم|صمم|هات|جيب|دور|ابحث|عايز|عاوز|طالب|make|generate|draw|create|find|search).{0,24}(صورة|صور|ثمبنيل|thumbnail|image|picture|photo)/.test(s)
-    ||/(^|\s)صورة\s+(ل|عن)/.test(s)||/image of|picture of/.test(s);
+    ||/^\s*(صورة|صوره)\s+\S/.test(s)||/(^|\s)صورة\s+(ل|عن)/.test(s)||/image of|picture of/.test(s);
   if(/(فين|وين|where).{0,12}(الصورة|الصوره|picture|image)/.test(s))return{mode:"images",imgMode:"find",followUp:true};
   if(imageAsk&&!negative){
     var find=!/(اعمل|ولّد|ولد|ارسم|صمم|generate|draw|create|design)/.test(s);
@@ -1402,6 +1402,7 @@ function detectIntent(text){
 function imageSubject(text){
   var s=text.trim()
     .replace(/^(من فضلك|لو سمحت|please)\s+/i,"")
+    .replace(/^(انا|أنا|احنا|إحنا)\s+/i,\"\")
     .replace(/^(اعمل|اعملي|ولّد|ولد|ارسم|صمم|هات|جيب|دور|ابحث|عايز|عاوز|طالب|make|generate|draw|create|find|search)(\s+لي|\s+me)?\s+/i,"")
     .replace(/^(صورة|صور|ثمبنيل|an?\s+image|image|picture|photo|thumbnail)\s+(ل|عن|of|for)?\s*/i,"")
     .trim();

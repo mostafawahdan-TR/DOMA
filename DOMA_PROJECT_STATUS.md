@@ -21,7 +21,7 @@ Last updated: 2026-12-19
 - PWA install with gold bilingual download button, share button, animated mascot.
 - Markdown with tables and code blocks; HTML/JS preview in a sandboxed iframe.
 
-## Implemented locally, not yet deployed (Phase 1+2, awaiting owner approval)
+## Phase 1+2 — published 2026-12-19 (commit fac5c0ae, owner approved, live verified)
 - Service worker caches only same-origin app files; old caches deleted on update.
 - Clear warning when device storage for history is full (was silent failure).
 - Rename conversations, archive/unarchive with separate Archived section.
@@ -43,8 +43,8 @@ reinvesting in updates/development, so the product keeps improving stage by stag
 No payments or recurring costs are activated without owner approval.
 
 ## Roadmap
-1. Audit + stability — done locally, awaiting publish approval.
-2. Chat/conversation management — done locally, awaiting publish approval.
+1. Audit + stability — published 2026-12-19.
+2. Chat/conversation management — published 2026-12-19.
 3. Secure backend + user accounts (evaluate Supabase / Cloudflare free tiers first).
 4. Multi-model integration through the backend with protected keys.
 5. Web research, image understanding, document analysis.

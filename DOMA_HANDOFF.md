@@ -21,12 +21,12 @@
 
 ## Current state (2026-12-19)
 - Live site verified byte-identical to the local repo copy.
-- Phase 1+2 implemented and tested locally; awaiting owner approval to publish.
+- Phase 1+2 published 2026-12-19 (commit fac5c0ae) and verified live; owner phone check pending.
 - Publishing = upload changed `index.html` + `sw.js` (+ these three docs) to the
   repo, then verify the live link and cache version bump.
 
 ## Next logical step
-After Phase 1+2 is published and owner-verified on his phone:
+After owner verifies Phase 1+2 on his phone:
 Phase 3 design — secure backend + accounts. Evaluate Supabase and Cloudflare
 free tiers (auth, Postgres, row-level security, Workers) with real current
 limits/prices checked at that time; present options and costs to the owner

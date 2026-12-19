@@ -1,6 +1,6 @@
 # DOMA — Changelog
 
-## Unreleased (local, awaiting owner approval to publish) — 2026-12-19
+## Phase 1+2 — published 2026-12-19 (commit fac5c0ae, live verified)
 Phase 1 (stability/security):
 - `sw.js` rewritten (cache `doma-v7`): caches only same-origin app files,
   never cross-origin API/search/image responses; deletes old caches on activate;

@@ -2573,8 +2573,9 @@ function bindAccountSettings(){
     fetchTimeout(SUPABASE_URL+"/auth/v1/otp?redirect_to="+encodeURIComponent(DOMA_URL),{method:"POST",headers:authHeaders(),
       body:JSON.stringify({email:email,create_user:true})},20000)
     .then(function(r){
-      toast(r.ok?(ar?"لينك الدخول اتبعت على إيميلك ✓ افتح الإيميل ودوس Sign in":"Sign-in link sent ✓ Open your email and tap Sign in")
-                :(ar?"ما قدرناش نبعت لينك الدخول، جرّب تاني":"Could not send the sign-in link, try again"));
+      if(r.ok) toast(ar?"لينك الدخول اتبعت على إيميلك ✓ افتح الإيميل ودوس Sign in":"Sign-in link sent ✓ Open your email and tap Sign in");
+      else if(r.status===429) toast(ar?"وصلنا لحد الإيميلات المجانية دلوقتي، استنى شوية وجرّب تاني":"Free email limit reached for now — wait a bit and try again");
+      else toast(ar?"ما قدرناش نبعت لينك الدخول، جرّب تاني":"Could not send the sign-in link, try again");
     }).catch(function(){ toast(ar?"مفيش اتصال دلوقتي":"No connection right now"); });
   });
   if(verify) verify.addEventListener("click",function(){

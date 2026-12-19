@@ -804,8 +804,8 @@ function mdInline(s){
   s = s.replace(/`([^`]+)`/g,"<code>$1</code>");
   s = s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
   s = s.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
-  s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
-  s = s.replace(/(^|\s)(https?:\/\/[^\s<]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  s = s.replace(/(^|\s)(https?:\/\/[^\s<]+)/g,'$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
   return s;
 }
 function renderMarkdown(text){
@@ -1224,7 +1224,7 @@ function quickLinksHtml(q){
   ];
   return '<div class="quick-links"><span style="font-size:12.5px;color:var(--dim2);font-weight:600">'
     +esc(t().searchOn)+"</span>"
-    +links.map(function(l){return '<a href="'+l[1]+'" target="_blank" rel="noopener">'+esc(l[0])+" ↗</a>";}).join("")
+    +links.map(function(l){return '<a href="'+l[1]+'" target="_blank" rel="noopener noreferrer">'+esc(l[0])+" ↗</a>";}).join("")
     +"</div>";
 }
 function sourcesHtml(sources){
@@ -1233,7 +1233,7 @@ function sourcesHtml(sources){
     +'<div class="src-grid">'
     +sources.map(function(s,i){
       var host="";try{host=new URL(s.url).hostname;}catch(e){host=s.url;}
-      return '<a class="src-card" href="'+esc(s.url)+'" target="_blank" rel="noopener">'
+      return '<a class="src-card" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'
         +'<span class="sn">['+(i+1)+"] "+esc(s.source||host)+"</span>"
         +'<div class="st">'+esc(s.title)+"</div>"
         +(s.desc?'<div class="sd">'+esc(s.desc)+"</div>":"")
@@ -1282,7 +1282,7 @@ function booksHtml(books){
       +'<div><div class="bt">'+esc(b.title)+"</div>"
       +'<div class="bm">'+(b.author?esc(t().bookBy)+" "+esc(b.author):"")
       +(b.year?" · "+esc(String(b.year)):"")+" · "+esc(b.source)+"</div>"
-      +'<div class="ba"><a href="'+esc(b.url)+'" target="_blank" rel="noopener">'+esc(t().readBook)+" ↗</a></div>"
+      +'<div class="ba"><a href="'+esc(b.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t().readBook)+" ↗</a></div>"
       +"</div></div>";
   }).join("")+"</div>";
 }
@@ -1347,12 +1347,12 @@ function findRealImages(q){
 function imagesGridHtml(images){
   if(!images||!images.length)return "";
   return '<div class="img-grid">'+images.map(function(im){
-    return '<div class="img-card"><a href="'+esc(im.page||im.full)+'" target="_blank" rel="noopener">'
+    return '<div class="img-card"><a href="'+esc(im.page||im.full)+'" target="_blank" rel="noopener noreferrer">'
       +'<img src="'+esc(im.thumb)+'" alt="'+esc(im.title)+'" loading="lazy"></a>'
       +'<div class="ic-body"><div class="ic-title">'+esc(im.title)+"</div>"
       +"<div>"+esc(im.source||"")+"</div>"
-      +'<div class="ic-actions"><a href="'+esc(im.page||im.full)+'" target="_blank" rel="noopener">'
-      +esc(t().openSource)+' ↗</a><a href="'+esc(im.full)+'" target="_blank" rel="noopener" download>'
+      +'<div class="ic-actions"><a href="'+esc(im.page||im.full)+'" target="_blank" rel="noopener noreferrer">'
+      +esc(t().openSource)+' ↗</a><a href="'+esc(im.full)+'" target="_blank" rel="noopener noreferrer" download>'
       +esc(t().downloadImg)+"</a></div></div></div>";
   }).join("")+"</div>";
 }
@@ -1524,7 +1524,7 @@ function assistantExtrasHtml(msg){
   var h="";
   if(msg.genImage&&msg.genImage.url){
     h+='<img class="gen-img" src="'+esc(msg.genImage.url)+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy">'
-      +'<div class="quick-links"><a href="'+esc(msg.genImage.url)+'" target="_blank" rel="noopener" download>'
+      +'<div class="quick-links"><a href="'+esc(msg.genImage.url)+'" target="_blank" rel="noopener noreferrer" download>'
       +esc(t().downloadImg)+' ↓</a></div>'
       +(msg.genImage.prompt?'<p style="font-size:12px;color:var(--dim2);margin-top:8px">'+esc(t().promptUsed)+": "
         +'<span dir="ltr">'+esc(msg.genImage.prompt)+"</span></p>":"");
@@ -1835,11 +1835,24 @@ function clearAttachments(){
 }
 
 var docLibs={};
+/* Pinned CDN libraries with Subresource Integrity (V40): a compromised or
+   altered CDN file is refused by the browser instead of executing.
+   Hashes computed from the exact pinned files on 2026-12-19. */
+var CDN_SRI={
+ "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js":"sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e",
+ "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js":"sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz",
+ "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js":"sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw",
+ "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js":"sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG",
+ "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js":"sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"
+};
 function loadScriptOnce(src){
   if(docLibs[src])return docLibs[src];
   docLibs[src]=new Promise(function(resolve,reject){
     var el=document.createElement("script");
-    el.src=src; el.onload=resolve; el.onerror=reject;
+    el.src=src;
+    if(CDN_SRI[src]){el.integrity=CDN_SRI[src];el.crossOrigin="anonymous";}
+    el.onload=resolve;
+    el.onerror=function(e){delete docLibs[src];reject(e);}; /* retry next time */
     document.head.appendChild(el);
   });
   return docLibs[src];
@@ -1895,11 +1908,13 @@ function extractDocText(f){
           return (+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]);}).slice(0,60);
       var out=[],chain=Promise.resolve();
       slides.forEach(function(k,i){
+        var meta=zip.files[k]&&zip.files[k]._data;
+        if(meta&&meta.uncompressedSize>5000000)return; /* zip-bomb guard */
         chain=chain.then(function(){return zip.file(k).async("string");})
         .then(function(xml){
           var tx=(xml.match(/<a:t>([^<]*)<\/a:t>/g)||[])
             .map(function(m){return m.replace(/<[^>]+>/g,"");}).join(" ");
-          if(tx.trim())out.push("## Slide "+(i+1)+"\n"+tx);
+          if(tx.trim())out.push("## Slide "+(i+1)+"\n"+tx.slice(0,4000));
         });
       });
       return chain.then(function(){return out.join("\n\n");});
@@ -1907,9 +1922,17 @@ function extractDocText(f){
   }
   return Promise.reject(new Error("unsupported"));
 }
+var MAX_ATTACH_FILES=10;
 function handleFiles(fileList){
   var files=Array.prototype.slice.call(fileList||[]);
   if(!files.length)return;
+  var room=Math.max(0,MAX_ATTACH_FILES-attachments.length);
+  if(files.length>room){
+    files=files.slice(0,room);
+    toast(isAr()?"الحد الأقصى "+MAX_ATTACH_FILES+" ملفات في الرسالة الواحدة."
+                :"Max "+MAX_ATTACH_FILES+" files per message.");
+    if(!files.length)return;
+  }
   var ar=isAr(), pending=files.length;
   function done(){
     if(--pending<=0){renderAttachChips();updateSendBtn();$("input").focus();}
@@ -2769,8 +2792,15 @@ function isSafePublicUrl(u){
   var url;
   try{url=new URL(u);}catch(e){return false;}
   if(url.protocol!=="http:"&&url.protocol!=="https:")return false;
-  var h=url.hostname.toLowerCase();
-  if(h==="localhost"||/\.local$/.test(h)||h==="::1"||h==="[::1]")return false;
+  var h=url.hostname.toLowerCase().replace(/\.$/,"");
+  if(h==="localhost"||/\.(local|localhost)$/.test(h)||h==="::1"||h==="[::1]")return false;
+  /* Alternate IP encodings a browser/proxy may still resolve to a private
+     address: bare decimal (2130706433), hex (0x7f000001), octal parts
+     (0177.0.0.1), and short forms (127.1). Reject them all outright. */
+  if(/^[0-9]+$/.test(h)||/^0x[0-9a-f]+$/.test(h))return false;
+  if(/^[0-9.]+$/.test(h)&&h.split(".").some(function(p){
+       return p.length>1&&p.charAt(0)==="0";}))return false;
+  if(/^\d{1,3}\.\d{1,3}$/.test(h))return false;
   var h6=h.replace(/^\[|\]$/g,"");
   if(h6.indexOf(":")>=0){
     if(/^(fe[89ab]|f[cd])/.test(h6))return false; /* link-local + unique-local */
@@ -2901,7 +2931,7 @@ function visionDescribe(dataUrl,prompt,signal){
 /* OCR for text-heavy images via Tesseract.js CDN (lazy-loaded, ara+eng).
    First run downloads the engine + language data, so it can be slow. */
 function ocrImage(src,signal){
-  return loadScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js")
+  return loadScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js")
   .then(function(){
     if(!window.Tesseract)throw new Error("OCR engine unavailable");
     var job=window.Tesseract.recognize(src,"ara+eng");
@@ -3899,7 +3929,7 @@ function openInstallGuide(tab){
     +L("انسخ اللينك","Copy link")+"</button>"
     +'<button type="button" class="btn" id="guideShare">'+icon("share",15)
     +L("شارك DOMA","Share DOMA")+"</button>"
-    +'<a class="btn" href="'+DOMA_URL+'" target="_blank" rel="noopener">'
+    +'<a class="btn" href="'+DOMA_URL+'" target="_blank" rel="noopener noreferrer">'
     +L("افتح اللينك","Open link")+" ↗</a></div>"
     +'<div class="guide-actions">'
     +'<button type="button" class="btn" id="guideShare2">'+icon("share",16)
@@ -4418,7 +4448,7 @@ function openSettings(){
         +'<input type="text" id="key-custom-model" dir="ltr" placeholder="model name" value="'+esc(cfg.model||"")+'" style="margin-bottom:8px">';
     }
     return '<div class="f-row"><label>'+esc(eng.name)
-      +(eng.keyUrl?' — <a href="'+eng.keyUrl+'" target="_blank" rel="noopener">'+(ar?"هات مفتاح مجاني":"get a free key")+" ↗</a>":"")
+      +(eng.keyUrl?' — <a href="'+eng.keyUrl+'" target="_blank" rel="noopener noreferrer">'+(ar?"هات مفتاح مجاني":"get a free key")+" ↗</a>":"")
       +"</label>"+extra
       +'<input type="password" id="key-'+eng.id+'" dir="ltr" autocomplete="off" placeholder="API key" value="'+esc(cfg.key||"")+'">'
       +"</div>";
@@ -4446,7 +4476,7 @@ function openSettings(){
     +'<div class="btn-row">'
     +'<button type="button" class="btn" id="setExport">'+(ar?"تصدير السجل":"Export history")+"</button>"
     +'<button type="button" class="btn" id="setDownloadApp">'+(ar?"تنزيل نسخة DOMA (ملف واحد)":"Download DOMA (single file)")+"</button>"
-    +'<a class="btn" href="https://github.com/mostafawahdan-TR/DOMA" target="_blank" rel="noopener">'
+    +'<a class="btn" href="https://github.com/mostafawahdan-TR/DOMA" target="_blank" rel="noopener noreferrer">'
     +(ar?"الكود المفتوح على GitHub":"Open source on GitHub")+" ↗</a>"
     +'<button type="button" class="btn danger" id="setClear">'+(ar?"مسح السجل كله":"Clear all history")+"</button>"
     +'<button type="button" class="btn" id="setClose">'+(ar?"إغلاق":"Close")+"</button>"

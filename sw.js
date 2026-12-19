@@ -1,8 +1,15 @@
-/* DOMA service worker v39
-   Privacy/stability fix: cache ONLY same-origin app files.
-   Cross-origin API/search/image responses are never cached. */
-const C = 'doma-v39';
+/* DOMA service worker v40
+   Privacy/stability: cache ONLY the same-origin app shell allowlist.
+   Cross-origin API/search/image responses are never cached, and neither
+   are same-origin non-shell files (docs, tests, APK payloads). */
+const C = 'doma-v40';
 const SHELL = ['./', './index.html', './assets/manifest.webmanifest', './assets/icon.svg'];
+function isShell(url) {
+  const scope = self.registration.scope; /* e.g. https://host/DOMA/ */
+  return [scope, scope + 'index.html',
+          scope + 'assets/manifest.webmanifest',
+          scope + 'assets/icon.svg'].includes(url.href.split(/[?#]/)[0]);
+}
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -20,7 +27,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request)
       .then(r => {
-        if (r && r.ok) {
+        if (r && r.ok && isShell(url)) {
           const copy = r.clone();
           caches.open(C).then(c => c.put(e.request, copy));
         }

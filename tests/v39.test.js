@@ -81,7 +81,7 @@ check('sync pull filters by user_id', html.includes('user_id=eq.'));
 check('no secret keys in client',
   !/sb_secret|service_role|sk-[A-Za-z0-9]{20,}/.test(html));
 check('markdown escapes before inline formatting',
-  html.includes('var lines=esc(src).split') && html.includes('rel="noopener"'));
+  html.includes('var lines=esc(src).split') && html.includes('rel="noopener noreferrer"'));
 check('no eval/document.write', !/\beval\s*\(|document\.write/.test(html));
 
 console.log(fail ? ('FAILURES: ' + fail) : 'ALL PASS');

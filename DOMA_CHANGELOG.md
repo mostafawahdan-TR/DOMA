@@ -1,5 +1,13 @@
 # DOMA — Changelog
 
+## Sign-in link fix — published 2026-12-19
+Supabase's default email contains a sign-in LINK, not a numeric code (owner's
+real test proved it; the 123456 placeholder confused him). DOMA now asks for a
+sign-in link, redirects back to the official DOMA URL, parses the returned
+session, cleans the URL, and syncs. Numeric code entry remains as a fallback.
+Requires Supabase Auth URL Configuration: Site URL and Redirect URL set to
+https://mostafawahdan-tr.github.io/DOMA/ (owner step). sw.js cache doma-v9.
+
 ## Phase 3 — published 2026-12-19 (owner approved; real sign-in test pending)
 - Supabase backend connected (publishable key only; the exposed secret key was
   deleted by the owner and is not used anywhere).

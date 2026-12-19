@@ -2557,8 +2557,9 @@ function accountSettingsHtml(ar){
   return '<div class="f-row"><label>'+(ar?"حساب DOMA":"DOMA account")+"</label>"
     +'<input type="email" id="accEmail" dir="ltr" autocomplete="email" placeholder="email@example.com" style="margin-bottom:8px">'
     +'<div class="btn-row"><button type="button" class="btn primary" id="accSendCode">'
-    +(ar?"ابعت لي كود الدخول":"Email me a sign-in code")+"</button></div>"
-    +'<input type="text" id="accCode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" style="margin:8px 0">'
+    +(ar?"ابعت لي لينك الدخول":"Email me a sign-in link")+"</button></div>"
+    +'<p class="sub" style="margin:8px 0 0">'+(ar?"هيوصلك إيميل، دوس فيه Sign in وهترجع هنا مسجّل دخولك على طول.":"You will get an email — tap Sign in in it and you will come back here signed in.")+"</p>"
+    +'<input type="text" id="accCode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="'+(ar?"لو وصلك كود أرقام اكتبه هنا":"If you got a numeric code, type it here")+'" style="margin:8px 0">'
     +'<div class="btn-row"><button type="button" class="btn" id="accVerify">'
     +(ar?"دخول بالكود":"Sign in with code")+"</button></div></div>";
 }
@@ -2569,11 +2570,11 @@ function bindAccountSettings(){
   if(send) send.addEventListener("click",function(){
     var email=($("accEmail").value||"").trim();
     if(!email){ toast(ar?"اكتب إيميلك الأول":"Enter your email first"); return; }
-    fetchTimeout(SUPABASE_URL+"/auth/v1/otp",{method:"POST",headers:authHeaders(),
+    fetchTimeout(SUPABASE_URL+"/auth/v1/otp?redirect_to="+encodeURIComponent(DOMA_URL),{method:"POST",headers:authHeaders(),
       body:JSON.stringify({email:email,create_user:true})},20000)
     .then(function(r){
-      toast(r.ok?(ar?"الكود اتبعت على إيميلك ✓":"Code sent to your email ✓")
-                :(ar?"ما قدرناش نبعت الكود، جرّب تاني":"Could not send the code, try again"));
+      toast(r.ok?(ar?"لينك الدخول اتبعت على إيميلك ✓ افتح الإيميل ودوس Sign in":"Sign-in link sent ✓ Open your email and tap Sign in")
+                :(ar?"ما قدرناش نبعت لينك الدخول، جرّب تاني":"Could not send the sign-in link, try again"));
     }).catch(function(){ toast(ar?"مفيش اتصال دلوقتي":"No connection right now"); });
   });
   if(verify) verify.addEventListener("click",function(){
@@ -2595,6 +2596,26 @@ function bindAccountSettings(){
     toast(ar?"سجلت خروج، محادثاتك لسه على جهازك":"Signed out; your chats stay on this device");
   });
   if(sync) sync.addEventListener("click",function(){ syncNow(true); });
+}
+
+function handleAuthRedirect(){
+  if(!cloudReady() || !location.hash || location.hash.indexOf("access_token=")<0) return;
+  var q=new URLSearchParams(location.hash.slice(1));
+  var token=q.get("access_token"), refresh=q.get("refresh_token");
+  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+  if(!token) return;
+  fetchTimeout(SUPABASE_URL+"/auth/v1/user",{headers:{"apikey":SUPABASE_ANON_KEY,
+    "Authorization":"Bearer "+token}},20000)
+  .then(function(r){ return r.json().then(function(u){ return {ok:r.ok,u:u}; }); })
+  .then(function(res){
+    if(res.ok && res.u && res.u.id){
+      setSession({access_token:token,refresh_token:refresh,
+        expires_in:Number(q.get("expires_in")||3600),
+        token_type:q.get("token_type")||"bearer",user:res.u});
+      toast(isAr()?"أهلاً بيك في DOMA ✓ سجلت دخولك":"Welcome to DOMA ✓ You are signed in");
+      syncNow();
+    }else toast(isAr()?"لينك الدخول انتهى، اطلب لينك جديد من الإعدادات":"Sign-in link expired — request a new one in Settings");
+  }).catch(function(){ toast(isAr()?"مفيش اتصال دلوقتي":"No connection right now"); });
 }
 function scheduleSync(){
   if(!cloudReady() || !authSession) return;
@@ -3013,7 +3034,7 @@ function init(){
   });
   if(window.innerWidth>900)input.focus();
 }
-document.addEventListener("DOMContentLoaded",function(){init();scheduleSync();});
+document.addEventListener("DOMContentLoaded",function(){init();handleAuthRedirect();scheduleSync();});
 </script>
 </body>
 </html>

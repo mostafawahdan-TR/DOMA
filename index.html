@@ -502,6 +502,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
     <div class="h-head">
       <input id="histSearch" type="search" autocomplete="off">
     </div>
+    <button type="button" class="drawer-row" id="drawerBuilder" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerShare" style="width:auto;margin:6px 12px 0"></button>
     <div id="drawerScroll">
       <div id="pinnedWrap">
@@ -570,6 +571,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
 <div class="modal-bg" id="installBg">
   <div class="modal wide" id="installModal" role="dialog" aria-modal="true"></div>
 </div>
+<div class="modal-bg" id="builderBg"><div class="modal wide" id="builderModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="infoBg"><div class="modal" id="infoModal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <script>
@@ -4933,11 +4935,13 @@ function completeTask(task,evidence){
 }
 
 /* ---------- workspace store (local foundation only) ---------- */
-function emptyWorkspace(){return{projects:[],tasks:[],milestones:[],decisions:[],checkpoints:[]};}
+function emptyWorkspace(){return{projects:[],tasks:[],milestones:[],decisions:[],checkpoints:[],artifacts:[],specs:{},stages:{},logs:[],test_results:{}};}
 function validateWorkspace(ws){
   req(ws&&Array.isArray(ws.projects)&&Array.isArray(ws.tasks),"workspace shape invalid");
   var pids={};ws.projects.forEach(function(p){req(p.id&&!pids[p.id],"duplicate/invalid project id");pids[p.id]=1;});
   ws.tasks.forEach(function(t){req(pids[t.project_id],"task references unknown project "+t.project_id);});
+  if(Array.isArray(ws.artifacts))ws.artifacts.forEach(function(a){
+    req(pids[a.project_id],"artifact references unknown project "+a.project_id);});
   return ws;
 }
 function saveWorkspace(ws,storage){
@@ -5184,6 +5188,375 @@ function retryWithBackoff(fn,opts){
   return once(1);
 }
 
+
+/* ---------- V43 Project Builder ---------- */
+var WORKFLOW_STAGES=["Request","Analysis","Requirements","Architecture","Planning",
+  "File Generation","Build","Tests","Fixes","Final Review","Delivery"];
+var AGENT_CONTRACTS=[
+  {id:"requirements-analyst",role:"Requirements Analyst",active:false,note:"contract only; intake() is deterministic, not AI"},
+  {id:"software-architect",role:"Software Architect",active:true,note:"planner agent"},
+  {id:"frontend-engineer",role:"Frontend Engineer",active:true,note:"file-generator agent (template-based)"},
+  {id:"backend-engineer",role:"Backend Engineer",active:false,note:"contract only; needs approved backend"},
+  {id:"database-engineer",role:"Database Engineer",active:false,note:"contract only"},
+  {id:"test-engineer",role:"Test Engineer",active:true,note:"runs generated-app logic tests locally"},
+  {id:"security-reviewer",role:"Security Reviewer",active:false,note:"contract only"},
+  {id:"debugging-engineer",role:"Debugging Engineer",active:false,note:"contract only"},
+  {id:"documentation-engineer",role:"Documentation Engineer",active:true,note:"README/report generation in file-generator"}];
+function ensureBuilderFields(ws){
+  if(!Array.isArray(ws.artifacts))ws.artifacts=[];
+  if(!ws.specs||typeof ws.specs!=="object")ws.specs={};
+  if(!ws.stages||typeof ws.stages!=="object")ws.stages={};
+  if(!Array.isArray(ws.logs))ws.logs=[];
+  if(!ws.test_results||typeof ws.test_results!=="object")ws.test_results={};
+  return ws;
+}
+function logEvent(ws,projectId,msg){
+  ensureBuilderFields(ws);
+  ws.logs.push({project_id:projectId,msg:String(msg).slice(0,300),at:nowIso()});
+  if(ws.logs.length>300)ws.logs=ws.logs.slice(-300);
+}
+function validateArtifactPath(p){
+  req(isStr(p),"artifact path required");
+  req(p.indexOf("..")<0&&p.charAt(0)!=="/"&&p.indexOf("\\")<0&&p.indexOf("\0")<0,
+      "unsafe artifact path "+p);
+  req(!SENSITIVE_RX.test(p),"sensitive artifact path refused "+p);
+  req(/^[A-Za-z0-9._\-\/]+$/.test(p),"artifact path charset invalid "+p);
+  return p;
+}
+function createArtifact(input){
+  input=input||{};
+  req(isStr(input.project_id),"artifact.project_id required");
+  validateArtifactPath(input.path);
+  req(typeof input.content==="string","artifact.content string required");
+  req(input.content.length<=512*1024,"artifact too large");
+  var ext=(input.path.match(/\.[a-z0-9]+$/i)||[""])[0].toLowerCase();
+  var types={".html":"text/html",".css":"text/css",".js":"text/javascript",
+    ".json":"application/json",".md":"text/markdown",".txt":"text/plain"};
+  return{id:input.id||uid("art"),project_id:input.project_id,path:input.path,
+    name:input.path.split("/").pop(),type:input.type||types[ext]||"text/plain",
+    content:input.content,size:input.content.length,version:input.version||1,
+    history:input.history||[],created_at:input.created_at||nowIso(),updated_at:nowIso()};
+}
+function upsertArtifact(ws,artifact){
+  ensureBuilderFields(ws);
+  var old=ws.artifacts.filter(function(a){
+    return a.project_id===artifact.project_id&&a.path===artifact.path;})[0];
+  if(old){
+    artifact.id=old.id;artifact.created_at=old.created_at;
+    artifact.version=old.version+1;
+    artifact.history=(old.history||[]).concat([{version:old.version,
+      size:old.size,updated_at:old.updated_at}]).slice(-10);
+    ws.artifacts[ws.artifacts.indexOf(old)]=artifact;
+  }else ws.artifacts.push(artifact);
+  return artifact;
+}
+function projectArtifacts(ws,projectId){
+  ensureBuilderFields(ws);
+  return ws.artifacts.filter(function(a){return a.project_id===projectId;});
+}
+function artifactManifest(ws,projectId){
+  return projectArtifacts(ws,projectId).map(function(a){
+    return{path:a.path,type:a.type,size:a.size,version:a.version,
+           created_at:a.created_at,updated_at:a.updated_at};});
+}
+function setStage(ws,projectId,stage,status,evidence){
+  ensureBuilderFields(ws);
+  req(WORKFLOW_STAGES.indexOf(stage)>=0,"unknown stage "+stage);
+  req(["Pending","In Progress","Completed","Failed","Blocked"].indexOf(status)>=0,
+      "unknown stage status "+status);
+  if(status==="Completed")req(isStr(evidence),
+      "stage Completed requires evidence: "+stage);
+  if(!ws.stages[projectId])ws.stages[projectId]={};
+  ws.stages[projectId][stage]={status:status,evidence:evidence||"",at:nowIso()};
+  logEvent(ws,projectId,"stage "+stage+" -> "+status);
+  return ws.stages[projectId][stage];
+}
+function stageMap(ws,projectId){
+  ensureBuilderFields(ws);
+  var m=ws.stages[projectId]||{},out={};
+  WORKFLOW_STAGES.forEach(function(s){
+    out[s]=m[s]||{status:"Pending",evidence:"",at:null};});
+  return out;
+}
+/* Deterministic template generation — labelled as such, NOT AI output. */
+function generatedAppFiles(project,spec){
+  var title=project.name.replace(/[<>&"]/g,"");
+  var feats=(spec.core_features||[]).map(function(f){
+    return "<li>"+String(f).replace(/[<>&"]/g,"")+"</li>";}).join("");
+  var appJs=[
+    '"use strict";',
+    'function createStore(storage){',
+    '  var tasks=[];',
+    '  try{var raw=storage&&storage.getItem("tasks");if(raw)tasks=JSON.parse(raw)||[];}catch(e){tasks=[];}',
+    '  function save(){try{if(storage)storage.setItem("tasks",JSON.stringify(tasks));}catch(e){}}',
+    '  function validate(t){if(!t||!String(t).trim())throw new Error("title required");',
+    '    if(String(t).trim().length>200)throw new Error("title too long");return String(t).trim();}',
+    '  return{',
+    '    list:function(){return tasks.slice();},',
+    '    add:function(title){var t={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:validate(title),done:false};tasks.push(t);save();return t;},',
+    '    edit:function(id,title){var t=tasks.filter(function(x){return x.id===id;})[0];',
+    '      if(!t)throw new Error("task not found");t.title=validate(title);save();return t;},',
+    '    remove:function(id){var n=tasks.length;tasks=tasks.filter(function(x){return x.id!==id;});',
+    '      if(tasks.length===n)throw new Error("task not found");save();return true;},',
+    '    toggle:function(id){var t=tasks.filter(function(x){return x.id===id;})[0];',
+    '      if(!t)throw new Error("task not found");t.done=!t.done;save();return t;}};}',
+    'if(typeof module!=="undefined"&&module.exports){module.exports={createStore:createStore};}',
+    'if(typeof document!=="undefined"){',
+    '  var mem={_d:{},getItem:function(k){return this._d[k]||null;},',
+    '    setItem:function(k,v){this._d[k]=v;}};',
+    '  var storage=mem;try{storage=window.localStorage;}catch(e){}',
+    '  var store=createStore(storage);',
+    '  var list=document.getElementById("list"),input=document.getElementById("title"),',
+    '      empty=document.getElementById("empty"),err=document.getElementById("err");',
+    '  function render(){list.innerHTML="";var items=store.list();',
+    '    empty.style.display=items.length?"none":"block";',
+    '    items.forEach(function(t){var li=document.createElement("li");',
+    '      var span=document.createElement("span");span.textContent=t.title;',
+    '      if(t.done)span.style.textDecoration="line-through";',
+    '      var done=document.createElement("button");done.textContent=t.done?"↩":"✓";',
+    '      done.onclick=function(){store.toggle(t.id);render();};',
+    '      var ed=document.createElement("button");ed.textContent="✎";',
+    '      ed.onclick=function(){var v=prompt("Edit task",t.title);',
+    '        if(v!==null){try{store.edit(t.id,v);err.textContent="";}catch(e){err.textContent=e.message;}render();}};',
+    '      var del=document.createElement("button");del.textContent="✕";',
+    '      del.onclick=function(){store.remove(t.id);render();};',
+    '      li.appendChild(span);li.appendChild(done);li.appendChild(ed);li.appendChild(del);',
+    '      list.appendChild(li);});}',
+    '  document.getElementById("add").onclick=function(){',
+    '    try{store.add(input.value);input.value="";err.textContent="";}',
+    '    catch(e){err.textContent=e.message;}render();};',
+    '  render();}'].join("\n");
+  var indexHtml="<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"+
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"+
+    "<title>"+title+"</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body>"+
+    "<main><h1>"+title+"</h1><p>"+String(project.description||"").replace(/[<>&"]/g,"")+"</p>"+
+    "<ul class=\"feats\">"+feats+"</ul>"+
+    "<div class=\"row\"><input id=\"title\" placeholder=\"مهمة جديدة / New task\">"+
+    "<button id=\"add\">إضافة / Add</button></div><p id=\"err\" role=\"alert\"></p>"+
+    "<p id=\"empty\">لا مهام بعد — أضف أول مهمة. / No tasks yet.</p>"+
+    "<ul id=\"list\"></ul></main><script src=\"app.js\"><\/script></body></html>\n";
+  var css="body{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#111;color:#eee}"+
+    "main{max-width:640px;margin:auto}.row{display:flex;gap:8px}input{flex:1;padding:12px;border-radius:10px}"+
+    "button{padding:10px 14px;border-radius:10px;cursor:pointer}li{display:flex;gap:8px;align-items:center;"+
+    "padding:10px 0;border-bottom:1px solid #333}li span{flex:1}#err{color:#f88}"+
+    "@media(max-width:480px){body{padding:12px}.row{flex-direction:column}}\n";
+  var readme="# "+title+"\n\n"+(project.description||"")+"\n\n"+
+    "Generated by DOMA Project Builder (deterministic template, not AI-written code).\n\n"+
+    "## Features\n"+(spec.core_features||[]).map(function(f){return"- "+f;}).join("\n")+
+    "\n\n## Run\nOpen `index.html` in a browser. Tasks persist in localStorage when available.\n"+
+    "\n## Architecture\n"+(spec.suggested_architecture||"")+"\n";
+  var files=[
+    {path:"index.html",content:indexHtml},
+    {path:"app.js",content:appJs},
+    {path:"styles.css",content:css},
+    {path:"README.md",content:readme}];
+  var manifest={project:project.name,generated_at:nowIso(),
+    generator:"DOMA Project Builder template v43",
+    files:files.map(function(f){return{path:f.path,size:f.content.length};})};
+  files.push({path:"manifest.json",content:JSON.stringify(manifest,null,2)});
+  files.push({path:"PROJECT-REPORT.md",content:
+    "# Project report — "+title+"\n\n- Category: "+spec.category+
+    "\n- Stages: generated locally in browser (REAL local generation)\n"+
+    "- Cloud execution: BLOCKED (no approved sandbox)\n"+
+    "- Assumptions: "+(spec.assumptions||[]).join("; ")+
+    "\n- Missing decisions: "+(spec.missing_critical_decisions||[]).join("; ")+"\n"});
+  return files;
+}
+function generateProjectFiles(ws,projectId){
+  ensureBuilderFields(ws);
+  var bundle=projectBundle(ws,projectId);
+  req(bundle,"project not found");
+  var spec=ws.specs[projectId];
+  req(spec&&spec.approved,"spec must be approved before file generation");
+  var files=generatedAppFiles(bundle.project,spec);
+  var arts=files.map(function(f){
+    return upsertArtifact(ws,createArtifact(
+      {project_id:projectId,path:f.path,content:f.content}));});
+  setStage(ws,projectId,"File Generation","Completed",
+    arts.length+" real files generated: "+arts.map(function(a){return a.path;}).join(", "));
+  logEvent(ws,projectId,"generated "+arts.length+" files (template-based, local)");
+  return arts;
+}
+/* Real local execution of the generated pure logic (not cloud, not simulated). */
+function runGeneratedTests(ws,projectId){
+  ensureBuilderFields(ws);
+  var arts=projectArtifacts(ws,projectId);
+  var app=arts.filter(function(a){return a.path==="app.js";})[0];
+  req(app,"app.js artifact missing; generate files first");
+  var results=[];
+  function t(name,fn){try{fn();results.push({name:name,ok:true});}
+    catch(e){results.push({name:name,ok:false,error:String(e.message||e)});}}
+  var mod={exports:{}};
+  t("app.js parses and loads",function(){
+    new Function("module","exports",app.content)(mod,mod.exports);
+    req(typeof mod.exports.createStore==="function","createStore exported");});
+  var store=null;
+  t("store creates",function(){store=mod.exports.createStore(null);});
+  var added=null;
+  t("add task",function(){added=store.add("مهمة اختبار");
+    req(store.list().length===1,"one task");});
+  t("validation rejects empty",function(){
+    var threw=false;try{store.add("  ");}catch(e){threw=true;}
+    req(threw,"empty rejected");});
+  t("edit task",function(){store.edit(added.id,"مهمة معدلة");
+    req(store.list()[0].title==="مهمة معدلة","edited");});
+  t("toggle complete",function(){store.toggle(added.id);
+    req(store.list()[0].done===true,"done");});
+  t("delete task",function(){store.remove(added.id);
+    req(store.list().length===0,"empty after delete");});
+  t("delete missing throws",function(){
+    var threw=false;try{store.remove("nope");}catch(e){threw=true;}
+    req(threw,"missing throws");});
+  var passed=results.filter(function(r){return r.ok;}).length;
+  var summary={kind:"LOCAL",ran_at:nowIso(),passed:passed,
+    total:results.length,results:results};
+  ws.test_results[projectId]=summary;
+  setStage(ws,projectId,"Build","Completed","generated files validated locally");
+  setStage(ws,projectId,"Tests",passed===results.length?"Completed":"Failed",
+    passed+"/"+results.length+" generated-app logic tests passed (local execution)");
+  logEvent(ws,projectId,"local tests "+passed+"/"+results.length);
+  return summary;
+}
+/* Minimal stored-ZIP writer (no compression) — real downloadable archive. */
+var CRC_TABLE=null;
+function crc32(bytes){
+  if(!CRC_TABLE){CRC_TABLE=[];for(var n=0;n<256;n++){var c=n;
+    for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC_TABLE[n]=c>>>0;}}
+  var crc=0xFFFFFFFF;
+  for(var i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&0xFF]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function utf8Bytes(s){
+  if(typeof TextEncoder!=="undefined")return new TextEncoder().encode(s);
+  var u=unescape(encodeURIComponent(s)),b=new Uint8Array(u.length);
+  for(var i=0;i<u.length;i++)b[i]=u.charCodeAt(i);return b;
+}
+function zipStore(files){
+  req(Array.isArray(files)&&files.length>0,"zip files required");
+  var chunks=[],central=[],offset=0;
+  function u16(v){return[v&255,(v>>8)&255];}
+  function u32(v){return[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];}
+  files.forEach(function(f){
+    validateArtifactPath(f.path);
+    var name=utf8Bytes(f.path),data=utf8Bytes(f.content),crc=crc32(data);
+    var local=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),
+      u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0));
+    chunks.push(new Uint8Array(local),name,data);
+    central.push({name:name,crc:crc,size:data.length,offset:offset});
+    offset+=local.length+name.length+data.length;});
+  var cdStart=offset;
+  central.forEach(function(c){
+    var head=[].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),
+      u16(0),u32(c.crc),u32(c.size),u32(c.size),u16(c.name.length),u16(0),u16(0),
+      u16(0),u16(0),u32(0),u32(c.offset));
+    chunks.push(new Uint8Array(head),c.name);offset+=head.length+c.name.length;});
+  var end=[].concat(u32(0x06054b50),u16(0),u16(0),u16(central.length),
+    u16(central.length),u32(offset-cdStart),u32(cdStart),u16(0));
+  chunks.push(new Uint8Array(end));
+  var total=chunks.reduce(function(s,c){return s+c.length;},0);
+  var out=new Uint8Array(total),pos=0;
+  chunks.forEach(function(c){out.set(c,pos);pos+=c.length;});
+  return out;
+}
+function previewDocument(ws,projectId){
+  var arts=projectArtifacts(ws,projectId);
+  function get(p){var a=arts.filter(function(x){return x.path===p;})[0];
+    return a?a.content:"";}
+  req(get("index.html"),"index.html artifact missing");
+  var html=get("index.html")
+    .replace('<link rel="stylesheet" href="styles.css">',
+      "<style>"+get("styles.css").replace(/<\/style/gi,"<\\/style")+"</style>")
+    .replace('<script src="app.js"><\/script>',
+      "<script>"+get("app.js").replace(/<\/script/gi,"<\\/script")+"<\/script>");
+  var csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '+
+    'script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; '+
+    'connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  return html.replace(/<head>/i,"<head>"+csp);
+}
+var PREVIEW_SANDBOX="allow-scripts"; /* opaque origin only for generated code */
+function builderCreateProject(ws,input){
+  ensureBuilderFields(ws);
+  input=input||{};
+  req(isStr(input.name),"project name required");
+  req(isStr(input.description),"project description required");
+  var spec=intake(input.description);
+  if(input.category){req(PROJECT_TYPES.indexOf(input.category)>=0,
+    "unknown category "+input.category);spec.category=input.category;}
+  spec.platforms=Array.isArray(input.platforms)&&input.platforms.length
+    ?input.platforms.slice():["web"];
+  spec.original_request=input.description;spec.approved=false;
+  var project=createProject({name:input.name,description:input.description,
+    project_type:spec.category,technology_stack:spec.platforms});
+  ws.projects.push(project);ws.specs[project.id]=spec;
+  setStage(ws,project.id,"Request","Completed","natural-language request received");
+  setStage(ws,project.id,"Analysis","Completed",
+    "deterministic intake analysis (not AI) category="+spec.category);
+  setStage(ws,project.id,"Requirements","In Progress","awaiting owner approval");
+  logEvent(ws,project.id,"project created");
+  return{project:project,spec:spec};
+}
+function approveSpec(ws,projectId,edits){
+  ensureBuilderFields(ws);
+  var spec=ws.specs[projectId];req(spec,"spec not found");
+  if(edits&&isStr(edits.summary))spec.summary=edits.summary;
+  if(edits&&Array.isArray(edits.core_features)&&edits.core_features.length)
+    spec.core_features=edits.core_features.slice();
+  validateSpec(spec);spec.approved=true;spec.approved_at=nowIso();
+  setStage(ws,projectId,"Requirements","Completed","spec approved by user");
+  setStage(ws,projectId,"Architecture","Completed",
+    "architecture: "+spec.suggested_architecture);
+  var bundle=projectBundle(ws,projectId);
+  var plan=planProject(bundle.project,spec);
+  plan.tasks.forEach(function(t){ws.tasks.push(t);});
+  plan.milestones.forEach(function(m){ws.milestones.push(m);});
+  setStage(ws,projectId,"Planning","Completed",plan.tasks.length+" tasks planned");
+  logEvent(ws,projectId,"spec approved, plan created");
+  return{spec:spec,tasks:plan.tasks,milestones:plan.milestones};
+}
+function builderCheckpoint(ws,projectId,name){
+  var bundle=projectBundle(ws,projectId);req(bundle,"project not found");
+  var chk=createCheckpoint({project_id:projectId,
+    checkpoint_name:name||"checkpoint",
+    project_state:{stages:stageMap(ws,projectId),
+      spec_approved:!!(ws.specs[projectId]&&ws.specs[projectId].approved),
+      artifacts:artifactManifest(ws,projectId),
+      test_results:ws.test_results[projectId]||null},
+    completed_tasks:bundle.tasks.filter(function(t){return t.status==="Completed";})
+      .map(function(t){return t.id;}),
+    pending_tasks:bundle.tasks.filter(function(t){return t.status!=="Completed";})
+      .map(function(t){return t.id;}),
+    next_action:"continue from stage map"});
+  ws.checkpoints.push(chk);logEvent(ws,projectId,"checkpoint saved");
+  return chk;
+}
+function executionProviders(){
+  return[
+    {id:"local-browser",kind:"LOCAL",available:true,
+     note:"generates files and runs generated logic tests in this browser"},
+    {id:"test-adapter",kind:"SIMULATED",available:true,
+     note:"workflow simulation only, executes nothing"},
+    {id:"cloud-sandbox",kind:"REAL",available:false,status:"BLOCKED",
+     note:"needs owner approval, provider choice and funding"}];
+}
+function runWithCancellation(fn,token){
+  req(token&&typeof token==="object","cancellation token required");
+  if(token.cancelled)return Promise.reject(new Error("execution cancelled"));
+  return Promise.resolve().then(fn).then(function(r){
+    if(token.cancelled)throw new Error("execution cancelled");return r;});
+}
+registerAgent({id:"file-generator",role:"Frontend Engineer (template)",
+  permissions:["write-artifacts"],
+  run:function(input){
+    var files=generatedAppFiles(input.project,input.spec);
+    return{ok:true,summary:files.length+" files generated (deterministic template)",
+           files:files.map(function(f){return f.path;})};}});
+registerAgent({id:"test-engineer",role:"Test Engineer",
+  permissions:["run-local-tests"],
+  run:function(input){
+    var s=runGeneratedTests(input.ws,input.project_id);
+    return{ok:s.passed===s.total,
+      summary:s.passed+"/"+s.total+" local tests passed",results:s};}});
+
 return{STORE_KEY:STORE_KEY,PROJECT_TYPES:PROJECT_TYPES,TASK_STATUS:TASK_STATUS,
   createProject:createProject,createTask:createTask,createMilestone:createMilestone,
   createDecision:createDecision,createCheckpoint:createCheckpoint,
@@ -5196,10 +5569,170 @@ return{STORE_KEY:STORE_KEY,PROJECT_TYPES:PROJECT_TYPES,TASK_STATUS:TASK_STATUS,
   EXECUTION_PLANES:EXECUTION_PLANES,testExecutionAdapter:testExecutionAdapter,
   cloudExecutionStatus:cloudExecutionStatus,
   SELF_IMPROVEMENT_CYCLE:SELF_IMPROVEMENT_CYCLE,
-  classifyProviderError:classifyProviderError,retryWithBackoff:retryWithBackoff};
+  classifyProviderError:classifyProviderError,retryWithBackoff:retryWithBackoff,
+  WORKFLOW_STAGES:WORKFLOW_STAGES,AGENT_CONTRACTS:AGENT_CONTRACTS,
+  ensureBuilderFields:ensureBuilderFields,validateArtifactPath:validateArtifactPath,
+  createArtifact:createArtifact,upsertArtifact:upsertArtifact,
+  projectArtifacts:projectArtifacts,artifactManifest:artifactManifest,
+  setStage:setStage,stageMap:stageMap,generatedAppFiles:generatedAppFiles,
+  generateProjectFiles:generateProjectFiles,runGeneratedTests:runGeneratedTests,
+  crc32:crc32,zipStore:zipStore,previewDocument:previewDocument,
+  PREVIEW_SANDBOX:PREVIEW_SANDBOX,builderCreateProject:builderCreateProject,
+  approveSpec:approveSpec,builderCheckpoint:builderCheckpoint,
+  executionProviders:executionProviders,runWithCancellation:runWithCancellation};
 })();
 if(typeof window!=="undefined")window.DOMA_ENG=DOMA_ENG;
 </script>
+<script>
+/* DOMA V43 Project Builder UI — connected to DOMA_ENG, local data only.
+   Cloud execution is BLOCKED and labelled as such; nothing here claims it. */
+(function(){
+"use strict";
+var E=window.DOMA_ENG;if(!E)return;
+var ws=null,currentId=null;
+function load(){ws=E.loadWorkspace();return ws;}
+function save(){try{E.saveWorkspace(ws);}catch(e){toast(String(e.message||e));}}
+function ar(){try{return isAr();}catch(e){return true;}}
+function el(id){return document.getElementById(id);}
+function escH(s){return esc(s==null?"":String(s));}
+function render(){
+  var a=ar(),box=el("builderModal");if(!box)return;
+  var projects=ws.projects;
+  var cur=currentId?E.projectBundle(ws,currentId):null;
+  var stages=cur?E.stageMap(ws,currentId):null;
+  var spec=cur?ws.specs[currentId]:null;
+  var arts=cur?E.projectArtifacts(ws,currentId):[];
+  var tests=cur?ws.test_results[currentId]:null;
+  var h="<h2>"+(a?"منشئ المشاريع — Project Builder":"Project Builder")+"</h2>"
+    +'<p class="sub">'+(a
+      ?"اكتب فكرة تطبيقك، DOMA هيحللها ويعمل مواصفات وخطة وملفات حقيقية واختبارات محلية وZIP. التنفيذ السحابي لسه BLOCKED لحد موافقة على sandbox."
+      :"Describe your app; DOMA analyzes it, creates a spec, plan, real files, local tests and a ZIP. Cloud execution is BLOCKED until a sandbox is approved.")
+    +"</p>"
+    +'<div class="f-row"><label>'+(a?"اسم المشروع":"Project name")+'</label>'
+    +'<input type="text" id="pbName" dir="auto" placeholder="تطبيق مهامي"></div>'
+    +'<div class="f-row"><label>'+(a?"وصف التطبيق":"App description")+'</label>'
+    +'<textarea id="pbDesc" dir="auto" rows="3" style="width:100%" placeholder="عايز تطبيق ويب لإدارة المهام فيه إضافة وتعديل وحذف"></textarea></div>'
+    +'<div class="f-row"><label>'+(a?"الفئة (اختياري)":"Category (optional)")+'</label>'
+    +'<select id="pbCat"><option value="">'+(a?"كشف تلقائي":"Auto-detect")+"</option>"
+    +E.PROJECT_TYPES.map(function(t){return '<option value="'+t+'">'+t+"</option>";}).join("")
+    +"</select></div>"
+    +'<div class="btn-row"><button type="button" class="btn primary" id="pbCreate">'
+    +(a?"أنشئ وحلّل":"Create & analyze")+"</button>"
+    +'<button type="button" class="btn" id="pbClose">'+(a?"إغلاق":"Close")+"</button></div>";
+  if(projects.length){
+    h+="<h3>"+(a?"مشاريعي":"My projects")+"</h3><div class=\"btn-row\">"
+      +projects.map(function(p){
+        return '<button type="button" class="btn'+(p.id===currentId?" primary":"")
+          +'" data-pb-open="'+escH(p.id)+'">'+escH(p.name)+"</button>";}).join("")
+      +"</div>";
+  }
+  if(cur){
+    h+="<h3>"+escH(cur.project.name)+" — "+escH(cur.project.project_type)+"</h3>"
+      +"<p dir=\"auto\">"+escH(cur.project.description)+"</p>"
+      +"<p><b>Workflow:</b> "+E.WORKFLOW_STAGES.map(function(s){
+          var st=stages[s].status;
+          return escH(s)+": "+escH(st);}).join(" ← ")+"</p>";
+    if(spec){
+      h+="<p dir=\"auto\"><b>"+(a?"المواصفات":"Spec")+":</b> "+escH(spec.summary)+"</p>"
+        +"<p dir=\"auto\"><b>"+(a?"الميزات":"Features")+":</b> "
+        +escH((spec.core_features||[]).join("، "))+"</p>"
+        +"<p dir=\"auto\"><b>"+(a?"المعمارية":"Architecture")+":</b> "
+        +escH(spec.suggested_architecture)+"</p>"
+        +"<p dir=\"auto\"><b>"+(a?"قرارات ناقصة":"Missing decisions")+":</b> "
+        +escH((spec.missing_critical_decisions||[]).join("؛ "))+"</p>"
+        +'<div class="f-row"><label>'+(a?"تعديل الملخص قبل الاعتماد":"Edit summary before approval")
+        +'</label><input type="text" id="pbSpecSummary" dir="auto" value="'
+        +escH(spec.summary)+'"></div>';
+    }
+    h+='<div class="btn-row">'
+      +'<button type="button" class="btn primary" id="pbApprove">'
+      +(a?"اعتماد المواصفات والتخطيط":"Approve spec & plan")+"</button>"
+      +'<button type="button" class="btn" id="pbGenerate">'
+      +(a?"توليد الملفات":"Generate files")+"</button>"
+      +'<button type="button" class="btn" id="pbTest">'
+      +(a?"تشغيل الاختبارات المحلية":"Run local tests")+"</button>"
+      +'<button type="button" class="btn" id="pbPreview">'
+      +(a?"معاينة آمنة":"Safe preview")+"</button>"
+      +'<button type="button" class="btn" id="pbZip">ZIP</button>'
+      +'<button type="button" class="btn" id="pbCheckpoint">Checkpoint</button></div>';
+    if(cur.tasks.length){
+      h+="<h3>"+(a?"المهام":"Tasks")+"</h3><ul>"+cur.tasks.map(function(t){
+        return "<li dir=\"auto\"><b>"+escH(t.title)+"</b> — "+escH(t.status)
+          +" · "+escH(t.priority)
+          +(t.dependencies.length?" · deps:"+t.dependencies.length:"")
+          +"<br>"+escH((t.acceptance_criteria||[]).join("؛ "))
+          +(t.result?"<br>"+escH(t.result.summary):"")+"</li>";}).join("")+"</ul>";
+    }
+    if(cur.milestones.length)h+="<p><b>Milestones:</b> "
+      +escH(cur.milestones.map(function(m){return m.title+" ("+m.status+")";}).join("، "))+"</p>";
+    if(arts.length)h+="<h3>"+(a?"الملفات المولدة":"Generated files")+"</h3><ul>"
+      +arts.map(function(x){return "<li dir=\"ltr\">"+escH(x.path)+" — "
+        +x.size+"B v"+x.version+"</li>";}).join("")+"</ul>";
+    if(tests)h+="<p><b>"+(a?"آخر اختبارات (محلية حقيقية)":"Latest tests (real local)")
+      +":</b> "+tests.passed+"/"+tests.total+"</p>";
+    if(cur.checkpoints.length)h+="<p><b>Checkpoints:</b> "
+      +escH(cur.checkpoints.map(function(c){return c.checkpoint_name;}).join("، "))+"</p>";
+    h+='<div id="pbPreviewBox"></div>';
+  }
+  box.innerHTML=h;
+  el("pbClose").addEventListener("click",function(){
+    el("builderBg").classList.remove("show");});
+  el("pbCreate").addEventListener("click",function(){
+    try{
+      var r=E.builderCreateProject(ws,{name:el("pbName").value,
+        description:el("pbDesc").value,
+        category:el("pbCat").value||null,platforms:["web"]});
+      currentId=r.project.id;save();render();
+      toast(a?"اتعمل المشروع والمواصفات ✓":"Project and spec created ✓");
+    }catch(e){toast(String(e.message||e));}});
+  Array.prototype.forEach.call(box.querySelectorAll("[data-pb-open]"),function(b){
+    b.addEventListener("click",function(){currentId=b.getAttribute("data-pb-open");render();});});
+  if(!cur)return;
+  el("pbApprove").addEventListener("click",function(){
+    try{E.approveSpec(ws,currentId,{summary:el("pbSpecSummary").value});
+      save();render();toast(a?"اعتمدت المواصفات والخطة ✓":"Spec approved, plan ready ✓");}
+    catch(e){toast(String(e.message||e));}});
+  el("pbGenerate").addEventListener("click",function(){
+    try{var arts2=E.generateProjectFiles(ws,currentId);save();render();
+      toast(arts2.length+(a?" ملفات حقيقية اتولدت ✓":" real files generated ✓"));}
+    catch(e){toast(String(e.message||e));}});
+  el("pbTest").addEventListener("click",function(){
+    try{var s=E.runGeneratedTests(ws,currentId);save();render();
+      toast(s.passed+"/"+s.total+(a?" اختبار محلي ناجح":" local tests passed"));}
+    catch(e){toast(String(e.message||e));}});
+  el("pbPreview").addEventListener("click",function(){
+    try{
+      var doc=E.previewDocument(ws,currentId);
+      var f=document.createElement("iframe");
+      f.setAttribute("sandbox",E.PREVIEW_SANDBOX);
+      f.style.cssText="width:100%;height:420px;border:1px solid #444;border-radius:12px;background:#111";
+      f.srcdoc=doc;
+      var box2=el("pbPreviewBox");box2.innerHTML="";box2.appendChild(f);
+    }catch(e){toast(String(e.message||e));}});
+  el("pbZip").addEventListener("click",function(){
+    try{
+      var files=E.projectArtifacts(ws,currentId)
+        .map(function(x){return{path:x.path,content:x.content};});
+      if(!files.length)throw new Error(a?"ولّد الملفات الأول":"Generate files first");
+      var bytes=E.zipStore(files);
+      var blob=new Blob([bytes],{type:"application/zip"});
+      var url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download="doma-project.zip";link.click();
+      setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    }catch(e){toast(String(e.message||e));}});
+  el("pbCheckpoint").addEventListener("click",function(){
+    try{E.builderCheckpoint(ws,currentId,"manual");save();render();
+      toast("Checkpoint ✓");}catch(e){toast(String(e.message||e));}});
+}
+function openBuilder(){load();render();el("builderBg").classList.add("show");}
+window.openProjectBuilder=openBuilder;
+var btn=el("drawerBuilder");
+if(btn){btn.textContent="🛠 Project Builder — منشئ المشاريع";
+  btn.addEventListener("click",function(){
+    try{closeHistoryDrawer();}catch(e){}openBuilder();});}
+})();
+</script>
+
 <script>
 /* DOMA self-diagnostic: local-only error log, no content/secrets */
 window.addEventListener("error",function(e){try{var l=JSON.parse(localStorage.getItem("doma-diagnostics")||"[]");l.push({t:Date.now(),c:"runtime",m:String(e.message||"error").slice(0,160)});localStorage.setItem("doma-diagnostics",JSON.stringify(l.slice(-30)));}catch(x){}});

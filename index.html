@@ -1554,7 +1554,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v56";
+var DOMA_VERSION="v57";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -5664,7 +5664,38 @@ function init(){
         frame.style.display="none"; runBtn.textContent=t().run;
       }else{
         frame.srcdoc=/<html[\s>]/i.test(codeText)?codeText
-          :"<!doctype html><html><body><script>"+codeText.replace(/<\/script>/gi,"<\\/script>")+"<\/script>
+          :"<!doctype html><html><body><script>"+codeText.replace(/<\/script>/gi,"<\\/script>")+"<\/script></body></html>";
+        frame.style.display="block"; runBtn.textContent=t().hideRun;
+      }
+    }
+  });
+
+  var input=$("input");
+  input.addEventListener("input",function(){autoGrow();updateSendBtn();});
+  input.addEventListener("keydown",function(e){
+    /* Enter inserts a newline (native textarea behavior, mobile too).
+       Only Ctrl/Cmd+Enter or the visible Send button sends. */
+    if(composerKeyAction(e)==="send"){
+      e.preventDefault();
+      sendFromComposer();
+    }
+  });
+  $("sendBtn").addEventListener("click",sendFromComposer);
+  $("micBtn").addEventListener("click",toggleMic);
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){
+      $("settingsBg").classList.remove("show");
+      $("installBg").classList.remove("show");
+      $("infoBg").classList.remove("show");
+      closePlusMenu();
+      closeHistoryDrawer();
+      if(recording)stopRecording();
+    }
+  });
+  if(window.innerWidth>900)input.focus();
+}
+document.addEventListener("DOMContentLoaded",function(){init();handleAuthRedirect();scheduleSync();pingVisit();});
+</script>
 <script>
 /*V56-START*/
 /* DOMA V47.2: browser voice conversation loop (real SR/TTS, NOT a
@@ -5850,38 +5881,6 @@ btn.addEventListener("click",function(){
               :"Voice unsupported in this browser. Realtime voice needs backend + key + approval.");
 });
 })();
-</script>
-</body></html>";
-        frame.style.display="block"; runBtn.textContent=t().hideRun;
-      }
-    }
-  });
-
-  var input=$("input");
-  input.addEventListener("input",function(){autoGrow();updateSendBtn();});
-  input.addEventListener("keydown",function(e){
-    /* Enter inserts a newline (native textarea behavior, mobile too).
-       Only Ctrl/Cmd+Enter or the visible Send button sends. */
-    if(composerKeyAction(e)==="send"){
-      e.preventDefault();
-      sendFromComposer();
-    }
-  });
-  $("sendBtn").addEventListener("click",sendFromComposer);
-  $("micBtn").addEventListener("click",toggleMic);
-  document.addEventListener("keydown",function(e){
-    if(e.key==="Escape"){
-      $("settingsBg").classList.remove("show");
-      $("installBg").classList.remove("show");
-      $("infoBg").classList.remove("show");
-      closePlusMenu();
-      closeHistoryDrawer();
-      if(recording)stopRecording();
-    }
-  });
-  if(window.innerWidth>900)input.focus();
-}
-document.addEventListener("DOMContentLoaded",function(){init();handleAuthRedirect();scheduleSync();pingVisit();});
 </script>
 <script>
 /* ================= DOMA Engineering Core (V42) =================
@@ -7728,6 +7727,15 @@ function seedMemory(){
     not_tested:["owner device microphone/speaker voice loop"],
     verification_status:"reported",source:"v47.2-transformation-report",
     evidence:[createEvidence({kind:"executor-report",summary:"Browser voice loop implemented; realtime provider BLOCKED, device voice NOT TESTED.",reference:"DOMA-NEXT-TRANSFORMATION-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V47.3",project_id:"doma",
+    commit:null,service_worker:"doma-v57",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"7a202cabbe9c01234d85eb80be970a5353664e18",
+    features:["urgent blank-page/code-leak fix: V56 module moved out of a string literal in the main script","HTML-structure regression test: every script block compiles, no leaked code text"],
+    blocked:["realtime voice provider: trusted backend + key + owner approval","repo self-write/self-deploy"],
+    not_tested:["owner device after fix (awaiting owner confirmation)"],
+    verification_status:"reported",source:"v47.3-blank-code-leak-fix-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Owner screenshot 02:31 reproduced: main script syntax-broken by nested insertion, code leaked as page text, init never ran. Fixed at root, regression test added. Device NOT TESTED until owner confirms.",reference:"DOMA-V56-1-BLANK-CODE-LEAK-FIX-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){

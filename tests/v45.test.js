@@ -114,6 +114,6 @@ E.generateProjectFiles(ws3, rt.project.id);
 const tt = E.runGeneratedTests(ws3, rt.project.id);
 check('task tests still pass', tt.passed === tt.total);
 check('project isolation', E.projectArtifacts(ws, rt.project.id).length === 0);
-check('SW v45', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v56'));
+check('SW v45', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v57'));
 console.log(fail ? fail + ' FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

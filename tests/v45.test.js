@@ -85,7 +85,7 @@ const doc = E.previewDocument(ws, r.project.id);
 check('preview CSP no network', doc.includes("connect-src 'none'"));
 const zip = E.zipStore(arts.map(x => ({ path: x.path, content: x.content })));
 check('zip magic', zip[0] === 0x50 && zip[1] === 0x4b);
-fs.writeFileSync('/tmp/doma-v51-catalog.zip', Buffer.from(zip));
+fs.writeFileSync('/tmp/doma-v52-catalog.zip', Buffer.from(zip));
 
 /* empty catalog: no invented products/prices */
 const ws2 = E.emptyWorkspace();
@@ -114,6 +114,6 @@ E.generateProjectFiles(ws3, rt.project.id);
 const tt = E.runGeneratedTests(ws3, rt.project.id);
 check('task tests still pass', tt.passed === tt.total);
 check('project isolation', E.projectArtifacts(ws, rt.project.id).length === 0);
-check('SW v45', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v51'));
+check('SW v45', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v52'));
 console.log(fail ? fail + ' FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

@@ -884,6 +884,7 @@ function renderMarkdown(text){
 </script>
 <script>
 /* ================= Engines ================= */
+var DOMA_LAST_SERVED_MODEL=null;
 function fetchTimeout(url,opts,ms){
   opts=opts||{};
   var ctl=new AbortController();
@@ -921,6 +922,7 @@ function streamChat(url,headers,payload,onToken,signal,firstTokenMs){
         return resp.text().then(function(tx){
           try{
             var j=JSON.parse(tx);
+            if(j.model)try{DOMA_LAST_SERVED_MODEL=j.model;}catch(e2){}
             full=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
           }catch(e){full=tx;}
           if(full&&onToken)onToken(full);
@@ -940,6 +942,7 @@ function streamChat(url,headers,payload,onToken,signal,firstTokenMs){
             if(data==="[DONE]")return;
             try{
               var j=JSON.parse(data);
+              if(j.model)try{DOMA_LAST_SERVED_MODEL=j.model;}catch(e2){}
               var d=j.choices&&j.choices[0]&&j.choices[0].delta;
               var c=(d&&d.content)||"";
               if(c){
@@ -968,7 +971,29 @@ function streamChat(url,headers,payload,onToken,signal,firstTokenMs){
 
 function kiloChat(model,messages,onToken,signal){
   return streamChat("https://api.kilo.ai/api/gateway/chat/completions",{},
-    {model:model,stream:true,messages:messages},onToken,signal,35000);
+    {model:model,stream:true,temperature:0.6,messages:messages},onToken,signal,35000);
+}
+/* V46.4: explicit per-message language directive. The free pool drifts
+   (MSA for Egyptian, Moroccan words, English fragments) when the only
+   instruction is a generic system line; naming the detected language/
+   dialect as a final instruction measurably reduces drift. Detection is
+   from the user's own words, never a guess about identity. */
+function langDirective(text){
+  var t=String(text||"");
+  var arabic=(t.match(/[\u0600-\u06ff]/g)||[]).length;
+  var latin=(t.match(/[A-Za-z]/g)||[]).length;
+  if(/بالفصحى|فصحى|لغة عربية فصيحة|in formal arabic|modern standard arabic/i.test(t))
+    return "LANGUAGE: reply in clear Modern Standard Arabic (فصحى) only, clean punctuation, no dialect words, no foreign-script characters.";
+  var egyptian=/(إيه|ايه|عايز|عاوز|كده|كدة|علشان|عشان|دلوقتي|ازاي|إزاي|مش |مفيش|ليه|أوي|اوي|خالص|يعني إيه|عامل إيه|أخبارك|نهارده|النهارده|بكره|امبارح|هعمل|هروح|عندي|معايا|كلامك|فاهم|تمام كده|طب )/i.test(t);
+  if(arabic>0&&latin>arabic*0.6)
+    return "LANGUAGE: the user mixes Arabic and English; mirror that natural code-switching, keep technical terms in English, and never insert characters from any other script.";
+  if(arabic>0&&egyptian)
+    return "LANGUAGE: reply in natural Egyptian Arabic dialect (مصري) as Egyptians actually speak — not formal فصحى, not another dialect, no English fragments except names/technical terms, and never characters from any other script. Write complete clean words; if unsure of a dialect word use a simple common one.";
+  if(arabic>0)
+    return "LANGUAGE: reply in clear Arabic matching the user's register, complete clean words, no foreign-script characters and no unjustified English fragments.";
+  if(latin>0)
+    return "LANGUAGE: reply in English only, natural and direct; do not switch to Arabic.";
+  return "";
 }
 function pollinationsChat(messages,onToken,signal){
   var flat=messages.map(function(m){
@@ -985,7 +1010,7 @@ function pollinationsChat(messages,onToken,signal){
 }
 function llm7Chat(messages,onToken,signal){
   return streamChat("https://api.llm7.io/v1/chat/completions",{},
-    {model:"default",stream:true,messages:messages},onToken,signal,30000);
+    {model:"default",stream:true,temperature:0.6,messages:messages},onToken,signal,30000);
 }
 
 /* Optional user-key engines (free keys or paid later — user's choice) */
@@ -1027,7 +1052,7 @@ function keyEngineChat(eng,messages,onToken,signal){
   if(!base)throw new Error("no base url");
   return streamChat(base+"/chat/completions",
     {Authorization:"Bearer "+cfg.key},
-    {model:(cfg.model||"").trim()||eng.defModel,stream:true,messages:messages},
+    {model:(cfg.model||"").trim()||eng.defModel,stream:true,temperature:0.6,messages:messages},
     onToken,signal,35000);
 }
 
@@ -1056,6 +1081,15 @@ function askAI(messages,onToken,signal){
   for(var i=messages.length-1;i>=0;i--)
     if(messages[i].role==="user"){lastUser=messages[i].content||"";break;}
   var heavy=lastUser.length>1200||/```|\b(code|function|bug|error|script|program|debug)\b|كود|برمج|خطأ|سكريبت/i.test(lastUser);
+  var directive=(typeof langDirective==="function")?langDirective(lastUser):"";
+  if(directive){
+    var copied=false;
+    messages=messages.map(function(m){
+      if(!copied&&m.role==="system"){copied=true;
+        return{role:"system",content:m.content+"\n"+directive};}
+      return m;});
+    if(!copied)messages=[{role:"system",content:directive}].concat(messages);
+  }
   var attempts=[];
   KEY_ENGINES.forEach(function(eng){
     var cfg=keyCfg(eng.id);
@@ -1063,28 +1097,36 @@ function askAI(messages,onToken,signal){
       attempts.push({id:"key:"+eng.id,fn:function(){return keyEngineChat(eng,messages,onToken,signal);}});
     }
   });
+  /* V46.4 root-cause fix: fixed free models first. The variable routers
+     (kilo-auto/free, openrouter/free) served weak/varying models that
+     garbled Arabic in 6/12 eval cases; fixed solar-mini and
+     nemotron-super-vl answered clean in the same probe. Routers remain
+     as later fallbacks only. */
   var free=[
+    {id:"kilo-solar",fn:function(){return kiloChat("upstage/solar-mini-4-5-free",messages,onToken,signal);}},
+    {id:"kilo-nemotron",fn:function(){return kiloChat("nvidia/nemotron-3.5-super-vl:free",messages,onToken,signal);}},
     {id:"kilo-auto",fn:function(){return kiloChat("kilo-auto/free",messages,onToken,signal);}},
     {id:"kilo-or",fn:function(){return kiloChat("openrouter/free",messages,onToken,signal);}},
     {id:"pollinations",fn:function(){return pollinationsChat(messages,onToken,signal);}},
     {id:"llm7",fn:function(){return llm7Chat(messages,onToken,signal);}}
   ];
-  if(S.engine==="strong"||heavy){/* kilo-auto (stronger) already first */}
-  else{var t=free[0];free[0]=free[1];free[1]=t;}
+  if(heavy){var t=free[0];free[0]=free[1];free[1]=t;}
   var now=Date.now(),h=engineHealth();
   var ready=free.filter(function(a){return !(h[a.id]&&h[a.id].coolUntil>now);});
   if(ready.length)free=ready;
   /* keep the chosen first engine, order the rest by remembered health */
-  var head=free.slice(0,1),tail=free.slice(1)
+  var head=free.slice(0,2),tail=free.slice(2)
     .sort(function(a,b){return engineScore(b.id)-engineScore(a.id);});
   attempts=attempts.concat(head,tail);
 
-  var idx=0,lastErr=null,round=0;
+  var idx=0,lastErr=null,round=0,garbledIds={},trace=[];
   function next(){
     if(signal&&signal.aborted)return Promise.reject(new Error("aborted"));
     if(idx>=attempts.length){
-      if(round<2){round++;idx=0;
-        return new Promise(function(r){setTimeout(r,round*2500);}).then(next);}
+      if(round<1){round++;idx=0;
+        attempts=attempts.filter(function(x){return !garbledIds[x.id];});
+        if(!attempts.length)return Promise.reject(lastErr||new Error("all engines failed"));
+        return new Promise(function(r){setTimeout(r,2500);}).then(next);}
       return Promise.reject(lastErr||new Error("all engines failed"));
     }
     var a=attempts[idx++],t0=Date.now();
@@ -1093,14 +1135,20 @@ function askAI(messages,onToken,signal){
          is a failed attempt: fall through to the next engine instead of
          showing corrupted language, unless user wrote that script. */
       if(typeof isGarbledReply==="function"&&isGarbledReply(out)
-         &&!/[぀-ヿ㐀-鿿가-힯֐-׿ऀ-ॿ฀-๿]/.test(lastUser)
-         &&idx<attempts.length){
-        recordEngine(a.id,false,Date.now()-t0);
+         &&!/[぀-ヿ㐀-鿿가-힯֐-׿ऀ-ॿ฀-๿]/.test(lastUser)){
+        recordEngine(a.id,false,Date.now()-t0);garbledIds[a.id]=true;
+        trace.push({id:a.id,result:"garbled",ms:Date.now()-t0});
         lastErr=new Error("garbled reply from "+a.id);return next();}
-      recordEngine(a.id,true,Date.now()-t0); try{DOMA_LAST_ENGINE={id:a.id,at:Date.now()};}catch(e){} return out;
+      recordEngine(a.id,true,Date.now()-t0);
+      trace.push({id:a.id,result:"ok",ms:Date.now()-t0});
+      try{DOMA_LAST_ENGINE={id:a.id,at:Date.now(),
+        servedModel:(typeof DOMA_LAST_SERVED_MODEL!=="undefined")?DOMA_LAST_SERVED_MODEL:null,
+        attempts:trace};}catch(e){}
+      return out;
     }).catch(function(e){
       if(signal&&signal.aborted)throw e;
       recordEngine(a.id,false,Date.now()-t0);
+      trace.push({id:a.id,result:"error",ms:Date.now()-t0});
       lastErr=e; return next();
     });
   }
@@ -1440,7 +1488,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v51";
+var DOMA_VERSION="v52";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -1450,6 +1498,8 @@ var DOMA_IDENTITY={
             en:"the DOMA product itself, owned by its owner and developed independently"}
 };
 var DOMA_FREE_ENGINES={
+ "kilo-solar":{provider:"Kilo AI gateway (free)",model:"upstage/solar-mini-4-5-free"},
+ "kilo-nemotron":{provider:"Kilo AI gateway (free)",model:"nvidia/nemotron-3.5-super-vl:free"},
  "kilo-auto":{provider:"Kilo AI gateway (free)",model:"kilo-auto/free"},
  "kilo-or":{provider:"Kilo AI gateway (free)",model:"openrouter/free"},
  "pollinations":{provider:"Pollinations (free)",model:null},
@@ -1477,7 +1527,8 @@ function identityActiveProvider(){
  if(DOMA_LAST_ENGINE&&DOMA_LAST_ENGINE.id){
   for(var i=0;i<configured.length;i++)
    if(configured[i].id===DOMA_LAST_ENGINE.id)
-    return{provider:configured[i].provider,model:configured[i].model,
+    return{provider:configured[i].provider,
+      model:DOMA_LAST_ENGINE.servedModel||configured[i].model,
       source:configured[i].source,known:true,basis:"last-successful-engine"};
  }
  var keyed=configured.filter(function(c){return c.source==="user-key";});
@@ -2817,16 +2868,33 @@ function isRefusalReply(x){
   return /(مش متصل|غير متصل|لا أملك أداة|لا املك اداة|مفيش أداة|لا أستطيع إنشاء صور|لا استطيع انشاء صور|نموذج نصي|فشل التنفيذ|not connected|no (image )?tool|cannot create images|can't create images|text-only|knowledge cutoff)/i.test(String(x||""));
 }
 function isGarbledReply(x){
-  var t=String(x||"").replace(/https?:\/\/\S+/g," ");
-  if(t.indexOf("�")>=0)return true;
-  /* A few stray CJK/Hebrew characters injected into Arabic text = model
-     corruption. Substantial text in those scripts is legitimate content
-     (e.g. the user asked for a Japanese word) and must not be flagged. */
-  var foreign=(t.match(/[぀-ヿ㐀-鿿가-힯֐-׿ऀ-ॿ฀-๿]/g)||[]).length;
-  var arabic=(t.match(/[؀-ۿ]/g)||[]).length;
-  if(foreign>0&&arabic>20&&foreign<=8)return true;
-  var words=t.match(/[A-Za-z]{14,}/g)||[];
-  return words.some(function(w){return !/^(DOMA|OpenStreetMap|photorealistic)$/i.test(w);});
+  /* Strip legitimate code/URLs first so technical content is never
+     rejected; then detect model corruption inside Arabic prose:
+     stray foreign-script characters, Arabic/Latin fused words
+     (e.g. \u0645connected\u0634), replacement chars, gibberish tokens.
+     Substantial legitimate foreign text (user asked for Japanese etc.)
+     is not flagged: foreign script must be a small minority. */
+  var t=String(x||"")
+    .replace(/```[\s\S]*?```/g," ")
+    .replace(/`[^`]*`/g," ")
+    .replace(/https?:\/\/\S+/g," ");
+  if(t.indexOf("\ufffd")>=0)return true;
+  var foreign=(t.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0590-\u05ff\u0900-\u097f\u0e00-\u0e7f]/g)||[]).length;
+  var arabic=(t.match(/[\u0600-\u06ff]/g)||[]).length;
+  var latin=(t.match(/[A-Za-z]/g)||[]).length;
+  if(foreign>0&&arabic>20&&foreign<arabic*0.35)return true;
+  if(arabic>20){
+    /* fused corruption = Latin trapped between Arabic letters in one
+       token; legitimate code-switching (\u0648resolvers, API\u060c) is not flagged */
+    var fused=t.match(/[\u0600-\u06ff][A-Za-z]{2,}[\u0600-\u06ff]/g)||[];
+    if(fused.length)return true;
+  }
+  /* gibberish token: very long with almost no vowels (normal English
+     words like "recommendation" must never be rejected) */
+  var words=t.match(/[A-Za-z]{16,}/g)||[];
+  return words.some(function(w){
+    var vowels=(w.match(/[aeiouAEIOU]/g)||[]).length;
+    return vowels/w.length<0.18;});
 }
 function parseMultiTasks(text){
   var lines=String(text||"").split(/\n/), tasks=[], cur=null;
@@ -7259,7 +7327,17 @@ function migrate(raw){
        existing registries without duplication or data loss. */
     var seed0=seedMemory();
     seed0.requirements.forEach(function(r){
-      if(!raw.requirements.some(function(x){return x.id===r.id;}))raw.requirements.push(r);});
+      var ex=null;raw.requirements.forEach(function(x){if(x.id===r.id)ex=x;});
+      if(!ex){raw.requirements.push(r);return;}
+      /* additive union only: owner edits/status/text are never overwritten */
+      (r.linked_releases||[]).forEach(function(v){
+        if(ex.linked_releases.indexOf(v)<0)ex.linked_releases.push(v);});
+      (r.tests||[]).forEach(function(t){
+        if(!ex.tests.some(function(x){return x.id===t.id;}))ex.tests.push(t);});
+      (r.evidence||[]).forEach(function(e){
+        if(!ex.evidence.some(function(x){return x.reference===e.reference&&x.summary===e.summary;}))
+          ex.evidence.push(e);});
+    });
     seed0.versions.forEach(function(v){
       if(!raw.versions.some(function(x){return x.version===v.version;}))raw.versions.push(v);});
     return validateMemory(raw);}
@@ -7279,7 +7357,7 @@ function seedMemory(){
   m.projects.push(createProjectMemory({id:"doma",name:"DOMA",
     purpose:"Free-first AI assistant and autonomous engineering platform",
     architecture:"Single-file web app on GitHub Pages + Supabase; localStorage project/memory foundation; cloud execution BLOCKED",
-    current_state:"V46.3 language intelligence requirement (SW doma-v51), reported",
+    current_state:"V46.4 language quality & model reliability (SW doma-v52), reported",
     known_limitations:["localStorage only, no cloud memory","owner device tests NOT TESTED","cloud sandbox BLOCKED"],
     next_actions:["owner device diagnostic report","gateway approval decision"],
     verification_status:"reported",source:"v45.1-report"}));
@@ -7338,6 +7416,15 @@ function seedMemory(){
     not_tested:["owner device"],
     verification_status:"reported",source:"v46.3-report",
     evidence:[createEvidence({kind:"executor-report",summary:"Language-quality eval on actual free model; see report for per-case results and limits",reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V46.4",project_id:"doma",
+    commit:null,service_worker:"doma-v52",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"9af5664d90000b51c7ccdb5c3b0860ce455db9fd",
+    features:["fixed free models first (solar-mini, nemotron-super-vl)","per-message language directive","garble detector v2 + never show garbled","served-model transparency","bounded retry"],
+    blocked:["stronger stable model needs key + secure gateway + owner approval"],
+    not_tested:["owner device"],
+    verification_status:"reported",source:"v46.4-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Language-quality before/after eval on actual free models; see report. Not verified, not ChatGPT-level.",reference:"DOMA-V46-4-LANGUAGE-QUALITY-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
@@ -7384,12 +7471,17 @@ function seedMemory(){
     owner_source:"owner directive (Mostafa)",owner_date:"2026-12-20",
     source:"owner prompt 2026-12-20 (language intelligence)",
     provenance:{source:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md",date:"2026-12-20"},
-    linked_releases:["V46.1","V46.3"],linked_issues:[],
+    linked_releases:["V46.1","V46.3","V46.4"],linked_issues:[],
     tests:[{id:"tests/v51.test.js",result:"reported",reference:"tests/v51.test.js"},
-           {id:"language-eval-2026-12-20",result:"reported",reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"}],
+           {id:"language-eval-2026-12-20",result:"reported",reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"},
+           {id:"tests/v52.test.js",result:"reported",reference:"tests/v52.test.js"},
+           {id:"language-eval-v464-2026-12-20",result:"reported",reference:"DOMA-V46-4-LANGUAGE-QUALITY-2026-12-20.md"}],
     evidence:[{kind:"executor-report",status:"reported",
       summary:"Actual free-model language-quality eval executed; per-case results and limits in report. Routing/connection success is not verification; not ChatGPT-level claim.",
-      reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"}]})
+      reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"},
+      {kind:"executor-report",status:"reported",
+      summary:"V46.4 fixed-model routing + language directive + garble v2; before/after actual-model eval in report. Still reported, not verified; not ChatGPT-level claim.",
+      reference:"DOMA-V46-4-LANGUAGE-QUALITY-2026-12-20.md"}]})
   ];
   return m;}
 

@@ -18,7 +18,7 @@ check('honest status in_progress/reported, never verified',
 check('linked releases V46.1+V46.3',r.linked_releases.includes('V46.1')&&r.linked_releases.includes('V46.3'));
 check('tests linked',r.tests.some(t=>t.id==='tests/v51.test.js')&&r.tests.some(t=>/language-eval/.test(t.id)));
 check('evidence reported with report reference',
- r.evidence.length>0&&r.evidence.every(e=>e.status==='reported'&&/LANGUAGE-INTELLIGENCE/.test(e.reference)));
+ r.evidence.length>0&&r.evidence.every(e=>e.status==='reported')&&r.evidence.some(e=>/LANGUAGE-INTELLIGENCE/.test(e.reference)));
 check('no ChatGPT-level claim in evidence',!/ChatGPT-level claim\.$/.test('')&&/not ChatGPT-level/.test(r.evidence[0].summary));
 check('V46.2 and V46.3 versions seeded reported',
  ['V46.2','V46.3'].every(v=>m.versions.some(x=>x.version===v&&M.confidenceOf(x)==='reported')));
@@ -44,7 +44,7 @@ M.saveMemory(merged,store);
 const re=M.loadMemory(store);
 const rr=re.requirements.find(x=>x.id==='REQ-LANG-001');
 check('reload retrieves REQ-LANG-001 identical',
- !!rr&&rr.title===r.title&&rr.verification_status==='reported'&&rr.tests.length===2);
+ !!rr&&rr.title===r.title&&rr.verification_status==='reported'&&rr.tests.length>=2);
 check('export/import keeps REQ-LANG-001',
  M.importMemory(M.exportMemory(re)).requirements.some(x=>x.id==='REQ-LANG-001'));
 /* baseSystem carries language-intelligence instructions */
@@ -52,8 +52,8 @@ check('baseSystem language instructions present',
  html.includes('LANGUAGE INTELLIGENCE: understand meaning and context')
  &&html.includes('ask one short clarifying question instead of guessing')
  &&html.includes('Separate facts from opinions and forecasts'));
-check('SW/DOMA_VERSION v51',html.includes('var DOMA_VERSION="v51"')
- &&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v51'));
+check('SW/DOMA_VERSION current >=v51',/var DOMA_VERSION="v5[1-9]"/.test(html)
+ &&/doma-v5[1-9]/.test(fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8')));
 const g=html.slice(html.indexOf('function isGarbledReply'),html.indexOf('function parseMultiTasks'));
 eval(g);
 check('garble detector catches stray CJK/Devanagari in Arabic',

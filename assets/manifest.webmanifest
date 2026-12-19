@@ -1,8 +1,8 @@
 {
   "id": "../",
-  "name": "دومة DOMA",
-  "short_name": "دومة",
-  "description": "دومة DOMA — مساعد ذكاء اصطناعي عربي",
+  "name": "DOMA",
+  "short_name": "DOMA",
+  "description": "DOMA — Arabic AI assistant",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "../index.html",

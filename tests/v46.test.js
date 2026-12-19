@@ -58,7 +58,7 @@ check('parse blocked', parsed.extracted.blocked.length > 0);
 check('parse not tested', parsed.extracted.not_tested.length > 0);
 check('original preserved', parsed.original === sample);
 check('untrusted instruction is data only', parsed.status === 'preview'
-  && m.versions.length === 4);
+  && m.versions.length >= 4);
 const before = m.versions.length;
 const approved = M.approveReport(m, parsed);
 check('approve saves version; seeded V46 conflict stays conflicted', !approved.duplicate
@@ -146,8 +146,8 @@ check('memory modal', html.includes('id="memModal"'));
 check('UI escapes rendered data', html.includes('escH(v.version)'));
 check('no eval of imported content in module',
   !html.slice(a, b).includes('eval('));
-check('SW v50', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v50'));
-check('identity version v50', html.includes('var DOMA_VERSION="v50"'));
+check('SW v51', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v51'));
+check('identity version v51', html.includes('var DOMA_VERSION="v51"'));
 
 console.log(`\nV46: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

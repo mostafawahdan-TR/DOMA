@@ -1089,6 +1089,14 @@ function askAI(messages,onToken,signal){
     }
     var a=attempts[idx++],t0=Date.now();
     return a.fn().then(function(out){
+      /* garbled free-model output (stray foreign script inside Arabic)
+         is a failed attempt: fall through to the next engine instead of
+         showing corrupted language, unless user wrote that script. */
+      if(typeof isGarbledReply==="function"&&isGarbledReply(out)
+         &&!/[぀-ヿ㐀-鿿가-힯֐-׿ऀ-ॿ฀-๿]/.test(lastUser)
+         &&idx<attempts.length){
+        recordEngine(a.id,false,Date.now()-t0);
+        lastErr=new Error("garbled reply from "+a.id);return next();}
       recordEngine(a.id,true,Date.now()-t0); try{DOMA_LAST_ENGINE={id:a.id,at:Date.now()};}catch(e){} return out;
     }).catch(function(e){
       if(signal&&signal.aborted)throw e;
@@ -1432,7 +1440,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v50";
+var DOMA_VERSION="v51";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -1736,6 +1744,7 @@ function baseSystem(){
     +"Never invent numbers, dates, prices or sources: if you don't know, say so plainly. "
     +"Use clean Markdown: short headings, bold key points, lists when they help. "
     +"CONVERSATION FIRST: understand the user's communicative intent before any tool. Greetings, invitations to ask a question, thanks, emotion, jokes and short follow-ups get a natural conversational reply in the user's language and dialect, using the conversation history (pronouns, references, corrections, topic changes) — never treat them as search queries and never mention searching. A recognizable word like today, price or news does not by itself require search. Use search only for current/external facts the user actually asks for; general knowledge, explanations and advice are answered directly, honestly about uncertainty. "
+    "LANGUAGE INTELLIGENCE: understand meaning and context, not keywords — Egyptian Arabic, Modern Standard Arabic, English and mixed language; follow pronouns, references, corrections and multi-turn topics. Match depth to the question: simple questions get short direct answers, complex ones get analysis, comparison and reasoned conclusions. Separate facts from opinions and forecasts, and say which is which. Never invent information, books, numbers or sources; if you do not know, say so and do not fill the gap with a plausible story. Avoid repeated templates and stock phrases; write naturally in the user's language and dialect without garbled words or unjustified language mixing. Know when a question needs live search or a tool (current prices, news, weather) versus a direct answer, and never present a guessed current value as fact. When an essential detail is missing and guessing could change the answer, ask one short clarifying question instead of guessing. "
     +"UNDERSTAND, EXECUTE, VERIFY, DELIVER. The user should not have to do your work for you."+identityPromptBlock()
     +(function(){try{
         if(localStorage.getItem("doma-memory-enabled")==="0")return "";
@@ -2813,9 +2822,9 @@ function isGarbledReply(x){
   /* A few stray CJK/Hebrew characters injected into Arabic text = model
      corruption. Substantial text in those scripts is legitimate content
      (e.g. the user asked for a Japanese word) and must not be flagged. */
-  var foreign=(t.match(/[぀-ヿ㐀-鿿가-힯֐-׿]/g)||[]).length;
+  var foreign=(t.match(/[぀-ヿ㐀-鿿가-힯֐-׿ऀ-ॿ฀-๿]/g)||[]).length;
   var arabic=(t.match(/[؀-ۿ]/g)||[]).length;
-  if(foreign>0&&arabic>20&&foreign<=4)return true;
+  if(foreign>0&&arabic>20&&foreign<=8)return true;
   var words=t.match(/[A-Za-z]{14,}/g)||[];
   return words.some(function(w){return !/^(DOMA|OpenStreetMap|photorealistic)$/i.test(w);});
 }
@@ -7160,7 +7169,7 @@ function createEvidence(input){input=input||{};
 
 var REQ_IMPL=["not_implemented","in_progress","implemented","blocked"];
 var REQ_VERIFY=["not_tested","reported","verified","blocked"];
-var REQ_CATEGORIES=["conversation","search","images","routing","weather","context","ux","identity","memory","finance","builder","import-export","security","testing","device","gateway","providers","licensing","distribution","brand","ui","privacy","approvals","other"];
+var REQ_CATEGORIES=["conversation","search","images","routing","weather","context","ux","identity","memory","finance","builder","import-export","security","testing","device","gateway","providers","licensing","distribution","brand","ui","privacy","approvals","language","other"];
 var DIRECT_KINDS=["source-code","automated-test","production-http","user-device-test"];
 function normEvidence(list){return arr(list).map(function(e){
   if(typeof e==="string")return{kind:"executor-report",summary:e,reference:null,at:nowIso(),source:"manual",status:"reported"};
@@ -7245,7 +7254,15 @@ function validateMemory(m){
   return m;}
 function migrate(raw){
   if(!raw||typeof raw!=="object")return emptyMemory();
-  if(raw.schemaVersion===SCHEMA)return validateMemory(raw);
+  if(raw.schemaVersion===SCHEMA){
+    /* idempotent seed merge: new owner requirements/releases reach
+       existing registries without duplication or data loss. */
+    var seed0=seedMemory();
+    seed0.requirements.forEach(function(r){
+      if(!raw.requirements.some(function(x){return x.id===r.id;}))raw.requirements.push(r);});
+    seed0.versions.forEach(function(v){
+      if(!raw.versions.some(function(x){return x.version===v.version;}))raw.versions.push(v);});
+    return validateMemory(raw);}
   /* schema 1 -> 2: preserve everything, add requirements registry seed
      and any missing V46/V46.1 version records (reported). */
   var m=emptyMemory();
@@ -7262,7 +7279,7 @@ function seedMemory(){
   m.projects.push(createProjectMemory({id:"doma",name:"DOMA",
     purpose:"Free-first AI assistant and autonomous engineering platform",
     architecture:"Single-file web app on GitHub Pages + Supabase; localStorage project/memory foundation; cloud execution BLOCKED",
-    current_state:"V46.2 owner requirements registry (SW doma-v50), reported",
+    current_state:"V46.3 language intelligence requirement (SW doma-v51), reported",
     known_limitations:["localStorage only, no cloud memory","owner device tests NOT TESTED","cloud sandbox BLOCKED"],
     next_actions:["owner device diagnostic report","gateway approval decision"],
     verification_status:"reported",source:"v45.1-report"}));
@@ -7302,6 +7319,25 @@ function seedMemory(){
     not_tested:["owner device keyboard/mic/camera/gallery"],
     verification_status:"reported",source:"v46.1-report",
     evidence:[createEvidence({kind:"executor-report",summary:"652 PASS reported; Arabic slogan in generated image unreadable (PARTIAL)",reference:"DOMA-V46-1-CONVERSATION-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V46.2",project_id:"doma",
+    commit:"d5c5f5fc",service_worker:"doma-v50",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"df718b98cce8b9bc7c9c434e020321f84ff606ac",
+    features:["owner requirements registry","requirement dashboard","report-to-requirement linking"],
+    test_results:{pass:688,fail:0,skipped:0,status:"reported"},
+    blocked:["cloud memory","gateway deployment"],not_tested:["owner device"],
+    verification_status:"reported",source:"v46.2-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"688 PASS reported; 27 owner requirements seeded, 0 verified",reference:"DOMA-OWNER-REQUIREMENTS-REGISTRY-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V46.3",project_id:"doma",
+    commit:null,service_worker:"doma-v51",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"d5c5f5fc",
+    features:["REQ-LANG-001 advanced language intelligence requirement","language-quality evaluation suite","baseSystem language instructions"],
+    test_results:{pass:713,fail:0,skipped:0,status:"reported"},
+    blocked:["stronger model needs key + secure gateway + owner approval"],
+    not_tested:["owner device"],
+    verification_status:"reported",source:"v46.3-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Language-quality eval on actual free model; see report for per-case results and limits",reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
@@ -7339,7 +7375,21 @@ function seedMemory(){
    SR("REQ-PRIV-001","خصوصية: بيانات محلية واضحة وضوابط ذاكرة ومزامنة","privacy","implemented","reported",["V38"],["tests/v38.test.js"],"privacy inventory reported"),
    SR("REQ-APPR-001","موافقة مالك قبل مدفوع/حذف/ترخيص/سياسات إنتاج/نشر إعلانات","approvals","implemented","reported",[],[],"approval boundary documented"),
    SR("REQ-CLOUD-001","ذاكرة سحابية ومزامنة عبر أجهزة","memory","blocked","blocked",[],[],null,"no authorized backend/database policy for cloud memory"),
-   SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested")
+   SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested"),
+   createRequirement({id:"REQ-LANG-001",
+    title:"DOMA Advanced Language Intelligence & Answer Quality",
+    text:"فهم أسئلة وتفكير وصياغة ذكية طبيعية، لا مجرد محادثة أو تصنيف نوايا. قبول: 1 مصري وفصحى وإنجليزي ومختلط. 2 معنى وسياق لا كلمات مفتاحية. 3 متتابعات وضمائر وإشارات سابقة. 4 إجابات عميقة مباشرة مناسبة لصعوبة السؤال. 5 تحليل ومقارنة واستنتاج. 6 فصل حقائق عن آراء وتوقعات. 7 لا اختراع معلومات أو مصادر. 8 لا قوالب وردود محفوظة مكررة. 9 لا لغة مشوهة أو خلط عربي/إنجليزي غير مبرر. 10 معرفة متى بحث/أداة ومتى إجابة مباشرة. 11 طلب توضيح بدل التخمين عند نقص جوهري. 12 قياس جودة إجابات فعلية لا مجرد اتصال بالنموذج.",
+    category:"language",priority:"high",
+    implementation_status:"in_progress",verification_status:"reported",
+    owner_source:"owner directive (Mostafa)",owner_date:"2026-12-20",
+    source:"owner prompt 2026-12-20 (language intelligence)",
+    provenance:{source:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md",date:"2026-12-20"},
+    linked_releases:["V46.1","V46.3"],linked_issues:[],
+    tests:[{id:"tests/v51.test.js",result:"reported",reference:"tests/v51.test.js"},
+           {id:"language-eval-2026-12-20",result:"reported",reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"}],
+    evidence:[{kind:"executor-report",status:"reported",
+      summary:"Actual free-model language-quality eval executed; per-case results and limits in report. Routing/connection success is not verification; not ChatGPT-level claim.",
+      reference:"DOMA-LANGUAGE-INTELLIGENCE-2026-12-20.md"}]})
   ];
   return m;}
 

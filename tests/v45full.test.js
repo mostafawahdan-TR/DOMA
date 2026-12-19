@@ -185,6 +185,6 @@ check('preview sandbox intact', E.PREVIEW_SANDBOX === 'allow-scripts' &&
   E.previewDocument(wsc, rc.project.id).includes("connect-src 'none'"));
 check('builder export/import UI', html.includes('pbExport') && html.includes('pbImport') &&
   html.includes('data-pb-complete') && html.includes('pbBusiness'));
-check('SW v46', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v50'));
+check('SW v46', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v51'));
 console.log(pass + ' PASS / ' + fail + ' FAIL / 0 SKIPPED');
 process.exit(fail ? 1 : 0);

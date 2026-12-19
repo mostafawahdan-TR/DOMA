@@ -1066,10 +1066,14 @@ function askAI(messages,onToken,signal){
     .sort(function(a,b){return engineScore(b.id)-engineScore(a.id);});
   attempts=attempts.concat(head,tail);
 
-  var idx=0,lastErr=null;
+  var idx=0,lastErr=null,round=0;
   function next(){
     if(signal&&signal.aborted)return Promise.reject(new Error("aborted"));
-    if(idx>=attempts.length)return Promise.reject(lastErr||new Error("all engines failed"));
+    if(idx>=attempts.length){
+      if(round<2){round++;idx=0;
+        return new Promise(function(r){setTimeout(r,round*2500);}).then(next);}
+      return Promise.reject(lastErr||new Error("all engines failed"));
+    }
     var a=attempts[idx++],t0=Date.now();
     return a.fn().then(function(out){
       recordEngine(a.id,true,Date.now()-t0); return out;

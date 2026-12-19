@@ -2771,6 +2771,12 @@ function isSafePublicUrl(u){
   if(url.protocol!=="http:"&&url.protocol!=="https:")return false;
   var h=url.hostname.toLowerCase();
   if(h==="localhost"||/\.local$/.test(h)||h==="::1"||h==="[::1]")return false;
+  var h6=h.replace(/^\[|\]$/g,"");
+  if(h6.indexOf(":")>=0){
+    if(/^(fe[89ab]|f[cd])/.test(h6))return false; /* link-local + unique-local */
+    if(h6==="::"||/^::ffff:(127\.|10\.|192\.168\.|169\.254\.)/.test(h6))return false;
+    if(/^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(h6))return false; /* v4-mapped hex form */
+  }
   var ip=h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if(ip){
     var a=+ip[1],b=+ip[2];
@@ -2778,6 +2784,10 @@ function isSafePublicUrl(u){
     if(a===192&&b===168)return false;
     if(a===172&&b>=16&&b<=31)return false;
     if(a===169&&b===254)return false; /* link-local / cloud metadata */
+    if(a===100&&b>=64&&b<=127)return false; /* CGNAT */
+    if(a>=224)return false; /* multicast + reserved */
+    if(a===192&&b===0)return false;
+    if(a===198&&(b===18||b===19))return false; /* benchmarking */
   }
   return true;
 }
@@ -3967,15 +3977,25 @@ var DIAG_TESTS=[
  {id:"pwa",ar:"تثبيت التطبيق وحالة التحديث",en:"PWA install & service worker"},
  {id:"offline",ar:"الشغل من غير نت والرجوع",en:"Offline behaviour & recovery"}
 ];
+function diagSanitizeDetail(d){
+  /* Copied reports must never carry private content: strip spoken
+     transcripts and file names, keep status/error meaning. */
+  return String(d||"")
+    .replace(/^(Heard:|سمع:)\s*.*$/,"$1 [redacted]")
+    .replace(/اتقرأ:\s*.*$/,"اتقرأ: [redacted]")
+    .replace(/Read:\s*.*$/,"Read: [redacted]")
+    .replace(/[^\s:()]+\.(pdf|docx|xlsx|pptx|csv|png|jpe?g|webp|gif|heic)/gi,"[file.$1]")
+    .slice(0,240);
+}
 function diagReportText(results,meta){
   meta=meta||{};
   var lines=["DOMA device diagnostics report",
     "Date: "+(meta.date||new Date().toISOString()),
-    "App: "+(meta.app||"DOMA v38"),
+    "App: "+(meta.app||"DOMA v39"),
     "Device: "+(meta.device||"")];
   DIAG_TESTS.forEach(function(t){
     var r=(results&&results[t.id])||{};
-    lines.push(t.id+": "+diagNormStatus(r.status)+(r.detail?" — "+r.detail:""));
+    lines.push(t.id+": "+diagNormStatus(r.status)+(r.detail?" — "+diagSanitizeDetail(r.detail):""));
   });
   return lines.join("\n");
 }
@@ -4088,11 +4108,15 @@ function diagRun(id){
   }
   if(id==="ocr"){
     diagSet(id,"PARTIAL",ar?"بيقرأ نص تجريبي… أول مرة ممكن ياخد وقت":"Reading a test image… first run can be slow");
-    var cv=document.createElement("canvas");cv.width=640;cv.height=200;
-    var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,640,200);
-    cx.fillStyle="#000";cx.font="bold 64px sans-serif";cx.fillText("DOMA 123",120,120);
+    var cv=document.createElement("canvas");cv.width=640;cv.height=280;
+    var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,640,280);
+    cx.fillStyle="#000";cx.font="bold 64px sans-serif";cx.fillText("DOMA 123",120,100);
+    cx.font="bold 72px sans-serif";cx.fillText("دومة",230,220);
     ocrImage(cv.toDataURL("image/png")).then(function(tx){
-      diagSet(id,/DOMA|123/.test(tx)?"PASS":"PARTIAL",(ar?"اتقرأ: ":"Read: ")+tx.slice(0,80));
+      var enOk=/DOMA|123/.test(tx), arOk=/دومة|دومه/.test(tx);
+      diagSet(id,(enOk&&arOk)?"PASS":"PARTIAL",
+        (ar?"إنجليزي: ":"English: ")+(enOk?"✓":"✗")+(ar?"، عربي: ":", Arabic: ")+(arOk?"✓":"✗")
+        +" — "+(ar?"اتقرأ: ":"Read: ")+tx.slice(0,80));
     }).catch(function(e){diagSet(id,"FAIL",String(e&&e.message||e));});
     return;
   }
@@ -4102,7 +4126,7 @@ function diagRun(id){
       var f=files[0]; diagSet(id,"PARTIAL",(ar?"بيقرأ ":"Reading ")+f.name+"…");
       var read=/\.csv$/i.test(f.name)?f.text():extractDocText(f);
       read.then(function(tx){
-        diagSet(id,tx&&tx.trim()?"PASS":"PARTIAL",f.name+" — "+(tx?tx.trim().length:0)+(ar?" حرف اتقرأ":" chars read"));
+        diagSet(id,"PARTIAL",f.name+" — "+(tx?tx.trim().length:0)+(ar?" حرف اتقرأ. ده يثبت نوع الملف ده بس، جرّب باقي الأنواع لو عايز تتأكد منها.":" chars read. This proves only this file type; test the others to confirm them."));
       }).catch(function(e){diagSet(id,"FAIL",f.name+" — "+String(e&&e.message||e));});
     });return;
   }
@@ -4110,7 +4134,7 @@ function diagRun(id){
     var standalone=isStandaloneApp();
     if("serviceWorker" in navigator){
       navigator.serviceWorker.getRegistration().then(function(reg){
-        diagSet(id,reg?"PASS":"PARTIAL",
+        diagSet(id,(reg&&standalone)?"PASS":"PARTIAL",
           (standalone?(ar?"شغال كتطبيق مثبّت ✓ ":"Running as installed app ✓ "):(ar?"شغال في المتصفح، لسه مش مثبّت. ":"Running in browser, not installed yet. "))
           +(reg?(ar?"التحديثات شغالة (service worker).":"Service worker active."):(ar?"مفيش service worker مسجل. ":"No service worker. ")+diagHelp(id)));
       }).catch(function(e){diagSet(id,"FAIL",String(e&&e.message||e));});
@@ -4121,7 +4145,7 @@ function diagRun(id){
     var online=navigator.onLine;
     if("caches" in window){
       caches.keys().then(function(keys){
-        diagSet(id,keys.length?"PASS":"PARTIAL",
+        diagSet(id,(!online&&keys.length)?"PASS":"PARTIAL",
           (online?(ar?"النت شغال دلوقتي. ":"Online now. "):(ar?"أنت أوفلاين وDOMA فاتح ✓ ":"You are offline and DOMA opened ✓ "))
           +(keys.length?(ar?"نسخة محفوظة على الجهاز للتحديثات والأوفلاين: ":"On-device cache: ")+keys.join(", "):diagHelp(id)));
       }).catch(function(){diagSet(id,"PARTIAL",diagHelp(id));});
@@ -4132,9 +4156,11 @@ function diagRun(id){
 function openDiagnostics(){
   var ar=isAr();
   var rows=DIAG_TESTS.map(function(t){
+    var r=diagResults[t.id]||{status:"NOT TESTED",detail:""};
+    var bg=r.status==="PASS"?"#1d7a3a":r.status==="FAIL"?"#a12626":r.status==="PARTIAL"?"#9a6a00":"#555";
     return '<div class="f-row" id="diag-'+t.id+'"><label>'+esc(ar?t.ar:t.en)
-      +' <span class="diag-badge" style="background:#555;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">NOT TESTED</span></label>'
-      +'<p class="sub diag-detail" style="margin:4px 0"></p>'
+      +' <span class="diag-badge" style="background:'+bg+';color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">'+r.status+'</span></label>'
+      +'<p class="sub diag-detail" style="margin:4px 0">'+esc(r.detail)+'</p>'
       +'<div class="btn-row"><button type="button" class="btn" data-diag="'+t.id+'">'
       +(ar?"جرّب":"Test")+"</button></div></div>";
   }).join("");
@@ -4340,7 +4366,7 @@ function syncNow(manual){
      headers:Object.assign(authHeaders(),{"Prefer":"resolution=merge-duplicates"}),
      body:JSON.stringify(rows)},30000)
   .then(function(r){ if(!r.ok) throw new Error("push "+r.status);
-    return fetchTimeout(SUPABASE_URL+"/rest/v1/conversations?select=*&order=updated_at.desc&limit=200",
+    return fetchTimeout(SUPABASE_URL+"/rest/v1/conversations?select=*&user_id=eq."+encodeURIComponent(authSession.user.id)+"&order=updated_at.desc&limit=200",
       {headers:authHeaders()},30000);
   })
   .then(function(r){ if(!r.ok) throw new Error("pull "+r.status); return r.json(); })

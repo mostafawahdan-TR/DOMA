@@ -44,8 +44,8 @@ const x4 = renderMarkdown('```html\n<script>alert(1)</script>\n```');
 check('code block script escaped, iframe sandboxed',
   !x4.includes('<script>alert') && x4.includes('sandbox="allow-scripts"'));
 /* --- CDN SRI pinned --- */
-check('CDN SRI map present with 5 pinned libs',
-  (html.match(/"sha384-/g) || []).length === 5);
+check('CDN SRI map present with 5 pinned libs + pdf worker (V41)',
+  (html.match(/"sha384-[A-Za-z0-9+/]/g) || []).length === 6);
 check('tesseract pinned exact 5.1.1',
   html.includes('tesseract.js@5.1.1') && !html.includes('tesseract.js@5/'));
 check('CDN loader retries after failure',
@@ -54,7 +54,7 @@ check('CDN loader retries after failure',
 check('attachment batch cap', html.includes('MAX_ATTACH_FILES=10'));
 check('pptx zip-bomb guard', html.includes('uncompressedSize>5000000'));
 /* --- service worker allowlist --- */
-check('SW v40', sw.includes("doma-v40"));
+check('SW v41', sw.includes("doma-v41"));
 check('SW caches shell allowlist only',
   sw.includes('isShell(url)') && sw.includes('self.registration.scope'));
 check('SW never caches cross-origin',
@@ -78,7 +78,7 @@ check('release excludes tests/docs/supabase/maps/secrets',
     /\.map$/.test(p) || /\.env/.test(p) ||
     (/\.md$/.test(p) && p !== 'THIRD_PARTY_NOTICES.md')));
 const man = JSON.parse(fs.readFileSync(path.join(out, 'release-manifest.json'), 'utf8'));
-check('release manifest SW matches', man.serviceWorker === 'doma-v40');
+check('release manifest SW matches', man.serviceWorker === 'doma-v41');
 check('release manifest hashes verify', man.files.every(f =>
   crypto.createHash('sha256')
     .update(fs.readFileSync(path.join(out, f.path))).digest('hex') === f.sha256));

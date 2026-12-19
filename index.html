@@ -584,6 +584,13 @@ var LS_KEY = "mostafa-ai-desktop-v1"; /* kept so saved history/settings/keys car
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+/* Only http(s) URLs may become href/src from external or synced data:
+   esc() alone does not stop javascript:/data:text/html click-XSS (V41). */
+function safeHttpUrl(u){
+  try{var x=new URL(String(u||""));
+    return (x.protocol==="http:"||x.protocol==="https:")?x.href:"";
+  }catch(e){return "";}
+}
 function uid(){return "h"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 
 /* ---------- Icons (inline SVG, stroke style) ---------- */
@@ -1233,7 +1240,7 @@ function sourcesHtml(sources){
     +'<div class="src-grid">'
     +sources.map(function(s,i){
       var host="";try{host=new URL(s.url).hostname;}catch(e){host=s.url;}
-      return '<a class="src-card" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'
+      return '<a class="src-card" href="'+esc(safeHttpUrl(s.url)||"#")+'" target="_blank" rel="noopener noreferrer">'
         +'<span class="sn">['+(i+1)+"] "+esc(s.source||host)+"</span>"
         +'<div class="st">'+esc(s.title)+"</div>"
         +(s.desc?'<div class="sd">'+esc(s.desc)+"</div>":"")
@@ -1278,11 +1285,11 @@ function booksHtml(books){
   if(!books||!books.length)return "";
   return '<div class="books-grid">'+books.map(function(b){
     return '<div class="book-card">'
-      +(b.cover?'<img src="'+esc(b.cover)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':"")
+      +(b.cover&&safeHttpUrl(b.cover)?'<img src="'+esc(safeHttpUrl(b.cover))+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':"")
       +'<div><div class="bt">'+esc(b.title)+"</div>"
       +'<div class="bm">'+(b.author?esc(t().bookBy)+" "+esc(b.author):"")
       +(b.year?" · "+esc(String(b.year)):"")+" · "+esc(b.source)+"</div>"
-      +'<div class="ba"><a href="'+esc(b.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t().readBook)+" ↗</a></div>"
+      +'<div class="ba"><a href="'+esc(safeHttpUrl(b.url)||"#")+'" target="_blank" rel="noopener noreferrer">'+esc(t().readBook)+" ↗</a></div>"
       +"</div></div>";
   }).join("")+"</div>";
 }
@@ -1347,12 +1354,12 @@ function findRealImages(q){
 function imagesGridHtml(images){
   if(!images||!images.length)return "";
   return '<div class="img-grid">'+images.map(function(im){
-    return '<div class="img-card"><a href="'+esc(im.page||im.full)+'" target="_blank" rel="noopener noreferrer">'
-      +'<img src="'+esc(im.thumb)+'" alt="'+esc(im.title)+'" loading="lazy"></a>'
+    return '<div class="img-card"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
+      +'<img src="'+esc(safeHttpUrl(im.thumb))+'" alt="'+esc(im.title)+'" loading="lazy"></a>'
       +'<div class="ic-body"><div class="ic-title">'+esc(im.title)+"</div>"
       +"<div>"+esc(im.source||"")+"</div>"
-      +'<div class="ic-actions"><a href="'+esc(im.page||im.full)+'" target="_blank" rel="noopener noreferrer">'
-      +esc(t().openSource)+' ↗</a><a href="'+esc(im.full)+'" target="_blank" rel="noopener noreferrer" download>'
+      +'<div class="ic-actions"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
+      +esc(t().openSource)+' ↗</a><a href="'+esc(safeHttpUrl(im.full)||"#")+'" target="_blank" rel="noopener noreferrer" download>'
       +esc(t().downloadImg)+"</a></div></div></div>";
   }).join("")+"</div>";
 }
@@ -1523,8 +1530,8 @@ function msgActionsHtml(msg,idx){
 function assistantExtrasHtml(msg){
   var h="";
   if(msg.genImage&&msg.genImage.url){
-    h+='<img class="gen-img" src="'+esc(msg.genImage.url)+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy">'
-      +'<div class="quick-links"><a href="'+esc(msg.genImage.url)+'" target="_blank" rel="noopener noreferrer" download>'
+    h+='<img class="gen-img" src="'+esc(safeHttpUrl(msg.genImage.url))+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy">'
+      +'<div class="quick-links"><a href="'+esc(safeHttpUrl(msg.genImage.url)||"#")+'" target="_blank" rel="noopener noreferrer" download>'
       +esc(t().downloadImg)+' ↓</a></div>'
       +(msg.genImage.prompt?'<p style="font-size:12px;color:var(--dim2);margin-top:8px">'+esc(t().promptUsed)+": "
         +'<span dir="ltr">'+esc(msg.genImage.prompt)+"</span></p>":"");
@@ -1616,17 +1623,17 @@ function histItemHtml(h){
   var d=new Date(h.createdAt);
   var when=d.toLocaleDateString(isAr()?"ar-EG":"en-GB",{day:"numeric",month:"short"})
     +" · "+d.toLocaleTimeString(isAr()?"ar-EG":"en-GB",{hour:"numeric",minute:"2-digit"});
-  return '<div class="hist-item'+(h.id===currentId?" active":"")+'" data-hist="'+h.id+'" role="button" tabindex="0">'
+  return '<div class="hist-item'+(h.id===currentId?" active":"")+'" data-hist="'+esc(h.id)+'" role="button" tabindex="0">'
     +'<span class="hmain"><span class="ht">'+esc(h.title)+'</span>'
     +'<span class="hm">'+esc(isAr()?modeMeta(h.mode).ar:modeMeta(h.mode).en)+" · "+esc(when)+"</span></span>"
-    +'<button type="button" class="hist-pin'+(h.pinned?" on":"")+'" data-pin="'+h.id+'" aria-label="Pin" title="'
+    +'<button type="button" class="hist-pin'+(h.pinned?" on":"")+'" data-pin="'+esc(h.id)+'" aria-label="Pin" title="'
     +esc(isAr()?(h.pinned?"شيل التثبيت":"ثبّت"):(h.pinned?"Unpin":"Pin"))+'">'+icon("pin",15)+"</button>"
-    +'<button type="button" class="hist-act" data-rename="'+h.id+'" aria-label="Rename" title="'
+    +'<button type="button" class="hist-act" data-rename="'+esc(h.id)+'" aria-label="Rename" title="'
     +esc(isAr()?"إعادة تسمية":"Rename")+'">'+icon("edit",15)+"</button>"
-    +'<button type="button" class="hist-act" data-archive="'+h.id+'" aria-label="Archive" title="'
+    +'<button type="button" class="hist-act" data-archive="'+esc(h.id)+'" aria-label="Archive" title="'
     +esc(isAr()?(h.archived?"إلغاء الأرشفة":"أرشفة"):(h.archived?"Unarchive":"Archive"))+'">'
     +icon("archive",15)+"</button>"
-    +'<button type="button" class="hist-del" data-del="'+h.id+'" aria-label="Delete">'+icon("trash",15)+"</button></div>";
+    +'<button type="button" class="hist-del" data-del="'+esc(h.id)+'" aria-label="Delete">'+icon("trash",15)+"</button></div>";
 }
 function renderHistory(){
   var q=($("histSearch").value||"").trim().toLowerCase();
@@ -1857,13 +1864,52 @@ function loadScriptOnce(src){
   });
   return docLibs[src];
 }
+var PDF_WORKER_URL="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+var PDF_WORKER_SRI="sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2";
+var pdfWorkerReady=null;
+/* Workers cannot use the integrity attribute, so fetch the pinned worker,
+   verify its SHA-384 ourselves, and only then hand pdf.js a blob URL.
+   A swapped/altered CDN worker is refused, never executed (V41). */
+function pdfWorkerBlobUrl(){
+  if(pdfWorkerReady)return pdfWorkerReady;
+  pdfWorkerReady=fetchTimeout(PDF_WORKER_URL,{},60000)
+  .then(function(r){if(!r.ok)throw new Error("pdf worker HTTP "+r.status);
+    return r.arrayBuffer();})
+  .then(function(buf){
+    return crypto.subtle.digest("SHA-384",buf).then(function(d){
+      var b64=btoa(String.fromCharCode.apply(null,new Uint8Array(d)));
+      if("sha384-"+b64!==PDF_WORKER_SRI)
+        throw new Error("pdf worker integrity mismatch");
+      return URL.createObjectURL(new Blob([buf],{type:"text/javascript"}));
+    });
+  }).catch(function(e){pdfWorkerReady=null;throw e;});
+  return pdfWorkerReady;
+}
+/* Zip-bomb guard for OOXML (docx/xlsx/pptx): sum declared uncompressed
+   sizes from the central directory before any parser decompresses. */
+function zipGuard(f){
+  return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")
+  .then(function(){return f.arrayBuffer();})
+  .then(function(buf){return window.JSZip.loadAsync(buf);})
+  .then(function(zip){
+    var names=Object.keys(zip.files),total=0;
+    if(names.length>2000)throw new Error("too many entries in file");
+    names.forEach(function(k){
+      var m=zip.files[k]&&zip.files[k]._data;
+      if(m&&m.uncompressedSize)total+=m.uncompressedSize;
+    });
+    if(total>80000000)throw new Error("file expands too large");
+    return true;
+  });
+}
 function extractDocText(f){
   var name=f.name.toLowerCase();
   if(/\.pdf$/.test(name)){
-    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js")
-    .then(function(){
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc=
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    return Promise.all([
+      loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"),
+      pdfWorkerBlobUrl()])
+    .then(function(r){
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc=r[1];
       return f.arrayBuffer();
     })
     .then(function(buf){ return window.pdfjsLib.getDocument({data:buf}).promise; })
@@ -1880,13 +1926,15 @@ function extractDocText(f){
     });
   }
   if(/\.docx$/.test(name)){
-    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js")
+    return zipGuard(f).then(function(){
+      return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");})
     .then(function(){ return f.arrayBuffer(); })
     .then(function(buf){ return window.mammoth.extractRawText({arrayBuffer:buf}); })
     .then(function(r){ return r.value||""; });
   }
   if(/\.xlsx$/.test(name)){
-    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js")
+    return zipGuard(f).then(function(){
+      return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");})
     .then(function(){ return f.arrayBuffer(); })
     .then(function(buf){
       var wb=window.XLSX.read(buf,{type:"array"}),out=[];

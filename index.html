@@ -219,6 +219,9 @@ body.en #options{direction:ltr}
 .codebox .cb-head button:hover{background:#232d3a}
 .codebox pre{margin:0;padding:14px;overflow-x:auto;direction:ltr;text-align:left}
 .codebox pre code{background:none;padding:0;color:#e6edf3;font-size:13.5px;line-height:1.6}
+.tok-k{color:#ff7b72}.tok-s{color:#a5d6ff}.tok-n{color:#79c0ff}.tok-c{color:#8b949e;font-style:italic}.tok-f{color:#d2a8ff}
+.math{font-family:Georgia,'Times New Roman',serif;font-style:italic;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:1px 7px;direction:ltr;unicode-bidi:embed}
+.math-block{display:block;text-align:center;padding:12px;margin:10px 0;font-size:17px;overflow-x:auto}
 .codebox iframe{width:100%;height:340px;border:0;background:#fff;display:none}
 .msg-actions{display:flex;gap:2px;opacity:0;transition:opacity .15s}
 .msg:hover .msg-actions,.msg-actions:focus-within{opacity:1}
@@ -742,7 +745,9 @@ S.history.forEach(function(h){
 });
 var saveWarned=false;
 function save(){
-  try{localStorage.setItem(LS_KEY,JSON.stringify(S));return true;}
+  try{localStorage.setItem(LS_KEY,JSON.stringify(S));
+    if(typeof scheduleSync==="function")scheduleSync();
+    return true;}
   catch(e){
     if(!saveWarned){saveWarned=true;
       try{toast(isAr()?"مساحة الحفظ على الجهاز اتملت — امسح محادثات قديمة عشان الجديد يتحفظ"
@@ -768,7 +773,34 @@ function toast(msg){
 }
 
 /* ---------- Markdown (small, safe) ---------- */
+
+function highlightCode(code){
+  var re=/(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|class|import|from|export|new|await|async|try|catch|def|print|None|True|False|public|private|void|int|string|bool|echo|foreach|as|switch|case|break|continue|typeof|in|of)\b|([A-Za-z_$][\w$]*)(?=\s*\()/g;
+  var out="",last=0,m;
+  while((m=re.exec(code))){
+    out+=esc(code.slice(last,m.index));
+    var cls=m[1]?"tok-c":m[2]?"tok-s":m[3]?"tok-n":m[4]?"tok-k":"tok-f";
+    out+='<span class="'+cls+'">'+esc(m[0])+"</span>";
+    last=m.index+m[0].length;
+  }
+  return out+esc(code.slice(last));
+}
+function renderMath(tex,block){
+  var t=String(tex).trim()
+    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,"($1)/($2)")
+    .replace(/\\sqrt\{([^{}]+)\}/g,"√($1)")
+    .replace(/\\times/g,"×").replace(/\\div/g,"÷").replace(/\\pm/g,"±")
+    .replace(/\\leq/g,"≤").replace(/\\geq/g,"≥").replace(/\\neq/g,"≠")
+    .replace(/\\infty/g,"∞").replace(/\\pi/g,"π").replace(/\\sum/g,"Σ")
+    .replace(/\\alpha/g,"α").replace(/\\beta/g,"β").replace(/\\theta/g,"θ")
+    .replace(/\^\{([^{}]+)\}/g,"<sup>$1</sup>").replace(/\^(\w)/g,"<sup>$1</sup>")
+    .replace(/_\{([^{}]+)\}/g,"<sub>$1</sub>").replace(/_(\w)/g,"<sub>$1</sub>")
+    .replace(/\\[a-zA-Z]+/g,"").replace(/[{}]/g,"");
+  return '<span class="math'+(block?" math-block":"")+'">'+t+"</span>";
+}
 function mdInline(s){
+  s = s.replace(/\$\$([^$]+)\$\$/g,function(m,x){return renderMath(x,true);});
+  s = s.replace(/\$([^$\n]+)\$/g,function(m,x){return renderMath(x,false);});
   s = s.replace(/`([^`]+)`/g,"<code>$1</code>");
   s = s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
   s = s.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
@@ -809,7 +841,7 @@ function renderMarkdown(text){
       html+='<div class="codebox"><div class="cb-head"><span class="cb-lang">'+esc(b.lang)+'</span>'
         +(runnable?'<button type="button" class="cb-run">'+esc(t().run)+"</button>":"")
         +'<button type="button" class="cb-copy">'+esc(t().copy)+"</button></div>"
-        +"<pre><code>"+esc(b.code)+"</code></pre>"
+        +"<pre><code>"+highlightCode(b.code)+"</code></pre>"
         +(runnable?'<iframe sandbox="allow-scripts" title="preview"></iframe>':"")
         +"</div>";
       return;
@@ -1675,6 +1707,47 @@ function clearAttachments(){
   attachments.forEach(function(a){if(a.url)URL.revokeObjectURL(a.url);});
   attachments=[]; renderAttachChips();
 }
+
+var docLibs={};
+function loadScriptOnce(src){
+  if(docLibs[src])return docLibs[src];
+  docLibs[src]=new Promise(function(resolve,reject){
+    var el=document.createElement("script");
+    el.src=src; el.onload=resolve; el.onerror=reject;
+    document.head.appendChild(el);
+  });
+  return docLibs[src];
+}
+function extractDocText(f){
+  var name=f.name.toLowerCase();
+  if(/\.pdf$/.test(name)){
+    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js")
+    .then(function(){
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc=
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      return f.arrayBuffer();
+    })
+    .then(function(buf){ return window.pdfjsLib.getDocument({data:buf}).promise; })
+    .then(function(pdf){
+      var pages=[],total=Math.min(pdf.numPages,40),chain=Promise.resolve();
+      for(var i=1;i<=total;i++)(function(n){
+        chain=chain.then(function(){return pdf.getPage(n);})
+        .then(function(page){return page.getTextContent();})
+        .then(function(tc){
+          pages.push(tc.items.map(function(it){return it.str;}).join(" "));
+        });
+      })(i);
+      return chain.then(function(){return pages.join("\n\n");});
+    });
+  }
+  if(/\.docx$/.test(name)){
+    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js")
+    .then(function(){ return f.arrayBuffer(); })
+    .then(function(buf){ return window.mammoth.extractRawText({arrayBuffer:buf}); })
+    .then(function(r){ return r.value||""; });
+  }
+  return Promise.reject(new Error("unsupported"));
+}
 function handleFiles(fileList){
   var files=Array.prototype.slice.call(fileList||[]);
   if(!files.length)return;
@@ -1688,6 +1761,24 @@ function handleFiles(fileList){
       toast(ar?"الصورة اترفقت. ملحوظة بصراحة: محرك DOMA النصي مش بيشوف الصورة، فاكتب عايز إيه منها."
               :"Photo attached. Honest note: DOMA's text engine can't see the photo, so say what you need from it.");
       done(); return;
+    }
+    if(/\.(pdf|docx)$/i.test(f.name)&&f.size<15000000){
+      toast(ar?"بقرأ الملف…":"Reading the file…");
+      extractDocText(f).then(function(tx){
+        if(tx&&tx.trim()){
+          attachments.push({name:f.name,kind:"text",text:tx.slice(0,30000)});
+          toast(ar?"الملف اتقرأ و DOMA هيشتغل على محتواه ✓":"File read — DOMA will work on its contents ✓");
+        }else{
+          attachments.push({name:f.name,kind:"file"});
+          toast(ar?"الملف مفيهوش نص قابل للقراءة (ممكن يكون صور ممسوحة)":"No readable text in this file (it may be scanned images)");
+        }
+        done();
+      },function(){
+        attachments.push({name:f.name,kind:"file"});
+        toast(ar?"ما قدرناش نقرأ الملف ده دلوقتي":"Could not read this file right now");
+        done();
+      });
+      return;
     }
     var readable=/^(text\/|application\/(json|xml|x-sh))/.test(f.type)
       ||/\.(txt|md|markdown|json|csv|tsv|js|ts|html|css|py|php|sql|xml|yml|yaml|log)$/i.test(f.name);
@@ -1721,7 +1812,7 @@ function setBusy(v){
 function ensureConv(firstText,mode){
   var conv=currentConv();
   if(conv)return conv;
-  conv={id:uid(),title:firstText.slice(0,70),mode:mode,createdAt:Date.now(),messages:[]};
+  conv={id:uid(),title:firstText.slice(0,70),mode:mode,createdAt:Date.now(),updatedAt:Date.now(),messages:[]};
   S.history.unshift(conv);
   S.history=S.history.slice(0,120);
   currentId=conv.id;
@@ -2104,7 +2195,6 @@ function handleMsgAction(act,idx){
 
 /* ================= Install as an app (visual step-by-step guide) ================= */
 var DOMA_URL="https://mostafawahdan-tr.github.io/DOMA/";
-var DOMA_ZIP="https://github.com/mostafawahdan-TR/DOMA/archive/refs/heads/main.zip";
 var INSTALL_LABEL="نزّل DOMA كتطبيق — Download DOMA app";
 var INSTALL_SUB="مجاني — يتثبّت على التليفون والكمبيوتر في ثواني · Free — installs on your phone & computer in seconds";
 var SHARE_TEXT="نزّل DOMA كتطبيق مجاني على تليفونك أو كمبيوترك — مساعد ذكاء اصطناعي يكتب ويبحث ويعمل صور وسكربتات وكود وأفكار.\n"
@@ -2372,8 +2462,6 @@ function openInstallGuide(tab){
     +'<a class="btn" href="'+DOMA_URL+'" target="_blank" rel="noopener">'
     +L("افتح اللينك","Open link")+" ↗</a></div>"
     +'<div class="guide-actions">'
-    +'<a class="btn" href="'+DOMA_ZIP+'">'+icon("download",16)
-    +"تنزيل ملف DOMA مباشرة — Download DOMA file</a>"
     +'<button type="button" class="btn" id="guideShare2">'+icon("share",16)
     +"شارك DOMA — Share DOMA</button></div>"
     +'<p class="guide-note"><b>مهم:</b> التثبيت المباشر بيشتغل من <b>Chrome</b> (أندرويد وكمبيوتر) أو <b>Safari</b> (آيفون). لو فاتح اللينك من جوه تطبيق تاني، انسخه والصقه هناك وامشِ على الصور اللي تحت. وده نفس اللينك اللي تبعته لأي حد عشان ينزّل DOMA عنده.</p>'
@@ -2427,6 +2515,156 @@ function openInstallGuide(tab){
 }
 
 /* ================= Settings ================= */
+
+/* ================= Account + cloud sync (Phase 3, Supabase) =================
+   Local-first: UI reads/writes localStorage instantly; sync runs in the
+   background. Config below is filled after the owner creates the free
+   Supabase project. The anon/publishable key is public by design;
+   Row Level Security in supabase/schema.sql is the actual lock. */
+var SUPABASE_URL = "https://xlfzgnlxccpisuvtsqyc.supabase.co";
+var SUPABASE_ANON_KEY = "sb_publishable_7uryBp6lJzyw1Tp1aZF6kw_7sHZM_im";  /* publishable key only, never secret/service role */
+var AUTH_KEY = "doma-auth-v1";
+var authSession = null, syncTimer = null, syncing = false;
+try{ authSession = JSON.parse(localStorage.getItem(AUTH_KEY)||"null"); }catch(e){}
+function cloudReady(){ return !!(SUPABASE_URL && SUPABASE_ANON_KEY); }
+function authHeaders(){
+  return {"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json",
+          "Authorization":"Bearer "+(authSession?authSession.access_token:SUPABASE_ANON_KEY)};
+}
+function setSession(sess){
+  authSession = sess;
+  try{
+    if(sess) localStorage.setItem(AUTH_KEY, JSON.stringify(sess));
+    else localStorage.removeItem(AUTH_KEY);
+  }catch(e){}
+}
+function accountSettingsHtml(ar){
+  if(!cloudReady()){
+    return '<div class="f-row"><label>'+(ar?"حساب DOMA":"DOMA account")+"</label>"
+      +'<p class="sub" style="margin:0">'+(ar
+        ?"تسجيل الدخول ومزامنة المحادثات بين أجهزتك بيجهزوا دلوقتي. محادثاتك محفوظة على جهازك زي ما هي."
+        :"Sign-in and cross-device sync are being prepared. Your chats stay saved on this device as they are.")
+      +"</p></div>";
+  }
+  if(authSession && authSession.user){
+    return '<div class="f-row"><label>'+(ar?"حساب DOMA":"DOMA account")+"</label>"
+      +'<p class="sub" style="margin:0" dir="ltr">'+esc(authSession.user.email||"")+"</p>"
+      +'<div class="btn-row"><button type="button" class="btn" id="accSync">'
+      +(ar?"زامن دلوقتي":"Sync now")+'</button>'
+      +'<button type="button" class="btn" id="accSignOut">'
+      +(ar?"تسجيل خروج":"Sign out")+"</button></div></div>";
+  }
+  return '<div class="f-row"><label>'+(ar?"حساب DOMA":"DOMA account")+"</label>"
+    +'<input type="email" id="accEmail" dir="ltr" autocomplete="email" placeholder="email@example.com" style="margin-bottom:8px">'
+    +'<div class="btn-row"><button type="button" class="btn primary" id="accSendCode">'
+    +(ar?"ابعت لي كود الدخول":"Email me a sign-in code")+"</button></div>"
+    +'<input type="text" id="accCode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" style="margin:8px 0">'
+    +'<div class="btn-row"><button type="button" class="btn" id="accVerify">'
+    +(ar?"دخول بالكود":"Sign in with code")+"</button></div></div>";
+}
+function bindAccountSettings(){
+  var ar=isAr();
+  var send=$("accSendCode"), verify=$("accVerify"),
+      out=$("accSignOut"), sync=$("accSync");
+  if(send) send.addEventListener("click",function(){
+    var email=($("accEmail").value||"").trim();
+    if(!email){ toast(ar?"اكتب إيميلك الأول":"Enter your email first"); return; }
+    fetchTimeout(SUPABASE_URL+"/auth/v1/otp",{method:"POST",headers:authHeaders(),
+      body:JSON.stringify({email:email,create_user:true})},20000)
+    .then(function(r){
+      toast(r.ok?(ar?"الكود اتبعت على إيميلك ✓":"Code sent to your email ✓")
+                :(ar?"ما قدرناش نبعت الكود، جرّب تاني":"Could not send the code, try again"));
+    }).catch(function(){ toast(ar?"مفيش اتصال دلوقتي":"No connection right now"); });
+  });
+  if(verify) verify.addEventListener("click",function(){
+    var email=($("accEmail").value||"").trim(), code=($("accCode").value||"").trim();
+    if(!email||!code){ toast(ar?"اكتب الإيميل والكود":"Enter email and code"); return; }
+    fetchTimeout(SUPABASE_URL+"/auth/v1/verify",{method:"POST",headers:authHeaders(),
+      body:JSON.stringify({type:"email",email:email,token:code})},20000)
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
+    .then(function(res){
+      if(res.ok && res.j.access_token){
+        setSession(res.j);
+        toast(ar?"أهلاً بيك في DOMA ✓":"Welcome to DOMA ✓");
+        openSettings(); syncNow();
+      }else toast(ar?"الكود غلط أو انتهى":"Wrong or expired code");
+    }).catch(function(){ toast(ar?"مفيش اتصال دلوقتي":"No connection right now"); });
+  });
+  if(out) out.addEventListener("click",function(){
+    setSession(null); openSettings();
+    toast(ar?"سجلت خروج، محادثاتك لسه على جهازك":"Signed out; your chats stay on this device");
+  });
+  if(sync) sync.addEventListener("click",function(){ syncNow(true); });
+}
+function scheduleSync(){
+  if(!cloudReady() || !authSession) return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(function(){ syncNow(); }, 2500);
+}
+function convToRow(h){
+  return {id:h.id,user_id:authSession.user.id,title:h.title,mode:h.mode,
+    pinned:!!h.pinned,archived:!!h.archived,messages:h.messages||[],
+    created_at:new Date(h.createdAt||Date.now()).toISOString(),
+    updated_at:new Date(h.updatedAt||h.createdAt||Date.now()).toISOString(),
+    deleted_at:null};
+}
+function syncNow(manual){
+  if(!cloudReady() || !authSession || syncing) return Promise.resolve(false);
+  syncing=true;
+  var ar=isAr();
+  var rows=S.history.map(convToRow);
+  (S.deletedConvs||[]).forEach(function(d){
+    rows.push({id:d.id,user_id:authSession.user.id,title:"DOMA",mode:"chat",
+      messages:[],updated_at:new Date(d.at).toISOString(),
+      deleted_at:new Date(d.at).toISOString()});
+  });
+  return fetchTimeout(SUPABASE_URL+"/rest/v1/conversations?on_conflict=user_id,id",
+    {method:"POST",
+     headers:Object.assign(authHeaders(),{"Prefer":"resolution=merge-duplicates"}),
+     body:JSON.stringify(rows)},30000)
+  .then(function(r){ if(!r.ok) throw new Error("push "+r.status);
+    return fetchTimeout(SUPABASE_URL+"/rest/v1/conversations?select=*&order=updated_at.desc&limit=200",
+      {headers:authHeaders()},30000);
+  })
+  .then(function(r){ if(!r.ok) throw new Error("pull "+r.status); return r.json(); })
+  .then(function(remote){
+    var byId={};
+    S.history.forEach(function(h){ byId[h.id]=h; });
+    (remote||[]).forEach(function(row){
+      var local=byId[row.id];
+      var remoteAt=Date.parse(row.updated_at)||0;
+      if(row.deleted_at){
+        if(local && remoteAt>=(local.updatedAt||local.createdAt||0)){
+          S.history=S.history.filter(function(h){return h.id!==row.id;});
+          if(currentId===row.id) currentId=null;
+        }
+        return;
+      }
+      if(!local){
+        S.history.push({id:row.id,title:row.title,mode:row.mode,pinned:row.pinned,
+          archived:row.archived,messages:row.messages||[],
+          createdAt:Date.parse(row.created_at)||remoteAt,updatedAt:remoteAt});
+      }else if(remoteAt>(local.updatedAt||local.createdAt||0)){
+        local.title=row.title; local.mode=row.mode; local.pinned=row.pinned;
+        local.archived=row.archived; local.messages=row.messages||[];
+        local.updatedAt=remoteAt;
+      }
+    });
+    S.history.sort(function(a,b){
+      return (b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0); });
+    S.history=S.history.slice(0,120);
+    try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){}
+    renderHistory(); renderThread();
+    if(manual) toast(ar?"اتزامنت ✓":"Synced ✓");
+    syncing=false; return true;
+  })
+  .catch(function(){
+    syncing=false;
+    if(manual) toast(ar?"المزامنة ما كملتش، محادثاتك محفوظة على جهازك":"Sync did not finish; your chats are safe on this device");
+    return false;
+  });
+}
+
 function openSettings(){
   var ar=isAr();
   var keyRows=KEY_ENGINES.map(function(eng){
@@ -2448,6 +2686,7 @@ function openSettings(){
       ?"DOMA بيشتغل مجانًا من غير أي مفتاح. لو عايز محركك الخاص (مجاني أو مدفوع بعدين)، حط مفتاحك هنا — بيتحفظ على جهازك بس."
       :"DOMA works free with no key. To use your own engine (free key now, paid later if you want), paste your key here — it stays on your device only.")
     +"</p>"
+    +accountSettingsHtml(ar)
     +'<div class="f-row"><label>'+(ar?"سرعة المحرك":"Engine speed")+"</label>"
     +'<select id="setEngine">'
     +'<option value="auto"'+(S.engine!=="strong"?" selected":"")+">"+(ar?"تلقائي — الأسرع المتاح (مُوصى به)":"Auto — fastest available (recommended)")+"</option>"
@@ -2523,6 +2762,7 @@ function openSettings(){
   $("setClose").addEventListener("click",function(){
     $("settingsBg").classList.remove("show");
   });
+  bindAccountSettings();
 }
 
 /* ================= Composer & events ================= */
@@ -2571,7 +2811,7 @@ function openRename(id){
   var inp=$("renameInput"); inp.focus(); inp.select();
   function done(){
     var v=inp.value.trim();
-    if(v){h.title=v.slice(0,90);save();renderHistory();
+    if(v){h.title=v.slice(0,90);h.updatedAt=Date.now();save();renderHistory();
       toast(ar?"اتغيّر الاسم ✓":"Renamed ✓");}
     $("infoBg").classList.remove("show");
   }
@@ -2650,7 +2890,7 @@ function init(){
     if(pin){
       e.stopPropagation();
       var h=S.history.filter(function(x){return x.id===pin.dataset.pin;})[0];
-      if(h){h.pinned=!h.pinned;save();renderHistory();
+      if(h){h.pinned=!h.pinned;h.updatedAt=Date.now();save();renderHistory();
         toast(isAr()?(h.pinned?"اتثبّتت فوق ✓":"اتشال التثبيت"):(h.pinned?"Pinned ✓":"Unpinned"));}
       return;
     }
@@ -2660,7 +2900,7 @@ function init(){
     if(arc){
       e.stopPropagation();
       var ah=S.history.filter(function(x){return x.id===arc.dataset.archive;})[0];
-      if(ah){ah.archived=!ah.archived;save();renderHistory();
+      if(ah){ah.archived=!ah.archived;ah.updatedAt=Date.now();save();renderHistory();
         toast(isAr()?(ah.archived?"اتأرشفت ✓":"رجعت من الأرشيف ✓")
                     :(ah.archived?"Archived ✓":"Unarchived ✓"));}
       return;
@@ -2668,6 +2908,9 @@ function init(){
     var del=e.target.closest("button[data-del]");
     if(del){
       e.stopPropagation();
+      S.deletedConvs=S.deletedConvs||[];
+      S.deletedConvs.push({id:del.dataset.del,at:Date.now()});
+      S.deletedConvs=S.deletedConvs.slice(-200);
       S.history=S.history.filter(function(h){return h.id!==del.dataset.del;});
       if(currentId===del.dataset.del)currentId=null;
       save(); renderHistory(); renderThread();
@@ -2770,7 +3013,7 @@ function init(){
   });
   if(window.innerWidth>900)input.focus();
 }
-document.addEventListener("DOMContentLoaded",init);
+document.addEventListener("DOMContentLoaded",function(){init();scheduleSync();});
 </script>
 </body>
 </html>

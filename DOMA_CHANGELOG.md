@@ -1,5 +1,21 @@
 # DOMA — Changelog
 
+## Phase 3 — published 2026-12-19 (owner approved; real sign-in test pending)
+- Supabase backend connected (publishable key only; the exposed secret key was
+  deleted by the owner and is not used anywhere).
+- Settings → DOMA account: email-code sign-in, session, manual sync, sign-out.
+- Local-first background conversation sync with merge by updatedAt and
+  delete tombstones; existing local history/settings preserved.
+- Code syntax highlighting, math rendering, on-device PDF/DOCX text extraction.
+- Removed the source-code ZIP download from the install guide: users were
+  downloading code folders that do not work as an app. One official link now
+  installs DOMA as an app (PWA) — the way ordinary users expect.
+- `sw.js` cache bumped to `doma-v8`.
+- `index.html` is now 325,852 bytes.
+Tests: JS syntax OK for all script blocks and `sw.js`; 8 account/sync mock
+tests passed; 7 highlight/math/document tests passed; anon table access
+verified denied. Real OTP email delivery + cross-device sync not yet verified.
+
 ## Phase 1+2 — published 2026-12-19 (commit fac5c0ae, live verified)
 Phase 1 (stability/security):
 - `sw.js` rewritten (cache `doma-v7`): caches only same-origin app files,

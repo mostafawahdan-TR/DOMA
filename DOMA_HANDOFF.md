@@ -14,23 +14,26 @@
 - Live: https://mostafawahdan-tr.github.io/DOMA/ (GitHub Pages, main branch root)
 - Repo: https://github.com/mostafawahdan-tr/DOMA
 - Local repo copy: `~/workspace/doma-github/`
-- Phase 1+2 dev copy: `~/workspace/goals/doma/hidden_files/doma-dev-phase1-2/`
-- Owner preview: `~/workspace/goals/doma/files/doma-preview-phase1-2.html`
-- Patch script: `~/workspace/goals/doma/hidden_files/patch-phase1-2.py`
+- Phase 3 dev copy: `~/workspace/goals/doma/hidden_files/doma-dev-phase3/`
+- Owner preview: `~/workspace/goals/doma/files/doma-preview-phase3.html`
+- Schema: `supabase/schema.sql` in the Phase 3 dev copy (already run + grants).
 - Behavior tests: `/tmp/doma-test/test.js` (jsdom; recreate if /tmp was cleared)
 
 ## Current state (2026-12-19)
-- Live site verified byte-identical to the local repo copy.
-- Phase 1+2 published 2026-12-19 (commit fac5c0ae) and verified live; owner phone check pending.
+- Phase 1+2 published 2026-12-19 (commit fac5c0ae), verified live.
+- Phase 3 published 2026-12-19 after the owner approved the fastest one-link
+  route; Supabase tables/grants live, anon access denied. Real email-code
+  sign-in and cross-device sync still need the owner's phone test.
+- Never send users to GitHub ZIP/source downloads: ordinary users expect one
+  link that opens/installs the app. The install guide's ZIP button was removed.
 - Publishing = upload changed `index.html` + `sw.js` (+ these three docs) to the
   repo, then verify the live link and cache version bump.
 
 ## Next logical step
-After owner verifies Phase 1+2 on his phone:
-Phase 3 design — secure backend + accounts. Evaluate Supabase and Cloudflare
-free tiers (auth, Postgres, row-level security, Workers) with real current
-limits/prices checked at that time; present options and costs to the owner
-before creating any account or recurring cost.
+Owner tests real email-code sign-in on the official link. If the code email
+does not arrive (Supabase built-in email is very limited), add Google sign-in
+and/or custom SMTP before public launch. Then Phase 4: backend multi-model
+routing with protected keys and server-side usage/cost limits.
 
 ## Response format for development work (owner request)
 1. Current state 2. Proposed improvement 3. Implementation 4. Files

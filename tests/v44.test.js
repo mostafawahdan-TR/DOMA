@@ -87,7 +87,7 @@ check('footer no source',evidenceFooter([],true).includes('REQUIRES_CONFIRMATION
  check('webSearch uses runner cache/dedupe',html.includes('_searchRunner.run(q,opts)'));
  check('doSearch real progress stages',html.includes('Contacting providers')&&html.includes('Verifying returned sources'));
  check('doSearch evidence instruction',html.includes('REQUIRES CONFIRMATION for prices'));
- check('SW v44',fs.readFileSync(path.join(ROOT,'sw.js'),'utf8').includes('doma-v54'));
+ check('SW v44',fs.readFileSync(path.join(ROOT,'sw.js'),'utf8').includes('doma-v55'));
  console.log(fail?('FAILURES '+fail):'ALL PASS');
  process.exit(fail?1:0);
 })();

@@ -146,8 +146,8 @@ check('memory modal', html.includes('id="memModal"'));
 check('UI escapes rendered data', html.includes('escH(v.version)'));
 check('no eval of imported content in module',
   !html.slice(a, b).includes('eval('));
-check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v54'));
-check('identity version v52', html.includes('var DOMA_VERSION="v54"'));
+check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v55'));
+check('identity version v52', html.includes('var DOMA_VERSION="v55"'));
 
 console.log(`\nV46: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

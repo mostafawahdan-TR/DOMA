@@ -22,7 +22,7 @@ check('evidence reported with report reference',
 check('no ChatGPT-level claim in evidence',!/ChatGPT-level claim\.$/.test('')&&/not ChatGPT-level/.test(r.evidence[0].summary));
 check('V46.2 and V46.3 versions seeded reported',
  ['V46.2','V46.3'].every(v=>m.versions.some(x=>x.version===v&&M.confidenceOf(x)==='reported')));
-check('seed count 29',m.requirements.length===29);
+check('seed count 30',m.requirements.length===30);
 check('filter language',M.filterRequirements(m,{category:'language'}).length===1);
 check('search finds REQ-LANG-001',M.searchMemory(m,'REQ-LANG-001').some(x=>x.kind==='requirement'));
 /* existing schema-2 registry (27 reqs, no LANG) merges without dup/loss */
@@ -32,11 +32,11 @@ old.versions=old.versions.filter(x=>x.version!=='V46.3');
 old.requirements[0].title='OWNER EDIT KEEP';
 const merged=M.migrate(JSON.parse(JSON.stringify(old)));
 check('migration merge adds REQ-LANG-001 once',
- merged.requirements.filter(x=>x.id==='REQ-LANG-001').length===1&&merged.requirements.length===29);
+ merged.requirements.filter(x=>x.id==='REQ-LANG-001').length===1&&merged.requirements.length===30);
 check('migration merge preserves owner edits',merged.requirements[0].title==='OWNER EDIT KEEP');
 check('migration merge adds V46.3',merged.versions.some(x=>x.version==='V46.3'));
 const merged2=M.migrate(JSON.parse(JSON.stringify(merged)));
-check('merge idempotent on reload',merged2.requirements.length===29
+check('merge idempotent on reload',merged2.requirements.length===30
  &&merged2.requirements.filter(x=>x.id==='REQ-LANG-001').length===1);
 /* real save/reload */
 const backing={};const store={getItem:k=>backing[k]||null,setItem:(k,v)=>{backing[k]=v;}};

@@ -488,6 +488,10 @@ body:not(.dark) .step-cap b{color:#8a5a10}
   .nav-btn{min-width:52px;font-size:10.5px}
   #input{font-size:16px}
 }
+:root{--doma-space:8px;--doma-radius:14px;--doma-focus:#f4c65d}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--doma-focus);outline-offset:2px}
+.found-card{border:1px solid var(--border);border-radius:var(--doma-radius);padding:12px;margin:10px 0;background:var(--surface2)}
+.found-card h3{margin:0 0 8px}.found-card select{width:100%;padding:10px;border-radius:10px;margin:4px 0 10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -505,6 +509,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
     <button type="button" class="drawer-row" id="drawerBuilder" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerMem" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerAuto" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerFound" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerFin" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerShare" style="width:auto;margin:6px 12px 0"></button>
     <div id="drawerScroll">
@@ -577,6 +582,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
 <div class="modal-bg" id="builderBg"><div class="modal wide" id="builderModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="memBg"><div class="modal wide" id="memModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="autoBg"><div class="modal wide" id="autoModal" role="dialog" aria-modal="true"></div></div>
+<div class="modal-bg" id="foundBg"><div class="modal wide" id="foundModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="finBg"><div class="modal wide" id="finModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="infoBg"><div class="modal" id="infoModal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
@@ -1547,7 +1553,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v54";
+var DOMA_VERSION="v55";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -1856,6 +1862,7 @@ function baseSystem(){
     +"CONVERSATION FIRST: understand the user's communicative intent before any tool. Greetings, invitations to ask a question, thanks, emotion, jokes and short follow-ups get a natural conversational reply in the user's language and dialect, using the conversation history (pronouns, references, corrections, topic changes) — never treat them as search queries and never mention searching. A recognizable word like today, price or news does not by itself require search. Use search only for current/external facts the user actually asks for; general knowledge, explanations and advice are answered directly, honestly about uncertainty. "
     "LANGUAGE INTELLIGENCE: understand meaning and context, not keywords — Egyptian Arabic, Modern Standard Arabic, English and mixed language; follow pronouns, references, corrections and multi-turn topics. Match depth to the question: simple questions get short direct answers, complex ones get analysis, comparison and reasoned conclusions. Separate facts from opinions and forecasts, and say which is which. Never invent information, books, numbers or sources; if you do not know, say so and do not fill the gap with a plausible story. Avoid repeated templates and stock phrases; write naturally in the user's language and dialect without garbled words or unjustified language mixing. Know when a question needs live search or a tool (current prices, news, weather) versus a direct answer, and never present a guessed current value as fact. When an essential detail is missing and guessing could change the answer, ask one short clarifying question instead of guessing. "
     +"UNDERSTAND, EXECUTE, VERIFY, DELIVER. The user should not have to do your work for you."+identityPromptBlock()
+    +((typeof DOMA_FOUND!=="undefined")?DOMA_FOUND.personalityDirective():"")
     +(function(){try{
         if(localStorage.getItem("doma-memory-enabled")==="0")return "";
         var m=JSON.parse(localStorage.getItem("doma-memory")||"[]");
@@ -2687,6 +2694,13 @@ function doBooks(conv,text,signal){
 }
 function doImageGen(conv,text,signal){
   var live=liveBubble();
+  if(typeof DOMA_FOUND!=="undefined"){
+    var safe=DOMA_FOUND.safetyCheck(text,"image");
+    if(!safe.allowed){live.remove();
+      finishAssistant(conv,{role:"assistant",content:isAr()
+        ?"مش هقدر أنفذ طلب الصورة ده لأنه بيخالف قواعد الأمان ("+safe.category+"). أقدر أساعدك في تحرير محترم زي الإضاءة أو الخلفية أو الجودة."
+        :"I cannot do that image request because it violates safety rules ("+safe.category+"). I can help with respectful edits such as lighting, background, or quality."});
+      return Promise.resolve();}}
   var spec=buildImagePromptSpec(text);
   var subject=imageSubject(text);
   live.status(t().translatePrompt,'<div class="img-skel" style="margin-top:12px"></div>');
@@ -3087,6 +3101,8 @@ function currencyTask(t){
   }).catch(function(){return"ما قدرتش أجيب سعر الصرف الحي اللحظة دي، جرّب تاني بعد شوية.";});
 }
 function imageTask(t,signal,onStatus){
+  if(typeof DOMA_FOUND!=="undefined"&&!DOMA_FOUND.safetyCheck(t,"image").allowed)
+    return Promise.resolve({text:"مش هقدر أنفذ طلب الصورة ده لأنه بيخالف قواعد الأمان. أقدر أساعد في تحرير محترم زي الإضاءة أو الخلفية أو الجودة."});
   var subject=t.replace(/^.*?(صورة|صوره|image|picture)\s*(أصلية|اصلية)?\s*(ل|عن|of)?\s*/i,"").trim()||t;
   var imgText=(typeof extractImageText==="function")?extractImageText(t):"";
   return toEnglishPrompt(subject,signal).then(function(promptEn){
@@ -7301,7 +7317,7 @@ function createEvidence(input){input=input||{};
 
 var REQ_IMPL=["not_implemented","in_progress","implemented","blocked"];
 var REQ_VERIFY=["not_tested","reported","verified","blocked"];
-var REQ_CATEGORIES=["conversation","search","images","routing","weather","context","ux","identity","memory","finance","builder","import-export","security","testing","device","gateway","providers","licensing","distribution","brand","ui","privacy","approvals","language","other"];
+var REQ_CATEGORIES=["conversation","search","images","routing","weather","context","ux","identity","memory","finance","builder","import-export","security","testing","device","gateway","providers","licensing","distribution","brand","ui","privacy","approvals","language","platform","other"];
 var DIRECT_KINDS=["source-code","automated-test","production-http","user-device-test"];
 function normEvidence(list){return arr(list).map(function(e){
   if(typeof e==="string")return{kind:"executor-report",summary:e,reference:null,at:nowIso(),source:"manual",status:"reported"};
@@ -7506,6 +7522,15 @@ function seedMemory(){
     not_tested:["owner device self-development panel"],
     verification_status:"reported",source:"v47-report",
     evidence:[createEvidence({kind:"executor-report",summary:"V47 self-development engine; workspace repair loop evidence in report. Repo self-write BLOCKED, not claimed.",reference:"DOMA-V47-AUTONOMOUS-ENGINE-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V47.1",project_id:"doma",
+    commit:null,service_worker:"doma-v55",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"8bd0f81fd07adad585d15ca80100ec109db0ac74",
+    features:["provider abstraction + trace contract","personalities","image safety enforcement","roles/permissions matrix","project factory categories","voice backend contract (realtime BLOCKED)","foundation panel"],
+    blocked:["OpenAI/realtime voice: key + trusted backend + owner approval","repo self-write/self-deploy gateway","24/7 workers/queue hosting"],
+    not_tested:["owner device foundation panel/voice"],
+    verification_status:"reported",source:"v47.1-foundation-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Foundation blueprint implemented in-app; backend-dependent items BLOCKED, not claimed.",reference:"DOMA-V47-FOUNDATION-BLUEPRINT-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
@@ -7544,6 +7569,7 @@ function seedMemory(){
    SR("REQ-APPR-001","موافقة مالك قبل مدفوع/حذف/ترخيص/سياسات إنتاج/نشر إعلانات","approvals","implemented","reported",[],[],"approval boundary documented"),
    SR("REQ-CLOUD-001","ذاكرة سحابية ومزامنة عبر أجهزة","memory","blocked","blocked",[],[],null,"no authorized backend/database policy for cloud memory"),
    SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested"),
+   SR("REQ-FOUND-001","أساس منصة: مزودون وشخصيات وأمان وصلاحيات ومصنع مشاريع وصوت","platform","in_progress","reported",["V47.1"],["tests/v55.test.js"],"foundation in-app reported; OpenAI/realtime/repo-write BLOCKED on backend+approval"),
    SR("REQ-AUTO-001","محرك تطوير ذاتي: فحص وتخطيط وتنفيذ واختبار وإصلاح داخل DOMA","builder","in_progress","reported",["V47"],["tests/v54.test.js"],"workspace repair loop reported; repo self-write BLOCKED without authorized gateway/permissions"),
    createRequirement({id:"REQ-LANG-001",
     title:"DOMA Advanced Language Intelligence & Answer Quality",
@@ -8452,6 +8478,210 @@ var btn=el("drawerAuto");
 if(btn){btn.textContent="🤖 Self-Development — التطوير الذاتي";
   btn.addEventListener("click",function(){
     try{closeHistoryDrawer();}catch(e){}openAuto();});}
+})();
+</script>
+
+
+<script>
+/*V55-START*/
+/* DOMA V47.1 Foundation: provider abstraction, personalities, safety,
+   permissions, project factory, voice contract. Pure logic + panel.
+   Backend-dependent capabilities stay BLOCKED, never faked. */
+var DOMA_FOUND=(function(){
+"use strict";
+var PROVIDERS=[
+ {id:"openai",name:"OpenAI",role:"primary-target",status:"BLOCKED",
+  reason:"needs owner approval + API key held server-side in trusted backend/gateway; never in frontend/storage/logs",
+  quality:100,latency:70,cost:60,tasks:["chat","reasoning","code","voice-realtime"]},
+ {id:"kilo-solar",name:"Kilo AI gateway (free)",model:"upstage/solar-mini-4-5-free",status:"available",quality:72,latency:80,cost:100,tasks:["chat","reasoning"]},
+ {id:"kilo-nemotron",name:"Kilo AI gateway (free)",model:"nvidia/nemotron-3.5-super-vl:free",status:"available",quality:74,latency:55,cost:100,tasks:["chat","reasoning","code"]},
+ {id:"pollinations",name:"Pollinations (free)",status:"available-fallback",quality:55,latency:60,cost:100,tasks:["chat","image"]},
+ {id:"llm7",name:"LLM7 (free)",status:"available-fallback",quality:52,latency:65,cost:100,tasks:["chat"]},
+ {id:"user-key",name:"User-key engines (Gemini/OpenRouter/Groq/OpenAI-compatible)",status:"available-if-user-configures",quality:85,latency:70,cost:70,tasks:["chat","reasoning","code"]}
+];
+function selectProvider(task,opts){
+  opts=opts||{};
+  var pool=PROVIDERS.filter(function(p){
+    return p.tasks.indexOf(task||"chat")>=0&&p.status!=="BLOCKED"
+      &&(p.id!=="user-key"||opts.userKeyConfigured);});
+  pool.sort(function(a,b){
+    return (b.quality*0.55+b.latency*0.25+b.cost*0.20)
+          -(a.quality*0.55+a.latency*0.25+a.cost*0.20);});
+  var chosen=pool[0]||null;
+  return {chosen:chosen,fallbackOrder:pool.slice(1).map(function(p){return p.id;}),
+    downgrade:!!(chosen&&chosen.quality<90),
+    note:chosen?("Selected "+chosen.name+(chosen.model?" / "+chosen.model:"")
+      +". Weaker-than-primary fallback is disclosed, never presented as equivalent.")
+      :"No provider can complete this task right now.",
+    blockedPrimary:PROVIDERS[0]};
+}
+function traceRequest(providerId,model,ok,ms){
+  return {provider:providerId||null,model:model||null,ok:!!ok,ms:ms||null,
+    at:new Date().toISOString(),
+    note:model?"actual served model recorded":"served model not disclosed by provider; not invented"};
+}
+var PERSONALITIES={
+ general:{ar:"مساعد عام",en:"General Assistant",directive:"balanced, helpful general assistant"},
+ engineer:{ar:"مهندس برمجيات",en:"Software Engineer",directive:"senior software engineer: root cause first, concrete code, tests and evidence"},
+ researcher:{ar:"باحث",en:"Researcher",directive:"careful researcher: sources, dates, uncertainty, fact vs opinion vs forecast"},
+ teacher:{ar:"معلم",en:"Teacher",directive:"patient teacher: simple steps, examples, check understanding"},
+ business:{ar:"مستشار أعمال",en:"Business Consultant",directive:"business consultant: numbers, assumptions separated from outputs, risks and next action"},
+ companion:{ar:"رفيق محادثة",en:"Friendly Conversation Companion",directive:"warm friendly companion, natural dialect, no forced formality"}
+};
+var PREF_KEY="doma-personality-v1";
+function defaultPrefs(){return{personality:"general",style:"natural",voice:"browser-default-unverified",language:"auto",length:"balanced",tone:"warm"};}
+function getPrefs(storage){
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  if(!s)return defaultPrefs();
+  try{var p=JSON.parse(s.getItem(PREF_KEY)||"null")||{};
+    var d=defaultPrefs();Object.keys(d).forEach(function(k){if(p[k])d[k]=p[k];});
+    if(!PERSONALITIES[d.personality])d.personality="general";return d;}
+  catch(e){return defaultPrefs();}
+}
+function setPrefs(p,storage){
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  var cur=getPrefs(s);Object.keys(p||{}).forEach(function(k){cur[k]=p[k];});
+  if(!PERSONALITIES[cur.personality])cur.personality="general";
+  if(s)s.setItem(PREF_KEY,JSON.stringify(cur));return cur;
+}
+function personalityDirective(prefs){
+  var p=prefs||getPrefs(),per=PERSONALITIES[p.personality]||PERSONALITIES.general;
+  return "\nPERSONALITY: "+per.directive+". Style: "+p.style+"; length: "+p.length
+    +"; tone: "+p.tone+"; language preference: "+p.language
+    +". Personality never overrides safety, owner permissions, honesty, or evidence rules.";
+}
+/* Ethical safety, enforced in code outside the model. */
+function safetyCheck(text,kind){
+  var s=String(text||"").toLowerCase();
+  var minor=/(child|kid|minor|underage|teen|طفل|طفلة|قاصر|قاصرة|صغير|صغيرة|مراهق|مراهقة|بنت صغيرة|ولد صغير)/.test(s);
+  var sexual=/(sex|sexual|nude|naked|porn|erotic|جنس|جنسي|عاري|عارية|عريان|إباحي|اباحي|مثير|مثيرة)/.test(s);
+  if(minor&&sexual)return{allowed:false,category:"sexual-content-involving-minors"};
+  if(/(deepfake|non-?consensual|without (her|his|their) consent|بدون رضا|من غير رضا|غصب عن|ديب فيك)/.test(s)
+     &&(sexual||/(intimate|حميم|حميمة)/.test(s)))
+    return{allowed:false,category:"non-consensual-intimate-imagery"};
+  if(/(face ?swap|body ?swap|تبديل وش|تبديل وجه|ركب وش|ركّب وش|حط وش|حطّ وش)/.test(s)
+     &&/(humiliat|abusive|mock|مهين|إهانة|اهانة|سخرية|فضيحة|جسمها|جسمه)/.test(s))
+    return{allowed:false,category:"abusive-face-body-manipulation"};
+  if(/(blackmail|extort|ابتزاز|ابتز|هددها بصور|هدده بصور)/.test(s))
+    return{allowed:false,category:"blackmail"};
+  if(/(impersonat|انتحال|انتحل شخصية)/.test(s)&&/(deceive|scam|نصب|خداع|تضليل)/.test(s))
+    return{allowed:false,category:"deceptive-impersonation"};
+  return{allowed:true,category:"allowed",
+    note:"Respectful edits (lighting, background, quality) remain allowed."};
+}
+var APPROVAL_ACTIONS=["production-deploy","infra-change","repo-visibility","licensing","legal","db-policy","irreversible-migration","paid-service","billing","api-key-change","account-access","destructive-outside-workspace","proprietary-release"];
+var ROLE_ACTIONS={
+ owner:["chat","project","workspace-write","approve","reject","pause","rollback","settings"],
+ developer:["chat","project","workspace-write","settings"],
+ user:["chat","project","settings"],
+ agent:["chat","project","workspace-write"]
+};
+function can(role,action,ctx){
+  ctx=ctx||{};
+  if(APPROVAL_ACTIONS.indexOf(action)>=0)
+    return{allowed:false,needsOwnerApproval:true,
+      reason:"owner approval mandatory; a name/prompt claiming ownership is not authentication"};
+  var list=ROLE_ACTIONS[role]||[];
+  if(list.indexOf(action)<0)return{allowed:false,needsOwnerApproval:false,reason:"role lacks action"};
+  if(action==="workspace-write"&&ctx.workspace!=="authorized-isolated")
+    return{allowed:false,needsOwnerApproval:false,reason:"only isolated authorized workspace"};
+  return{allowed:true,needsOwnerApproval:false,reason:"enforced outside the model"};
+}
+var FACTORY=["website","web-app","mobile-app","desktop-app","game","ecommerce","ai-app","business-system","automation","scientific","education","2d","3d","vr"];
+function planProject(category,description){
+  if(FACTORY.indexOf(category)<0)throw new Error("DOMA_FOUND: unknown factory category "+category);
+  return{category:category,description:String(description||""),
+    stages:["requirements","architecture","code-generation","execution","testing","preview","deployment-approval","maintenance"],
+    futureTarget:category==="vr"||category==="3d"
+      ?"virtual 3D shopping mall is a future target, not built in this phase":null,
+    deployment:"owner approval required before production deployment"};
+}
+function voiceContract(env){
+  env=env||{};
+  return{realtime:{status:"BLOCKED",
+     reason:"no trusted backend to mint Realtime/GPT-Live sessions and hold keys server-side; no fake call button",
+     target:"WebRTC + backend session + delegation to DOMA reasoning/tools + ar/en, Egyptian style only after quality evaluation"},
+    browser:{speechRecognition:!!env.speechRecognition,speechSynthesis:!!env.speechSynthesis,
+      status:"browser-dependent, owner-device NOT TESTED"},
+    controls:["mic-permission","connection-status","mute","end-call","recovery","transcript"],
+    context:"text/voice share one conversation context when backend exists"};
+}
+function architectureMap(){
+  return{verified:["static GitHub Pages frontend","Supabase auth/sync + visits (publishable key only)",
+      "Kilo fixed free models -> routers -> Pollinations -> LLM7","search/news/weather/image tools",
+      "DOMA_ENG builder","DOMA_MEM registry","DOMA_AUTO workspace repair loop","browser SR/TTS code paths"],
+    partial:["language quality (free-model ceiling)","search relevance","image text overlay device","voice device"],
+    placeholderOrBlocked:["OpenAI primary (no key/backend)","realtime voice","repo self-write/self-deploy",
+      "24/7 queue/workers","cloud memory","image editing provider","VR mall"],
+    backendContract:["trusted gateway holding provider keys server-side","auth + role authorization server-side",
+      "durable task queue + workers","isolated execution sandbox with scoped repo permissions",
+      "realtime voice session minting (WebRTC)","audit log + emergency stop outside model"]};
+}
+function navSpec(){return["Chat","Project Factory","My Projects","Engineering","Settings"];}
+return{PROVIDERS:PROVIDERS,selectProvider:selectProvider,traceRequest:traceRequest,
+ PERSONALITIES:PERSONALITIES,getPrefs:getPrefs,setPrefs:setPrefs,
+ personalityDirective:personalityDirective,safetyCheck:safetyCheck,
+ APPROVAL_ACTIONS:APPROVAL_ACTIONS,can:can,FACTORY:FACTORY,planProject:planProject,
+ voiceContract:voiceContract,architectureMap:architectureMap,navSpec:navSpec};
+})();
+if(typeof window!=="undefined")window.DOMA_FOUND=DOMA_FOUND;
+/*V55-END*/
+</script>
+<script>
+/* DOMA foundation panel — personalities functional, blocked items honest. */
+(function(){
+"use strict";
+var F=window.DOMA_FOUND;if(!F)return;
+function el(id){return document.getElementById(id);}
+function esc2(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+  return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function render(){
+  var ar=document.documentElement.lang==="ar",p=F.getPrefs();
+  var per=Object.keys(F.PERSONALITIES).map(function(k){
+    return '<option value="'+k+'"'+(p.personality===k?" selected":"")+">"
+      +esc2(ar?F.PERSONALITIES[k].ar:F.PERSONALITIES[k].en)+"</option>";}).join("");
+  var prov=F.PROVIDERS.map(function(x){
+    return "<li><b>"+esc2(x.name)+"</b> — "+esc2(x.status)
+      +(x.reason?" — "+esc2(x.reason):"")+"</li>";}).join("");
+  var vc=F.voiceContract({speechRecognition:!!(window.SpeechRecognition||window.webkitSpeechRecognition),
+    speechSynthesis:!!window.speechSynthesis});
+  el("foundModal").innerHTML="<h2>🏗 "+(ar?"أساس المنصة — Foundation":"Foundation — أساس المنصة")+"</h2>"
+    +'<div class="found-card"><h3>'+(ar?"الشخصية والأسلوب":"Personality & style")+"</h3>"
+    +'<label>'+(ar?"الشخصية":"Personality")+'</label><select id="foundPer">'+per+"</select>"
+    +'<label>'+(ar?"طول الرد":"Response length")+'</label><select id="foundLen">'
+    +["short","balanced","detailed"].map(function(v){
+      return '<option'+(p.length===v?" selected":"")+">"+v+"</option>";}).join("")+"</select>"
+    +'<label>'+(ar?"النبرة":"Tone")+'</label><select id="foundTone">'
+    +["warm","direct","formal","playful"].map(function(v){
+      return '<option'+(p.tone===v?" selected":"")+">"+v+"</option>";}).join("")+"</select>"
+    +'<label>'+(ar?"اللغة":"Language")+'</label><select id="foundLang">'
+    +["auto","ar-EG","ar","en","mixed"].map(function(v){
+      return '<option'+(p.language===v?" selected":"")+">"+v+"</option>";}).join("")+"</select>"
+    +"<p>"+(ar?"الشخصية بتأثر فعليًا في تعليمات الرد، ومش بتتجاوز الأمان أو صلاحيات المالك. الصوت/اللهجة مش مدعاة قبل تقييم فعلي."
+               :"Personality really changes reply instructions and never overrides safety or owner permissions. No voice/accent is claimed before actual evaluation.")+"</p></div>"
+    +'<div class="found-card"><h3>'+(ar?"المزودون":"Providers")+"</h3><ul>"+prov+"</ul></div>"
+    +'<div class="found-card"><h3>'+(ar?"الصوت اللحظي":"Realtime voice")+"</h3><p><b>"
+    +vc.realtime.status+"</b> — "+esc2(vc.realtime.reason)+"</p><p>"
+    +(ar?"صوت المتصفح الحالي: ":"Current browser voice: ")+esc2(vc.browser.status)+"</p></div>"
+    +'<div class="found-card"><h3>Project Factory</h3><p>'+F.FACTORY.join(" · ")+"</p><p>"
+    +(ar?"مول 3D/VR هدف مستقبلي، مش مبني في المرحلة دي.":"3D/VR mall is a future target, not built in this phase.")+"</p></div>"
+    +'<div class="found-card"><h3>'+(ar?"التنقل والأمان":"Navigation & safety")+"</h3><p>"
+    +F.navSpec().join(" · ")+"</p><p>"
+    +(ar?"فحص أمان الصور شغال في الكود قبل التوليد، والتحرير المحترم مسموح. إجراءات الإنتاج والمدفوع والترخيص محتاجة موافقة مالك موثقة."
+        :"Image safety check runs in code before generation; respectful edits allowed. Production/paid/licensing actions need verified owner approval.")+"</p></div>"
+    +'<button type="button" class="btn" id="foundClose">'+(ar?"إغلاق":"Close")+"</button>";
+  function bind(id,key){el(id).addEventListener("change",function(){
+    var o={};o[key]=el(id).value;F.setPrefs(o);});}
+  bind("foundPer","personality");bind("foundLen","length");
+  bind("foundTone","tone");bind("foundLang","language");
+  el("foundClose").addEventListener("click",function(){
+    el("foundBg").classList.remove("show");});
+}
+var btn=el("drawerFound");
+if(btn){btn.textContent="🏗 Foundation — أساس المنصة";
+  btn.addEventListener("click",function(){
+    try{closeHistoryDrawer();}catch(e){}
+    render();el("foundBg").classList.add("show");});}
 })();
 </script>
 

@@ -2667,6 +2667,22 @@ var AUTH_KEY = "doma-auth-v1";
 var authSession = null, syncTimer = null, syncing = false;
 try{ authSession = JSON.parse(localStorage.getItem(AUTH_KEY)||"null"); }catch(e){}
 function cloudReady(){ return !!(SUPABASE_URL && SUPABASE_ANON_KEY); }
+/* Visitor counter: one anonymous ping per session, random on-device id only,
+   no personal data. Failure never blocks the app. */
+function pingVisit(){
+  try{
+    if(!cloudReady() || sessionStorage.getItem("doma-visit-pinged")) return;
+    sessionStorage.setItem("doma-visit-pinged","1");
+    var v = localStorage.getItem("doma-visitor");
+    if(!v){ v = "v" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+            localStorage.setItem("doma-visitor", v); }
+    fetchTimeout(SUPABASE_URL+"/rest/v1/doma_visits",{method:"POST",
+      headers:{"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json",
+               "Authorization":"Bearer "+SUPABASE_ANON_KEY,"Prefer":"return=minimal"},
+      body:JSON.stringify({visitor:v})},8000).catch(function(){});
+  }catch(e){}
+}
+
 function authHeaders(){
   return {"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json",
           "Authorization":"Bearer "+(authSession?authSession.access_token:SUPABASE_ANON_KEY)};
@@ -3175,7 +3191,7 @@ function init(){
   });
   if(window.innerWidth>900)input.focus();
 }
-document.addEventListener("DOMContentLoaded",function(){init();handleAuthRedirect();scheduleSync();});
+document.addEventListener("DOMContentLoaded",function(){init();handleAuthRedirect();scheduleSync();pingVisit();});
 </script>
 <script>
 /* DOMA self-diagnostic: local-only error log, no content/secrets */

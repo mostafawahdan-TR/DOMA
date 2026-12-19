@@ -2,7 +2,7 @@
    Privacy/stability: cache ONLY the same-origin app shell allowlist.
    Cross-origin API/search/image responses are never cached, and neither
    are same-origin non-shell files (docs, tests, APK payloads). */
-const C = 'doma-v48';
+const C = 'doma-v49';
 const SHELL = ['./', './index.html', './assets/manifest.webmanifest', './assets/icon.svg'];
 function isShell(url) {
   const scope = self.registration.scope; /* e.g. https://host/DOMA/ */

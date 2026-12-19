@@ -1,5 +1,6 @@
 const fs=require('fs');
 const s=fs.readFileSync(__dirname+'/../index.html','utf8');
+const a=s.indexOf('/*V461-START*/'),b=s.indexOf('/*V461-END*/');eval(s.slice(a,b));
 const m=s.match(/function detectIntent[\s\S]*?\n}\nfunction imageSubject[\s\S]*?\n}/);
 if(!m){console.error('extract fail');process.exit(1)}
 eval(m[0]);

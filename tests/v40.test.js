@@ -54,7 +54,7 @@ check('CDN loader retries after failure',
 check('attachment batch cap', html.includes('MAX_ATTACH_FILES=10'));
 check('pptx zip-bomb guard', html.includes('uncompressedSize>5000000'));
 /* --- service worker allowlist --- */
-check('SW v44', sw.includes("doma-v48"));
+check('SW v44', sw.includes("doma-v49"));
 check('SW caches shell allowlist only',
   sw.includes('isShell(url)') && sw.includes('self.registration.scope'));
 check('SW never caches cross-origin',
@@ -78,7 +78,7 @@ check('release excludes tests/docs/supabase/maps/secrets',
     /\.map$/.test(p) || /\.env/.test(p) ||
     (/\.md$/.test(p) && p !== 'THIRD_PARTY_NOTICES.md')));
 const man = JSON.parse(fs.readFileSync(path.join(out, 'release-manifest.json'), 'utf8'));
-check('release manifest SW matches', man.serviceWorker === 'doma-v48');
+check('release manifest SW matches', man.serviceWorker === 'doma-v49');
 check('release manifest hashes verify', man.files.every(f =>
   crypto.createHash('sha256')
     .update(fs.readFileSync(path.join(out, f.path))).digest('hex') === f.sha256));

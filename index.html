@@ -675,7 +675,7 @@ function modeMeta(id){for(var i=0;i<MODES.length;i++)if(MODES[i].id===id)return 
 /* ---------- i18n ---------- */
 var T = {
   ar:{newChat:"محادثة جديدة",history:"السجل",histSearch:"ابحث في سجلك…",histEmpty:"لسه مفيش محادثات.\nابدأ أول محادثة من تحت.",
-      settings:"الإعدادات",hint:"Enter للإرسال · Shift+Enter لسطر جديد · الميكروفون للكلام",
+      settings:"الإعدادات",hint:"Enter لسطر جديد · زر الإرسال أو Ctrl+Enter للإرسال · الميكروفون للكلام",
       emptyTitle:"أهلاً، أنا DOMA",emptyDef:"مساعد ذكاء اصطناعي مجاني. اكتب أو اتكلم، و DOMA يكتب ويبحث ويعمل صور وسكربتات وكود وأفكار.",sources:"المصادر",openSource:"افتح المصدر",downloadImg:"تنزيل",regen:"نسخة تانية",
       copy:"نسخ",copied:"اتنسخ ✓",listen:"اسمع",stopListen:"وقف",download:"تنزيل",retry:"حاول تاني",
       searching:"بدور في المصادر…",thinking:"DOMA بيكتب…",genImage:"برسم الصورة…",findImages:"بدور على صور حقيقية…",
@@ -698,7 +698,7 @@ var T = {
       promptUsed:"الوصف اللي اتولدت بيه الصورة",waitingImg:"المحرك المجاني مشغول، بحاول تاني بعد",
       seconds:"ثانية",deleted:"اتحذفت",clearHistDone:"السجل اتمسح"},
   en:{newChat:"New chat",history:"History",histSearch:"Search your history…",histEmpty:"No conversations yet.\nStart your first one below.",
-      settings:"Settings",hint:"Enter to send · Shift+Enter for a new line · mic to talk",
+      settings:"Settings",hint:"Enter for a new line · Send button or Ctrl+Enter to send · mic to talk",
       emptyTitle:"Hi, I'm DOMA",emptyDef:"A free AI assistant. Type or talk — DOMA writes, searches, and makes images, scripts, code and ideas.",sources:"Sources",openSource:"Open source",downloadImg:"Download",regen:"Another version",
       copy:"Copy",copied:"Copied ✓",listen:"Listen",stopListen:"Stop",download:"Download",retry:"Try again",
       searching:"Searching sources…",thinking:"DOMA is writing…",genImage:"Drawing the image…",findImages:"Finding real photos…",
@@ -1087,7 +1087,7 @@ function askAI(messages,onToken,signal){
     }
     var a=attempts[idx++],t0=Date.now();
     return a.fn().then(function(out){
-      recordEngine(a.id,true,Date.now()-t0); return out;
+      recordEngine(a.id,true,Date.now()-t0); try{DOMA_LAST_ENGINE={id:a.id,at:Date.now()};}catch(e){} return out;
     }).catch(function(e){
       if(signal&&signal.aborted)throw e;
       recordEngine(a.id,false,Date.now()-t0);
@@ -1420,6 +1420,154 @@ function toEnglishPrompt(text,signal){
 }
 </script>
 <script>
+/*V45.1-START*/
+/* ===== V45.1 Identity source of truth + composer key behavior =====
+   One canonical identity config. Owner/developer of the DOMA product
+   is distinct from the external AI provider/model that powers a
+   conversation, and from tools/sources. Provider/model are read from
+   the actual active configuration; unknown means disclosed, never
+   guessed. No legal entity is claimed (none verified). */
+var DOMA_VERSION="v47";
+var DOMA_LAST_ENGINE=null;
+var DOMA_IDENTITY={
+ product:"DOMA",
+ owner:{nameAr:"مصطفى وهدان",nameEn:"Mostafa Wahdan",role:"product owner"},
+ legalEntity:null,
+ developer:{ar:"مشروع DOMA نفسه، المملوك لصاحبه ويتم تطويره بشكل مستقل",
+            en:"the DOMA product itself, owned by its owner and developed independently"}
+};
+var DOMA_FREE_ENGINES={
+ "kilo-auto":{provider:"Kilo AI gateway (free)",model:"kilo-auto/free"},
+ "kilo-or":{provider:"Kilo AI gateway (free)",model:"openrouter/free"},
+ "pollinations":{provider:"Pollinations (free)",model:null},
+ "llm7":{provider:"LLM7 (free)",model:"default"}
+};
+function identityConfiguredEngines(){
+ var out=[];
+ try{
+  if(typeof KEY_ENGINES!=="undefined")KEY_ENGINES.forEach(function(eng){
+   var cfg=(typeof keyCfg==="function")?keyCfg(eng.id):{};
+   if(cfg&&cfg.key&&String(cfg.key).trim()&&cfg.enabled!==false)
+    out.push({id:"key:"+eng.id,provider:eng.name,
+      model:(cfg.model&&String(cfg.model).trim())||eng.defModel||null,
+      source:"user-key"});
+  });
+ }catch(e){}
+ Object.keys(DOMA_FREE_ENGINES).forEach(function(id){
+  out.push({id:id,provider:DOMA_FREE_ENGINES[id].provider,
+    model:DOMA_FREE_ENGINES[id].model,source:"free-pool"});
+ });
+ return out;
+}
+function identityActiveProvider(){
+ var configured=identityConfiguredEngines();
+ if(DOMA_LAST_ENGINE&&DOMA_LAST_ENGINE.id){
+  for(var i=0;i<configured.length;i++)
+   if(configured[i].id===DOMA_LAST_ENGINE.id)
+    return{provider:configured[i].provider,model:configured[i].model,
+      source:configured[i].source,known:true,basis:"last-successful-engine"};
+ }
+ var keyed=configured.filter(function(c){return c.source==="user-key";});
+ if(keyed.length)return{provider:keyed[0].provider,model:keyed[0].model,
+   source:"user-key",known:true,basis:"configured-first-may-fallback"};
+ return{provider:null,model:null,source:null,known:false,
+   basis:"no-engine-has-answered-yet-this-session"};
+}
+function identitySearchProviders(){
+ var configured=[],blocked=[];
+ try{
+  if(typeof DOMA_SEARCH_PROVIDERS!=="undefined")
+   DOMA_SEARCH_PROVIDERS.forEach(function(p){
+    if(p.configured)configured.push(p.id);else blocked.push(p.id);});
+ }catch(e){}
+ return{configured:configured,blocked:blocked};
+}
+function identityTools(){
+ try{return (typeof DOMA_TOOLS!=="undefined")?Object.keys(DOMA_TOOLS):[];}
+ catch(e){return[];}
+}
+function identitySnapshot(){
+ return{product:DOMA_IDENTITY.product,version:DOMA_VERSION,
+  owner:DOMA_IDENTITY.owner,legalEntity:DOMA_IDENTITY.legalEntity,
+  developer:DOMA_IDENTITY.developer,
+  activeProvider:identityActiveProvider(),
+  configuredEngines:identityConfiguredEngines(),
+  searchProviders:identitySearchProviders(),
+  tools:identityTools()};
+}
+function isIdentityQuestion(text){
+ var t=String(text||"");
+ return /(مين|من)\s*(طورك|طوّرك|عملك|صنعك|برمجك|صاحبك|صاحب التطبيق|مالكك|انت|أنت)|عرف\s*(بنفسك|نفسك)|ايه\s*(هو\s*)?(النموذج|الموديل|المزود)|أي\s*(نموذج|موديل|مزود)|النموذج\s*(اللي|الذي)?\s*(بيشغلك|يشغلك|وراك)|مصدر(ك| معلوماتك| إجاباتك| اجاباتك)|مصادر(ك| معلوماتك)|who\s+(developed|made|created|owns|built)\s+you|who\s+are\s+you|what\s+(model|ai model|provider)|which\s+(model|provider)|your\s+(developer|owner|source|sources|model|provider)|model\s+provider/i.test(t);
+}
+function identityAnswer(text,ar){
+ var snap=identitySnapshot(),ap=snap.activeProvider;
+ var askModel=/(نموذج|موديل|مزود|model|provider)/i.test(text);
+ var askSource=/(مصدر|مصادر|source)/i.test(text);
+ var lines=[];
+ if(ar){
+  lines.push("أنا DOMA، مساعد ذكاء اصطناعي داخل تطبيق DOMA (نسخة "+snap.version+").");
+  lines.push("التطبيق نفسه مشروع مملوك لصاحبه "+snap.owner.nameAr+" ويتم تطويره بشكل مستقل، وده مختلف عن شركة النموذج اللي بيشغل المحادثة.");
+  if(askModel||!askSource){
+   if(ap.known)lines.push("مزود الذكاء الاصطناعي المتصل حاليًا: "+ap.provider
+     +(ap.model?"، والنموذج الظاهر في الإعدادات: "+ap.model:"، واسم النموذج الدقيق مش ظاهر لي")
+     +"، وممكن DOMA يبدل لمحرك بديل لو ده وقف.");
+   else lines.push("مش ظاهر لي اسم النموذج أو المزود الفعلي في الجلسة الحالية لسه، ومش هخمن اسمًا غير متأكد منه. DOMA بيشتغل بمحركات مجانية متعددة وبيبدل بينها تلقائيًا، أو بمفتاحك الخاص لو ضفته في الإعدادات.");
+  }
+  if(askSource||!askModel){
+   lines.push("مصادر معلوماتي مختلفة حسب الطلب: معرفة النموذج الداخلية (ممكن تبقى قديمة)، بحث حي على الويب لما الطلب يحتاجه (من: "
+     +(snap.searchProviders.configured.slice(0,6).join("، ")||"مصادر بحث مسجلة")
+     +")، أدوات متصلة ("+(snap.tools.join("، ")||"أدوات مسجلة")
+     +")، ملفات أو معلومات انت بتديهالي، وحسابات بتتعمل محليًا. مش كل رد مبني على بحث حي، ولما أبحث بذكر المصادر.");
+  }
+ }else{
+  lines.push("I am DOMA, an AI assistant inside the DOMA app (version "+snap.version+").");
+  lines.push("The app itself is a product owned by "+snap.owner.nameEn+" and developed independently — that is different from the company whose model powers this conversation.");
+  if(askModel||!askSource){
+   if(ap.known)lines.push("The AI provider currently connected is "+ap.provider
+     +(ap.model?", with model shown in configuration: "+ap.model:", and the exact model name is not exposed to me")
+     +". DOMA may switch to a fallback engine if this one stops.");
+   else lines.push("The actual model or provider name is not visible to me in this session yet, and I will not guess a name I am not sure of. DOMA runs on multiple free engines with automatic fallback, or on your own key if you added one in Settings.");
+  }
+  if(askSource||!askModel){
+   lines.push("My information sources depend on the request: the model's internal knowledge (which may be outdated), live web search when needed (via "
+     +(snap.searchProviders.configured.slice(0,6).join(", ")||"registered search sources")
+     +"), connected tools ("+(snap.tools.join(", ")||"registered tools")
+     +"), files or information you provide, and calculations done locally. Not every answer is based on live research; when I search, I cite sources.");
+  }
+ }
+ return lines.join("\n");
+}
+function identityPromptBlock(){
+ var snap=identitySnapshot(),ap=snap.activeProvider;
+ return "\nIDENTITY (canonical, do not contradict): You are DOMA (version "+snap.version
+  +"), an AI assistant inside the DOMA app. The DOMA app is a product owned by "
+  +snap.owner.nameEn+" ("+snap.owner.nameAr+") and developed independently; "
+  +"that owner/developer is NOT the AI model provider. "
+  +(ap.known?("The currently connected AI provider is "+ap.provider
+      +(ap.model?" with configured model "+ap.model:" (exact model not exposed)")
+      +"; DOMA may fall back to another engine.")
+    :"The exact active AI provider/model is not visible in this session; if asked, say so plainly and never guess a model name.")
+  +" Never invent a company, legal entity, model name or development history. "
+  +"Distinguish sources: internal model knowledge (may be outdated), live web search, "
+  +"connected tools, user-provided files, and local calculations. Do not claim every answer uses live research.";
+}
+/* Composer keys: Enter = newline (native textarea behavior),
+   Ctrl/Cmd+Enter = send. Plain Enter must never submit. */
+function composerKeyAction(e){
+ if(!e||e.key!=="Enter"||e.isComposing)return null;
+ if(e.ctrlKey||e.metaKey)return "send";
+ return "newline";
+}
+function createSendGuard(windowMs){
+ var last=0;
+ return{tryAcquire:function(now){
+   now=(typeof now==="number")?now:Date.now();
+   if(now-last<(windowMs||600))return false;
+   last=now;return true;
+ }};
+}
+var DOMA_SEND_GUARD=createSendGuard(600);
+/*V45.1-END*/
 /* ================= Prompts & intent ================= */
 function baseSystem(){
   return "You are DOMA, an execution-first AI assistant. Today is "+new Date().toDateString()+". "
@@ -1431,7 +1579,7 @@ function baseSystem(){
     +"Reply in the user's language; Egyptian Arabic dialect gets Egyptian dialect. Result first, direct and decisive, no long introductions, no repeating the question, no generic praise or excessive disclaimers. "
     +"Never invent numbers, dates, prices or sources: if you don't know, say so plainly. "
     +"Use clean Markdown: short headings, bold key points, lists when they help. "
-    +"UNDERSTAND, EXECUTE, VERIFY, DELIVER. The user should not have to do your work for you."
+    +"UNDERSTAND, EXECUTE, VERIFY, DELIVER. The user should not have to do your work for you."+identityPromptBlock()
     +(function(){try{
         if(localStorage.getItem("doma-memory-enabled")==="0")return "";
         var m=JSON.parse(localStorage.getItem("doma-memory")||"[]");
@@ -3857,6 +4005,12 @@ function sendText(text,displayText){
   if(intent.mode==="images"){mode="images";imgMode=intent.imgMode;
     if(intent.followUp){var pc=currentConv();if(pc){for(var i=pc.messages.length-1;i>=0;i--){if(pc.messages[i].role==="user"&&/(صورة|صوره|image|picture)/.test(pc.messages[i].content)){text=pc.messages[i].content;break;}}}}}
   else if(mode==="chat")mode=intent.mode;
+  if(!vis&&isIdentityQuestion(text)){
+    var ic=ensureConv(text,"chat");
+    ic.messages.push({role:"user",content:text,display:text});
+    ic.messages.push({role:"assistant",content:identityAnswer(text,/[\u0600-\u06FF]/.test(text))});
+    save();renderHistory();renderThread();return;
+  }
   var memReply=vis?null:memHandleCommand(text);
   if(memReply!==null){
     var mc=ensureConv(text,mode);
@@ -3879,6 +4033,7 @@ function sendFromComposer(){
   }
   var input=$("input"), text=input.value.trim();
   if(!text&&!attachments.length){ toggleMic(); return; } /* wave button = talk */
+  if(!DOMA_SEND_GUARD.tryAcquire())return; /* rapid duplicate clicks */
   if(recording)stopRecording();
   var ar=isAr();
   var display=text||(ar?"شوف المرفقات دي":"Look at these attachments");
@@ -4406,7 +4561,7 @@ function diagReportText(results,meta){
   meta=meta||{};
   var lines=["DOMA device diagnostics report",
     "Date: "+(meta.date||new Date().toISOString()),
-    "App: "+(meta.app||"DOMA v39"),
+    "App: "+(meta.app||("DOMA "+((typeof DOMA_VERSION!=="undefined")?DOMA_VERSION:""))),
     "Device: "+(meta.device||"")];
   DIAG_TESTS.forEach(function(t){
     var r=(results&&results[t.id])||{};
@@ -5154,7 +5309,9 @@ function init(){
   var input=$("input");
   input.addEventListener("input",function(){autoGrow();updateSendBtn();});
   input.addEventListener("keydown",function(e){
-    if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){
+    /* Enter inserts a newline (native textarea behavior, mobile too).
+       Only Ctrl/Cmd+Enter or the visible Send button sends. */
+    if(composerKeyAction(e)==="send"){
       e.preventDefault();
       sendFromComposer();
     }

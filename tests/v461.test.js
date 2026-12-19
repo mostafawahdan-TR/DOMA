@@ -133,8 +133,8 @@ check('no sources not LIVE VERIFIED',
   !evidenceFooter([], false).includes('LIVE_VERIFIED ('));
 
 /* identity + Enter preserved, version bumped */
-check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v58'));
-check('version v52 canonical', html.includes('var DOMA_VERSION="v58"'));
+check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v59'));
+check('version v52 canonical', html.includes('var DOMA_VERSION="v59"'));
 check('Enter newline preserved', html.includes('composerKeyAction'));
 check('identity preserved', html.includes('DOMA_IDENTITY'));
 check('conversation-first system guidance',

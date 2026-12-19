@@ -61,8 +61,8 @@ check('finishAssistant drops identical consecutive assistant turn',
   html.includes('duplicate turn dropped'));
 
 /* version + registry */
-check('version v58',html.includes('var DOMA_VERSION="v58"'));
-check('sw v58',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v58'));
+check('version v58',html.includes('var DOMA_VERSION="v59"'));
+check('sw v58',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v59'));
 check('V47.4 registry seed',html.includes('"V47.4"')&&
   html.includes('DOMA-V57-1-IMAGE-RELEVANCE-COMPOSER-FIX-2026-12-20.md'));
 

@@ -259,6 +259,9 @@ body.en #options{direction:ltr}
 .img-card .ic-title{font-weight:600;color:var(--text);font-size:12.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .img-card .ic-actions{display:flex;gap:14px;margin-top:6px}
 .img-card .ic-actions a,.img-card .ic-actions button{font-size:12px;font-weight:700;color:var(--accent);padding:0}
+.img-download-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--accent2);background:var(--accent);color:var(--on-accent);border-radius:99px;padding:9px 18px;font-size:13.5px;font-weight:800;cursor:pointer}
+.img-download-btn:hover{background:var(--accent2)}
+.img-card .ic-actions .img-download-btn{padding:6px 13px;font-size:12.5px;color:var(--on-accent)}
 .gen-img{max-width:640px;border-radius:16px;border:1px solid var(--border);display:block;width:100%}
 .img-skel{max-width:640px;aspect-ratio:1;border-radius:16px;background:linear-gradient(110deg,var(--surface2) 40%,var(--surface3) 50%,var(--surface2) 60%);background-size:200% 100%;animation:sk 1.3s infinite linear}
 @keyframes sk{to{background-position:-200% 0}}
@@ -620,11 +623,11 @@ var ICONS = {
   book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
   idea:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
-  mic:'<path d="M7 10a5 5 0 0 1 10 0c0 3-1.5 4.5-2.7 6.2C13.2 17.8 12.6 19 11.2 19.6A2.6 2.6 0 0 1 8.4 17"/><path d="M10 10a2.2 2.2 0 0 1 4.4 0c0 1.6-1.2 2.2-2 3.2"/>',
+  mic:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   ear:'<path d="M7 10a5 5 0 0 1 10 0c0 3-1.5 4.5-2.7 6.2C13.2 17.8 12.6 19 11.2 19.6A2.6 2.6 0 0 1 8.4 17"/><path d="M10 10a2.2 2.2 0 0 1 4.4 0c0 1.6-1.2 2.2-2 3.2"/>',
   dictate:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
-  send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  send:'<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5" stroke-width="2.6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
@@ -646,7 +649,7 @@ var ICONS = {
   folder:'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   dots:'<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
-  wave:'<path d="M7 10a5 5 0 0 1 10 0c0 3-1.5 4.5-2.7 6.2C13.2 17.8 12.6 19 11.2 19.6A2.6 2.6 0 0 1 8.4 17"/><path d="M10 10a2.2 2.2 0 0 1 4.4 0c0 1.6-1.2 2.2-2 3.2"/>',
+  wave:'<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
   archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
   pin:'<path d="M12 17v5M9 3h6l1 7 3 3H5l3-3z"/>',
   chev:'<path d="m9 6 6 6-6 6"/>'
@@ -1514,8 +1517,7 @@ function imagesGridHtml(images){
       +'<div class="ic-body"><div class="ic-title">'+esc(im.title)+"</div>"
       +"<div>"+esc(im.source||"")+"</div>"
       +'<div class="ic-actions"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
-      +esc(t().openSource)+' ↗</a><a href="'+esc(safeHttpUrl(im.full)||"#")+'" target="_blank" rel="noopener noreferrer" download>'
-      +esc(t().downloadImg)+"</a></div></div></div>";
+      +esc(t().openSource)+' ↗</a>'+imageDownloadBtnHtml(im.full||im.thumb,im.title)+"</div></div></div>";
   }).join("")+"</div>";
 }
 var IMG_SIZES={sq:[1024,1024],portrait:[832,1472],landscape:[1472,832]};
@@ -1525,9 +1527,55 @@ var IMG_STYLES={
   cartoon:"colorful cartoon illustration, clean lines",
   thumb:"bold YouTube thumbnail style, huge expressive subject, saturated colors, high contrast, no text"
 };
+
+/* V47.5: real image download. A plain cross-origin <a download> is
+   ignored by browsers (it just opens a tab — owner screenshot 02:50),
+   so fetch the bytes and save them via a blob URL; if fetch is blocked
+   (CORS), fall back to opening the source. */
+function imageFileName(name,url){
+  var base=String(name||"doma-image").trim().toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"doma-image";
+  var ext="jpg",m=String(url||"").match(/\.(png|jpe?g|webp|gif)(\?|#|$)/i);
+  if(m)ext=m[1].toLowerCase().replace("jpeg","jpg");
+  return base+"."+ext;
+}
+function downloadImageFile(url,filename){
+  var safe=(typeof safeHttpUrl==="function")?safeHttpUrl(url):url;
+  if(!safe)return Promise.resolve(false);
+  var name=filename||imageFileName("doma-image",safe);
+  return fetch(safe).then(function(r){
+    if(!r.ok)throw new Error("download HTTP "+r.status);
+    return r.blob();
+  }).then(function(blob){
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+    return true;
+  }).catch(function(){
+    window.open(safe,"_blank","noopener,noreferrer");
+    return false;
+  });
+}
+function imageDownloadBtnHtml(url,name,label){
+  return '<button type="button" class="img-download-btn" data-img-download="1" data-url="'
+    +esc(safeHttpUrl(url)||"")+'" data-name="'+esc(imageFileName(name,url))+'">'
+    +icon("download",16)+esc(label||t().downloadImg)+"</button>";
+}
+/* V47.5: realism constraints. Owner screenshot: an elephant standing
+   on another elephant — the prompt had no anatomy/count constraints.
+   Stacking is only allowed when explicitly requested. */
+function realisticImagePrompt(promptEn){
+  var p=String(promptEn||"");
+  var explicitStack=/standing on|on top of|stacked|piggyback|riding on|واقف فوق|فوق ضهر|على ظهر|راكب فوق/i.test(p);
+  var base=", exactly the requested subject and count, natural anatomy and proportions, physically plausible pose and scale, no extra limbs, no duplicated, merged or fused bodies";
+  if(!explicitStack)
+    base+=", each animal or person standing separately on the ground, no animal or person standing on, stacked on or overlapping another";
+  return p+base;
+}
 function generateImage(promptEn,sizeKey,styleKey,seed,onWait,signal){
   var wh=IMG_SIZES[sizeKey]||IMG_SIZES.sq;
-  var full=promptEn+", "+(IMG_STYLES[styleKey]||IMG_STYLES.photo);
+  var full=realisticImagePrompt(promptEn)+", "+(IMG_STYLES[styleKey]||IMG_STYLES.photo);
   var url="https://image.pollinations.ai/prompt/"+encodeURIComponent(full)
     +"?width="+wh[0]+"&height="+wh[1]+"&seed="+seed+"&nologo=true";
   var tries=0;
@@ -1630,7 +1678,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v58";
+var DOMA_VERSION="v59";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -2069,8 +2117,7 @@ function assistantExtrasHtml(msg){
   var h="";
   if(msg.genImage&&msg.genImage.url){
     h+='<img class="gen-img" src="'+esc(safeHttpUrl(msg.genImage.url))+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy" onerror="this.style.display=\'none\'">'
-      +'<div class="quick-links"><a href="'+esc(safeHttpUrl(msg.genImage.url)||"#")+'" target="_blank" rel="noopener noreferrer" download>'
-      +esc(t().downloadImg)+' ↓</a></div>'
+      +'<div class="quick-links">'+imageDownloadBtnHtml(msg.genImage.url,msg.genImage.subject||"doma-image")+"</div>"
       +(msg.genImage.prompt?'<p style="font-size:12px;color:var(--dim2);margin-top:8px">'+esc(t().promptUsed)+": "
         +'<span dir="ltr">'+esc(msg.genImage.prompt)+"</span></p>":"");
   }
@@ -5839,6 +5886,12 @@ function init(){
     }
   });
   $("sendBtn").addEventListener("click",sendFromComposer);
+  document.addEventListener("click",function(e){
+    var b=e.target&&e.target.closest?e.target.closest("[data-img-download]"):null;
+    if(!b)return;
+    e.preventDefault();
+    downloadImageFile(b.getAttribute("data-url"),b.getAttribute("data-name"));
+  });
   $("micBtn").addEventListener("click",toggleMic);
   document.addEventListener("keydown",function(e){
     if(e.key==="Escape"){
@@ -7903,6 +7956,15 @@ function seedMemory(){
     not_tested:["owner device after fix (awaiting owner confirmation)"],
     verification_status:"reported",source:"v47.4-image-relevance-composer-fix-report",
     evidence:[createEvidence({kind:"executor-report",summary:"Owner Mac screenshots 02:40: African elephant search returned villas, broken image icon, composer kept sent text, repeated found-images line. Fixed at root with regression tests. Device NOT TESTED until owner confirms.",reference:"DOMA-V57-1-IMAGE-RELEVANCE-COMPOSER-FIX-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V47.5",project_id:"doma",
+    commit:null,service_worker:"doma-v59",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:null,
+    features:["real blob download button under every generated/real image (cross-origin anchor replaced)","realism prompt constraints: natural anatomy, exact count, no stacking unless explicitly requested","composer icons distinct: arrow-up send, one ear for voice conversation, mic for dictation"],
+    blocked:["realtime voice provider: trusted backend + key + owner approval","repo self-write/self-deploy"],
+    not_tested:["owner device after fix (awaiting owner confirmation)"],
+    verification_status:"reported",source:"v47.5-image-download-icons-fix-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Owner screenshot 02:50: elephant standing on elephant, no working image download, duplicate ear icons with white ear send button. Fixed at root with regression tests. Device NOT TESTED until owner confirms.",reference:"DOMA-V58-1-IMAGE-DOWNLOAD-ICONS-FIX-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){

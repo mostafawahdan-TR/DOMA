@@ -24,9 +24,14 @@ check('sourcesHtml uses safeHttpUrl', /src-card" href="'\+esc\(safeHttpUrl\(s\.u
 check('booksHtml uses safeHttpUrl', /esc\(safeHttpUrl\(b\.url\)/.test(html) &&
   /esc\(safeHttpUrl\(b\.cover\)\)/.test(html));
 check('imagesGridHtml uses safeHttpUrl',
-  (html.match(/safeHttpUrl\(im\./g) || []).length >= 4);
+  (html.match(/safeHttpUrl\(im\./g) || []).length >= 3 &&
+  html.includes('imageDownloadBtnHtml(im.full||im.thumb,im.title)'));
 check('genImage uses safeHttpUrl',
-  (html.match(/safeHttpUrl\(msg\.genImage\.url\)/g) || []).length >= 2);
+  (html.match(/safeHttpUrl\(msg\.genImage\.url\)/g) || []).length >= 1 &&
+  html.includes('imageDownloadBtnHtml(msg.genImage.url'));
+check('image download button sanitizes url via safeHttpUrl',
+  html.includes('esc(safeHttpUrl(url)||"")') &&
+  html.includes('var safe=(typeof safeHttpUrl==="function")?safeHttpUrl(url):url;'));
 check('no raw esc(url) href remains',
   !/href="'\+esc\((s|b|im|msg)\./.test(html));
 /* Synced history ids are escaped inside attributes. */

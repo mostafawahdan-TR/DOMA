@@ -122,7 +122,7 @@ check('cloud still BLOCKED', E.cloudExecutionStatus().status === 'BLOCKED');
     attempts++; if (attempts < 3) { const e = new Error('down'); e.status = 503; throw e; }
     return 'ok'; }, { maxAttempts: 3, baseMs: 1, sleep: () => Promise.resolve() });
   check('retry recovers within limit', recovered === 'ok' && attempts === 3);
-  check('SW v44', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v58'));
+  check('SW v44', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v59'));
   console.log(fail ? ('FAILURES: ' + fail) : 'ALL V43 TESTS PASSED');
   process.exit(fail ? 1 : 0);
 })();

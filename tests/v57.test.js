@@ -55,8 +55,8 @@ check('icon render path intact (renderChrome fills composer icons)',
   html.includes('$("plusBtn").innerHTML=icon("plus",24)')&&
   /function icon\(/.test(html)&&html.includes('renderChrome();'));
 
-check('version v57',html.includes('var DOMA_VERSION="v58"'));
-check('sw v57',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v58'));
+check('version v57',html.includes('var DOMA_VERSION="v59"'));
+check('sw v57',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v59'));
 check('V47.3 registry seed',html.includes('"V47.3"')&&html.includes('DOMA-V56-1-BLANK-CODE-LEAK-FIX-2026-12-20.md'));
 console.log(`v57: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail?1:0);

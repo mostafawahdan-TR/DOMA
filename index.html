@@ -840,7 +840,7 @@ function renderMarkdown(text){
       var runnable=/^(html|javascript|js)$/i.test(b.lang);
       html+='<div class="codebox"><div class="cb-head"><span class="cb-lang">'+esc(b.lang)+'</span>'
         +(runnable?'<button type="button" class="cb-run">'+esc(t().run)+"</button>":"")
-        +'<button type="button" class="cb-copy">'+esc(t().copy)+"</button></div>"
+        +'<button type="button" class="cb-copy">'+"</button></div>"
         +"<pre><code>"+highlightCode(b.code)+"</code></pre>"
         +(runnable?'<iframe sandbox="allow-scripts" title="preview"></iframe>':"")
         +"</div>";
@@ -1420,16 +1420,16 @@ function msgActionsHtml(msg,idx){
   if(msg.role==="user"){
     return '<div class="msg-actions">'
       +'<button type="button" data-act="edit" data-idx="'+idx+'">'+icon("edit",15)
-      +esc(ar?"عدّل":"Edit")+"</button></div>";
+      +"</button></div>";
   }
   if(msg.role!=="assistant")return "";
   return '<div class="msg-actions">'
-    +'<button type="button" data-act="copy" data-idx="'+idx+'">'+icon("copy",15)+esc(t().copy)+"</button>"
-    +'<button type="button" data-act="listen" data-idx="'+idx+'">'+icon("speaker",15)+esc(t().listen)+"</button>"
-    +'<button type="button" data-act="download" data-idx="'+idx+'">'+icon("download",15)+esc(t().download)+"</button>"
-    +'<button type="button" data-act="regen" data-idx="'+idx+'">'+icon("refresh",15)+esc(t().regen)+"</button>"
+    +'<button type="button" data-act="copy" data-idx="'+idx+'">'+icon("copy",15)+"</button>"
+    +'<button type="button" data-act="listen" data-idx="'+idx+'">'+icon("speaker",15)+"</button>"
+    +'<button type="button" data-act="download" data-idx="'+idx+'">'+icon("download",15)+"</button>"
+    +'<button type="button" data-act="regen" data-idx="'+idx+'">'+icon("refresh",15)+"</button>"
     +'<button type="button" data-act="continue" data-idx="'+idx+'">'+icon("chev",15)
-    +esc(ar?"كمّل":"Continue")+"</button>"
+    +"</button>"
     +"</div>";
 }
 function assistantExtrasHtml(msg){
@@ -1630,6 +1630,7 @@ function selectHtml(id,label,opts,val){
 }
 function renderOptions(){
   var box=$("options"), h="";
+  var _cc=currentConv(); if(_cc&&_cc.messages.length){box.innerHTML="";box.classList.remove("show");return;}
   if(S.mode==="images"){
     h='<div class="seg" id="imgModeSeg">'
       +'<button type="button" data-v="gen" class="'+(S.imgMode==="gen"?"active":"")+'">'+esc(t().imgModeGen)+"</button>"

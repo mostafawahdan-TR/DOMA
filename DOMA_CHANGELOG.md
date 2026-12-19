@@ -49,3 +49,15 @@ Not yet verified on the owner's real phone — owner review pending.
   download button, mascot, drawer layout, free engines with fallback,
   optional user provider keys, web sources, image generation/search,
   voice input/TTS, Arabic/English, dark/light.
+
+## 2026-12-19 — Phase 3 sign-in verified on owner's phone
+- Owner set Supabase Site URL and Redirect URL to the official DOMA link.
+- Free-email rate limit hit during testing (two emails already sent); DOMA now shows an honest rate-limit message (commit d6ee050, live verified byte-identical).
+- Owner tapped Sign in in the email and returned to DOMA signed in; Settings shows his email with Sync now / Sign out.
+- Still to verify: conversation sync push/pull, cross-device sync. Before public launch: Google sign-in or custom SMTP (built-in email limit is real).
+
+## 2026-12-19 — Smarter engines + more file types
+- Smart routing: coding/long tasks go to the stronger free model first; short chat goes to the fastest.
+- Engine health memory on-device: success rate + latency order the fallbacks; a failed engine cools down for 90s instead of wasting time on every message.
+- New readable attachments: Excel (.xlsx, up to 10 sheets) and PowerPoint (.pptx, up to 60 slides), read on-device like PDF/DOCX.
+- Tested: JS syntax of all script blocks; PPTX text-extraction pattern. Real-device file test pending owner. Free vision test failed on both free providers (503/400), so image understanding is NOT claimed.

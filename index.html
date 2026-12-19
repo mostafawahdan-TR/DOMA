@@ -1019,32 +1019,63 @@ function keyEngineChat(eng,messages,onToken,signal){
 }
 
 /* Main entry: user key first (if set), then free engines with automatic fallback.
-   Speed first: the fastest good free model streams immediately. */
+   Smart routing: coding/long tasks go to the stronger model first, short chat to
+   the fastest. Engine health (success + latency + short cooldown after a failure)
+   is remembered on-device so a broken engine stops wasting the user's time. */
+function engineHealth(){
+  try{return JSON.parse(localStorage.getItem("doma-engine-health")||"{}");}catch(e){return {};}
+}
+function recordEngine(id,ok,ms){
+  try{
+    var h=engineHealth(),e=h[id]||{ok:0,fail:0,ms:0};
+    if(ok){e.ok++;e.ms=e.ms?Math.round(e.ms*0.6+ms*0.4):ms;e.coolUntil=0;}
+    else{e.fail++;e.coolUntil=Date.now()+90000;}
+    h[id]=e;localStorage.setItem("doma-engine-health",JSON.stringify(h));
+  }catch(err){}
+}
+function engineScore(id){
+  var e=engineHealth()[id]; if(!e)return 50;
+  var rate=e.ok/(e.ok+e.fail||1);
+  return rate*100-Math.min(40,(e.ms||4000)/500);
+}
 function askAI(messages,onToken,signal){
+  var lastUser="";
+  for(var i=messages.length-1;i>=0;i--)
+    if(messages[i].role==="user"){lastUser=messages[i].content||"";break;}
+  var heavy=lastUser.length>1200||/```|\b(code|function|bug|error|script|program|debug)\b|كود|برمج|خطأ|سكريبت/i.test(lastUser);
   var attempts=[];
   KEY_ENGINES.forEach(function(eng){
     var cfg=keyCfg(eng.id);
     if(cfg.key&&cfg.key.trim()&&cfg.enabled!==false){
-      attempts.push(function(){return keyEngineChat(eng,messages,onToken,signal);});
+      attempts.push({id:"key:"+eng.id,fn:function(){return keyEngineChat(eng,messages,onToken,signal);}});
     }
   });
-  if(S.engine==="strong"){
-    attempts.push(function(){return kiloChat("kilo-auto/free",messages,onToken,signal);});
-    attempts.push(function(){return kiloChat("openrouter/free",messages,onToken,signal);});
-  }else{
-    attempts.push(function(){return kiloChat("openrouter/free",messages,onToken,signal);});
-    attempts.push(function(){return kiloChat("kilo-auto/free",messages,onToken,signal);});
-  }
-  attempts.push(function(){return pollinationsChat(messages,onToken,signal);});
-  attempts.push(function(){return llm7Chat(messages,onToken,signal);});
+  var free=[
+    {id:"kilo-auto",fn:function(){return kiloChat("kilo-auto/free",messages,onToken,signal);}},
+    {id:"kilo-or",fn:function(){return kiloChat("openrouter/free",messages,onToken,signal);}},
+    {id:"pollinations",fn:function(){return pollinationsChat(messages,onToken,signal);}},
+    {id:"llm7",fn:function(){return llm7Chat(messages,onToken,signal);}}
+  ];
+  if(S.engine==="strong"||heavy){/* kilo-auto (stronger) already first */}
+  else{var t=free[0];free[0]=free[1];free[1]=t;}
+  var now=Date.now(),h=engineHealth();
+  var ready=free.filter(function(a){return !(h[a.id]&&h[a.id].coolUntil>now);});
+  if(ready.length)free=ready;
+  /* keep the chosen first engine, order the rest by remembered health */
+  var head=free.slice(0,1),tail=free.slice(1)
+    .sort(function(a,b){return engineScore(b.id)-engineScore(a.id);});
+  attempts=attempts.concat(head,tail);
 
-  var i=0,lastErr=null;
+  var idx=0,lastErr=null;
   function next(){
     if(signal&&signal.aborted)return Promise.reject(new Error("aborted"));
-    if(i>=attempts.length)return Promise.reject(lastErr||new Error("all engines failed"));
-    var fn=attempts[i++];
-    return fn().catch(function(e){
+    if(idx>=attempts.length)return Promise.reject(lastErr||new Error("all engines failed"));
+    var a=attempts[idx++],t0=Date.now();
+    return a.fn().then(function(out){
+      recordEngine(a.id,true,Date.now()-t0); return out;
+    }).catch(function(e){
       if(signal&&signal.aborted)throw e;
+      recordEngine(a.id,false,Date.now()-t0);
       lastErr=e; return next();
     });
   }
@@ -1746,6 +1777,39 @@ function extractDocText(f){
     .then(function(buf){ return window.mammoth.extractRawText({arrayBuffer:buf}); })
     .then(function(r){ return r.value||""; });
   }
+  if(/\.xlsx$/.test(name)){
+    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js")
+    .then(function(){ return f.arrayBuffer(); })
+    .then(function(buf){
+      var wb=window.XLSX.read(buf,{type:"array"}),out=[];
+      wb.SheetNames.slice(0,10).forEach(function(sn){
+        out.push("## "+sn);
+        out.push(window.XLSX.utils.sheet_to_csv(wb.Sheets[sn]).slice(0,8000));
+      });
+      return out.join("\n");
+    });
+  }
+  if(/\.pptx$/.test(name)){
+    return loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")
+    .then(function(){ return f.arrayBuffer(); })
+    .then(function(buf){ return window.JSZip.loadAsync(buf); })
+    .then(function(zip){
+      var slides=Object.keys(zip.files)
+        .filter(function(k){return /^ppt\/slides\/slide\d+\.xml$/.test(k);})
+        .sort(function(a,b){
+          return (+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]);}).slice(0,60);
+      var out=[],chain=Promise.resolve();
+      slides.forEach(function(k,i){
+        chain=chain.then(function(){return zip.file(k).async("string");})
+        .then(function(xml){
+          var tx=(xml.match(/<a:t>([^<]*)<\/a:t>/g)||[])
+            .map(function(m){return m.replace(/<[^>]+>/g,"");}).join(" ");
+          if(tx.trim())out.push("## Slide "+(i+1)+"\n"+tx);
+        });
+      });
+      return chain.then(function(){return out.join("\n\n");});
+    });
+  }
   return Promise.reject(new Error("unsupported"));
 }
 function handleFiles(fileList){
@@ -1762,7 +1826,7 @@ function handleFiles(fileList){
               :"Photo attached. Honest note: DOMA's text engine can't see the photo, so say what you need from it.");
       done(); return;
     }
-    if(/\.(pdf|docx)$/i.test(f.name)&&f.size<15000000){
+    if(/\.(pdf|docx|xlsx|pptx)$/i.test(f.name)&&f.size<15000000){
       toast(ar?"بقرأ الملف…":"Reading the file…");
       extractDocText(f).then(function(tx){
         if(tx&&tx.trim()){

@@ -58,12 +58,12 @@ check('parse blocked', parsed.extracted.blocked.length > 0);
 check('parse not tested', parsed.extracted.not_tested.length > 0);
 check('original preserved', parsed.original === sample);
 check('untrusted instruction is data only', parsed.status === 'preview'
-  && m.versions.length === 2);
+  && m.versions.length === 4);
 const before = m.versions.length;
 const approved = M.approveReport(m, parsed);
-check('approve saves version reported', !approved.duplicate
+check('approve saves version; seeded V46 conflict stays conflicted', !approved.duplicate
   && m.versions.length === before + 1
-  && M.confidenceOf(approved.version) === 'reported');
+  && M.confidenceOf(approved.version) === 'conflicted');
 check('report provenance preserved',
   m.reports[0].original === sample && m.reports[0].provenance.trusted === false);
 check('duplicate report detected', M.approveReport(m, parsed).duplicate === true);
@@ -146,8 +146,8 @@ check('memory modal', html.includes('id="memModal"'));
 check('UI escapes rendered data', html.includes('escH(v.version)'));
 check('no eval of imported content in module',
   !html.slice(a, b).includes('eval('));
-check('SW v49', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v49'));
-check('identity version v49', html.includes('var DOMA_VERSION="v49"'));
+check('SW v50', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v50'));
+check('identity version v50', html.includes('var DOMA_VERSION="v50"'));
 
 console.log(`\nV46: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

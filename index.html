@@ -1432,7 +1432,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v49";
+var DOMA_VERSION="v50";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -7070,7 +7070,7 @@ if(btn){btn.textContent="🧮 Financial Calculator — الحاسبة المال
    (code/test/production check) supports them. */
 var DOMA_MEM=(function(){
 "use strict";
-var STORE_KEY="doma-eng-memory-v1",SCHEMA=1,MAX_IMPORT=2000000;
+var STORE_KEY="doma-eng-memory-v1",SCHEMA=2,MAX_IMPORT=2000000;
 var counter=0;
 function nowIso(){return new Date().toISOString();}
 function uid(p){counter++;return p+"_"+Date.now().toString(36)+"_"+counter.toString(36)+"_"+Math.floor(Math.random()*1e6).toString(36);}
@@ -7157,28 +7157,114 @@ function createEvidence(input){input=input||{};
   return{id:input.id||uid("ev"),kind:input.kind,summary:input.summary.trim(),
     reference:input.reference||null,at:input.at||nowIso(),
     source:input.source||"manual"};}
+
+var REQ_IMPL=["not_implemented","in_progress","implemented","blocked"];
+var REQ_VERIFY=["not_tested","reported","verified","blocked"];
+var REQ_CATEGORIES=["conversation","search","images","routing","weather","context","ux","identity","memory","finance","builder","import-export","security","testing","device","gateway","providers","licensing","distribution","brand","ui","privacy","approvals","other"];
+var DIRECT_KINDS=["source-code","automated-test","production-http","user-device-test"];
+function normEvidence(list){return arr(list).map(function(e){
+  if(typeof e==="string")return{kind:"executor-report",summary:e,reference:null,at:nowIso(),source:"manual",status:"reported"};
+  return{kind:e.kind||"executor-report",summary:String(e.summary||""),reference:e.reference||null,
+    at:e.at||nowIso(),source:e.source||"manual",
+    status:REQ_VERIFY.indexOf(e.status)>=0?e.status:"reported"};});}
+function validateRequirement(r){
+  req(/^REQ-[A-Z0-9][A-Z0-9-]*$/.test(r.id||""),"requirement.id must be REQ-...");
+  req(isStr(r.title)&&isStr(r.text),"requirement title/text required");
+  req(REQ_CATEGORIES.indexOf(r.category)>=0,"requirement.category invalid");
+  req(REQ_IMPL.indexOf(r.implementation_status)>=0,"implementation_status invalid");
+  req(REQ_VERIFY.indexOf(r.verification_status)>=0,"verification_status invalid");
+  if(r.implementation_status==="implemented")
+    req(r.evidence.length>0,"implemented requirement requires evidence");
+  if(r.implementation_status==="blocked")
+    req(isStr(r.blocked_reason),"blocked requirement requires blocked_reason");
+  if(r.verification_status==="verified")
+    req(r.evidence.some(function(e){return DIRECT_KINDS.indexOf(e.kind)>=0;}),
+      "verified requirement requires direct evidence; reported claims stay reported");
+  return r;}
+function createRequirement(input){input=input||{};
+  var r={id:input.id||("REQ-"+uid("").slice(1).toUpperCase().replace(/_/g,"-")),
+    title:String(input.title||"").trim(),text:String(input.text||input.title||"").trim(),
+    category:input.category||"other",priority:input.priority||"normal",
+    implementation_status:input.implementation_status||"not_implemented",
+    verification_status:input.verification_status||"not_tested",
+    blocked_reason:input.blocked_reason||null,
+    owner_source:input.owner_source||input.source||"owner",
+    owner_date:input.owner_date||null,source:input.source||input.owner_source||"owner",
+    author:input.author||"owner",provenance:input.provenance||{source:input.owner_source||"owner",date:input.owner_date||null},
+    linked_releases:arr(input.linked_releases),linked_tasks:arr(input.linked_tasks),
+    linked_issues:arr(input.linked_issues),linked_decisions:arr(input.linked_decisions),
+    linked_reports:arr(input.linked_reports),
+    tests:arr(input.tests).map(function(t){return typeof t==="string"?{id:t,result:"reported",reference:null}:t;}),
+    evidence:normEvidence(input.evidence),history:arr(input.history),
+    created_at:input.created_at||nowIso(),updated_at:nowIso()};
+  return validateRequirement(r);}
+function addRequirement(m,input){validateMemory(m);var r=createRequirement(input);
+  req(!m.requirements.some(function(x){return x.id===r.id;}),"duplicate requirement id "+r.id);
+  m.requirements.push(r);return r;}
+function updateRequirement(m,id,patch,evidence){
+  validateMemory(m);var r=m.requirements.filter(function(x){return x.id===id;})[0];
+  req(r,"requirement not found "+id);patch=patch||{};
+  var before={implementation_status:r.implementation_status,verification_status:r.verification_status};
+  var next=Object.assign({},r,patch);
+  if(evidence)next.evidence=r.evidence.concat(normEvidence([evidence]));
+  next.updated_at=nowIso();validateRequirement(next);
+  Object.keys(next).forEach(function(k){r[k]=next[k];});
+  r.history.push({at:nowIso(),from:before,
+    to:{implementation_status:r.implementation_status,verification_status:r.verification_status},
+    note:patch.history_note||null,evidence:evidence?normEvidence([evidence])[0]:null});
+  return r;}
+function filterRequirements(m,f){f=f||{};var q=String(f.query||"").toLowerCase();
+  return m.requirements.filter(function(r){
+    if(f.category&&r.category!==f.category)return false;
+    if(f.implementation_status&&r.implementation_status!==f.implementation_status)return false;
+    if(f.verification_status&&r.verification_status!==f.verification_status)return false;
+    if(q&&JSON.stringify(r).toLowerCase().indexOf(q)<0)return false;return true;});}
+function requirementStats(m){var st={total:m.requirements.length,implemented:0,tested:0,
+  verified:0,reported:0,blocked:0,not_implemented:0,in_progress:0,not_tested:0,by_category:{}};
+  m.requirements.forEach(function(r){st[r.implementation_status]=(st[r.implementation_status]||0)+1;
+    if(r.verification_status==="verified")st.verified++;
+    if(r.verification_status==="reported")st.reported++;
+    if(r.verification_status==="not_tested")st.not_tested++;
+    if(r.tests.length)st.tested++;
+    st.by_category[r.category]=(st.by_category[r.category]||0)+1;});
+  return st;}
+function suggestRequirements(m,text){
+  var t=String(text||"").toLowerCase(),out=[];
+  m.requirements.forEach(function(r){
+    var keys=[r.category,r.title.toLowerCase()].concat(r.title.toLowerCase().split(/[^a-z0-9\u0600-\u06ff]+/));
+    var hit=keys.some(function(k){return k&&k.length>3&&t.indexOf(k)>=0;});
+    if(hit)out.push({requirement_id:r.id,title:r.title,category:r.category,reason:"keyword/category match — owner must confirm"});});
+  return out.slice(0,12);}
 function emptyMemory(){return{schemaVersion:SCHEMA,projects:[],versions:[],tasks:[],
-  issues:[],decisions:[],evidence:[],reports:[],checkpoints:[],conflicts:[]};}
+  issues:[],decisions:[],evidence:[],reports:[],checkpoints:[],conflicts:[],requirements:[]};}
 function validateMemory(m){
   req(m&&typeof m==="object","memory object required");
-  ["projects","versions","tasks","issues","decisions","evidence","reports","checkpoints","conflicts"]
+  ["projects","versions","tasks","issues","decisions","evidence","reports","checkpoints","conflicts","requirements"]
     .forEach(function(k){req(Array.isArray(m[k]),"memory."+k+" array required");});
+  m.requirements.forEach(validateRequirement);
   return m;}
 function migrate(raw){
   if(!raw||typeof raw!=="object")return emptyMemory();
   if(raw.schemaVersion===SCHEMA)return validateMemory(raw);
-  /* v0/unknown older shape: keep any recognizable arrays, fill the rest */
+  /* schema 1 -> 2: preserve everything, add requirements registry seed
+     and any missing V46/V46.1 version records (reported). */
   var m=emptyMemory();
   Object.keys(m).forEach(function(k){if(Array.isArray(raw[k]))m[k]=raw[k];});
-  m.schemaVersion=SCHEMA;return validateMemory(m);}
+  m.schemaVersion=SCHEMA;
+  var seed=seedMemory();
+  if(!m.requirements.length)m.requirements=seed.requirements;
+  seed.versions.forEach(function(v){
+    if(!m.versions.some(function(x){return x.version===v.version;}))m.versions.push(v);});
+  if(raw.load_error)m.load_error=raw.load_error;
+  return validateMemory(m);}
 function seedMemory(){
   var m=emptyMemory();
   m.projects.push(createProjectMemory({id:"doma",name:"DOMA",
     purpose:"Free-first AI assistant and autonomous engineering platform",
     architecture:"Single-file web app on GitHub Pages + Supabase; localStorage project/memory foundation; cloud execution BLOCKED",
-    current_state:"V45.1 in production (SW doma-v47)",
+    current_state:"V46.2 owner requirements registry (SW doma-v50), reported",
     known_limitations:["localStorage only, no cloud memory","owner device tests NOT TESTED","cloud sandbox BLOCKED"],
-    next_actions:["Engineering Memory V46","owner device diagnostic report"],
+    next_actions:["owner device diagnostic report","gateway approval decision"],
     verification_status:"reported",source:"v45.1-report"}));
   m.versions.push(createVersion({version:"V45",project_id:"doma",
     commit:"cef094edf5bbc1719a4f51170adfd100df7e0f8e",service_worker:"doma-v46",
@@ -7196,7 +7282,67 @@ function seedMemory(){
     blocked:["cloud execution sandbox","gateway deployment","paid search providers"],
     verification_status:"reported",source:"v45.1-report",
     evidence:[createEvidence({kind:"executor-report",summary:"479 PASS reported by executor; not converted to verified fact",reference:"DOMA-V45-1-UX-IDENTITY-2026-12-20.md"})]}));
+
+  m.versions.push(createVersion({version:"V46",project_id:"doma",
+    commit:"a04188a826a5036dd5a35093fb22a4f93f692c57",service_worker:"doma-v48",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"8ce2c9d2261348afd295654e8d593f8ae44dddcf",
+    features:["engineering memory","report ingestion","checkpoints"],
+    test_results:{pass:540,fail:0,skipped:0,status:"reported"},
+    blocked:["cloud memory","gateway deployment"],not_tested:["owner device"],
+    verification_status:"reported",source:"v46-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"540 PASS reported",reference:"DOMA-V46-ENGINEERING-MEMORY-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V46.1",project_id:"doma",
+    commit:"df718b98cce8b9bc7c9c434e020321f84ff606ac",service_worker:"doma-v49",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"a04188a826a5036dd5a35093fb22a4f93f692c57",
+    features:["natural conversation routing","image intent routing","test evidence gate"],
+    test_results:{pass:652,fail:0,skipped:0,status:"reported"},
+    blocked:["image editing provider","keyed search + gateway"],
+    not_tested:["owner device keyboard/mic/camera/gallery"],
+    verification_status:"reported",source:"v46.1-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"652 PASS reported; Arabic slogan in generated image unreadable (PARTIAL)",reference:"DOMA-V46-1-CONVERSATION-2026-12-20.md"})]}));
+  /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
+     Statuses are honest: executor-report evidence = reported, never verified. */
+  function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
+    return createRequirement({id:id,title:title,text:title,category:cat,priority:"high",
+      implementation_status:impl,verification_status:ver,
+      blocked_reason:blocked||null,owner_source:"owner directive (Mostafa)",
+      owner_date:"2026-12-19",source:"master-log/reports seed 2026-12-20",
+      provenance:{source:"DOMA-MASTER-ENGINEERING-LOG.md + release reports",date:"2026-12-20"},
+      linked_releases:rel||[],tests:(tests||[]).map(function(t){return{id:t,result:"reported",reference:t};}),
+      evidence:ev?[{kind:"executor-report",summary:ev,reference:"DOMA-MASTER-ENGINEERING-LOG.md",status:"reported"}]:[]});}
+  m.requirements=[
+   SR("REQ-CONV-001","محادثة طبيعية: تحيات ودردشة ومتابعات بلا بحث غير لازم","conversation","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"zero-tool greeting path reported"),
+   SR("REQ-SEARCH-001","بحث حالي بمصادر مرتبطة ورفض غير المرتبط وعدم تسميته موثقًا","search","implemented","reported",["V44","V46.1"],["tests/v44.test.js","tests/v461-path.test.js"],"evidence classification reported; strong search still blocked"),
+   SR("REQ-IMG-001","توليد صورة من وصف عربي مفصل وحفظ النص المطلوب داخلها","images","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"image generated reported; Arabic slogan unreadable = PARTIAL"),
+   SR("REQ-IMG-002","تعديل صورة موجودة بمزود فعلي","images","blocked","blocked",[],[],null,"no image-editing provider configured/authorized"),
+   SR("REQ-ROUTE-001","توجيه قصد متعدد الوسائط: صورة لا تذهب لطقس وطقس يذهب لطقس","routing","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"router trace reported"),
+   SR("REQ-WEATHER-001","طقس فعلي بمزود حقيقي عند طلب الطقس فقط","weather","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"Open-Meteo reported"),
+   SR("REQ-CTX-001","سياق محادثة متعدد الأدوار وضمائر ومتابعات قصيرة","context","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"context E reported"),
+   SR("REQ-UX-001","Enter سطر جديد والإرسال بالزر أو Ctrl/Cmd+Enter","ux","implemented","reported",["V45.1"],["tests/v451.test.js"],"479 PASS reported; mobile keyboard not tested"),
+   SR("REQ-ID-001","هوية DOMA من مصدر حقيقة واحد بلا اختراع مالك أو نموذج","identity","implemented","reported",["V45.1"],["tests/v451.test.js"],"identity source reported"),
+   SR("REQ-MEM-001","ذاكرة هندسية: إصدارات ومهام وissues وقرارات وأدلة وcheckpoints","memory","implemented","reported",["V46"],["tests/v46.test.js"],"540 PASS reported; local only"),
+   SR("REQ-REQ-001","سجل متطلبات مالك دائم بحالات وأدلة ولوحة وربط تقارير","memory","implemented","reported",["V46.2"],["tests/v50.test.js"],"registry built 2026-12-20; device reload not tested"),
+   SR("REQ-FIN-001","حاسبة مالية دقيقة تفصل افتراضات عن مخرجات وهوامش","finance","implemented","reported",["V44","V45"],["tests/v44.test.js"],"mandatory scenarios reported exact"),
+   SR("REQ-BUILD-001","Project Builder: مواصفات ومهام وملفات وZIP ومعاينة معزولة","builder","implemented","reported",["V43","V45"],["tests/v43.test.js"],"template generation reported; cloud execution blocked"),
+   SR("REQ-IO-001","استيراد/تصدير JSON آمن بلا أسرار وبلا تنفيذ كود مستورد","import-export","implemented","reported",["V45","V46"],["tests/v45full.test.js","tests/v46.test.js"],"import cases reported"),
+   SR("REQ-SEC-001","أمان: لا أسرار في الواجهة، XSS، روابط آمنة، موافقات للمدفوع والنشر","security","implemented","reported",["V41"],["tests/v41.test.js"],"hardening reported; gateway still blocked"),
+   SR("REQ-TEST-001","بوابة اختبار: إعادة إنتاج وأدلة تنفيذ وPASS بدليل فقط","testing","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"acceptance table reported"),
+   SR("REQ-DEVICE-001","تشخيص جهاز المالك: مايك وكاميرا ومعرض وOCR وتثبيت","device","in_progress","not_tested",["V38"],["tests/v38.test.js"],"diagnostics UI reported; owner device report not received"),
+   SR("REQ-GATEWAY-001","بوابة خادم آمنة لمفاتيح المزودين المدفوعة","gateway","blocked","blocked",[],[],null,"gateway deployment needs owner approval"),
+   SR("REQ-PROV-001","مزودو بحث/رؤية/أماكن بمفاتيح عبر بوابة آمنة","providers","blocked","blocked",[],[],null,"keys + secure gateway + owner approval missing"),
+   SR("REQ-LICENSE-001","ملكية خاصة وترخيص مستقبلي دون ادعاء إلغاء MIT السابق","licensing","blocked","blocked",[],[],null,"owner + lawyer decision pending; old MIT releases stay MIT"),
+   SR("REQ-DIST-001","رابط واحد رسمي يفتح ويُثبّت، مجاني أولًا وانتشار","distribution","implemented","reported",["V39","V40"],[],"official link reported live"),
+   SR("REQ-BRAND-001","الاسم DOMA بالإنجليزية فقط والماسكوت دمدومي","brand","implemented","reported",[],[],"brand rule in UI reported"),
+   SR("REQ-UI-001","واجهة سوداء نظيفة ودرج وcomposer حبة وتنقل سفلي","ui","implemented","reported",[],[],"UI reported; device not tested"),
+   SR("REQ-PRIV-001","خصوصية: بيانات محلية واضحة وضوابط ذاكرة ومزامنة","privacy","implemented","reported",["V38"],["tests/v38.test.js"],"privacy inventory reported"),
+   SR("REQ-APPR-001","موافقة مالك قبل مدفوع/حذف/ترخيص/سياسات إنتاج/نشر إعلانات","approvals","implemented","reported",[],[],"approval boundary documented"),
+   SR("REQ-CLOUD-001","ذاكرة سحابية ومزامنة عبر أجهزة","memory","blocked","blocked",[],[],null,"no authorized backend/database policy for cloud memory"),
+   SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested")
+  ];
   return m;}
+
 function saveMemory(m,storage){
   validateMemory(m);
   var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
@@ -7249,11 +7395,12 @@ function parseReport(text,opts){
     ex.features=pickLines(lines,/(implemented|اتنفذ|feature|ميزة|added|new)/i);
     ex.blocked=pickLines(lines,/(BLOCKED|عالق|blocked)/);
     ex.not_tested=pickLines(lines,/(NOT TESTED|not tested|غير مختبر)/i);
-    ex.issues=pickLines(lines,/(issue|bug|defect|مشكلة|عيب|FAIL)/i);
+    ex.issues=pickLines(lines,/(issue|bug|defect|مشكلة|عيب)/i).filter(function(l){return !/\d+\s*(PASS|FAIL|SKIPPED)/i.test(l);});
     ex.next_steps=pickLines(lines,/(next|التالي|next step|الخطوة)/i);
   }
   ["version","commit","service_worker","test_results"].forEach(function(k){
     if(!ex[k])ex.needs_review.push(k);});
+  ex.requirement_suggestions=opts.memory?suggestRequirements(opts.memory,text):[];
   return{format:format,hash:hashText(text),original:text,extracted:ex,
     provenance:{source:opts.source||"owner-import",author:opts.author||"owner",
       imported_at:nowIso(),trusted:false},
@@ -7276,7 +7423,7 @@ function detectConflicts(m,ex){
         existing:v.service_worker,incoming:ex.service_worker});
   });
   return conflicts;}
-function approveReport(m,parsed,edits){
+function approveReport(m,parsed,edits,opts){opts=opts||{};
   validateMemory(m);req(parsed&&parsed.extracted,"parsed report required");
   edits=edits||{};
   var dup=m.reports.filter(function(r){return r.hash===parsed.hash;})[0];
@@ -7303,11 +7450,23 @@ function approveReport(m,parsed,edits){
         m.issues.push(createIssue({description:d,related_release:ex.version,
           source:"report:"+report.id,verification_status:"reported"}));});
   }
+  var linked=[];
+  arr(opts.linkRequirementIds).forEach(function(rid){
+    var r=m.requirements.filter(function(x){return x.id===rid;})[0];
+    if(!r)return;
+    if(ex.version&&r.linked_releases.indexOf(ex.version)<0)r.linked_releases.push(ex.version);
+    if(r.linked_reports.indexOf(report.id)<0)r.linked_reports.push(report.id);
+    r.evidence.push({kind:"executor-report",
+      summary:"Linked imported report "+report.id+" by owner approval (reported, not verified)",
+      reference:report.id,at:nowIso(),source:"report-import",status:"reported"});
+    r.history.push({at:nowIso(),from:null,to:{linked_report:report.id,linked_release:ex.version||null},
+      note:"owner-approved report link",evidence:null});
+    r.updated_at=nowIso();linked.push(rid);});
   conflicts.forEach(function(c){
     m.conflicts.push(Object.assign({id:uid("conf"),report_id:report.id,
       status:"unresolved",created_at:nowIso(),
       resolution_rule:"prefer direct code/test evidence over report claims; owner review required"},c));});
-  return{duplicate:false,report_id:report.id,version:version,conflicts:conflicts};}
+  return{duplicate:false,report_id:report.id,version:version,conflicts:conflicts,linked_requirements:linked};}
 function rejectReport(m,parsed){
   req(parsed,"parsed report required");
   return{rejected:true,hash:parsed.hash,stored:false};}
@@ -7324,6 +7483,7 @@ function searchMemory(m,query){
   scan("task",m.tasks,function(r){return r.title;});
   scan("issue",m.issues,function(r){return r.description;});
   scan("decision",m.decisions,function(r){return r.decision;});
+  scan("requirement",m.requirements,function(r){return r.id+" "+r.title;});
   return out;}
 function filterVersions(m,f){f=f||{};
   return m.versions.filter(function(v){
@@ -7408,7 +7568,7 @@ function dashboard(m){
     blocked_tasks:m.tasks.filter(function(t){return t.status==="Blocked";}).length,
     conflicts:m.conflicts.filter(function(c){return c.status==="unresolved";}).length,
     latest_checkpoint:m.checkpoints[m.checkpoints.length-1]||null,
-    latest_release:latest};}
+    requirements:requirementStats(m),latest_release:latest};}
 /* ---- export / import ---- */
 function findSecretKeys(obj,path,out){path=path||"";out=out||[];
   if(!obj||typeof obj!=="object")return out;
@@ -7427,7 +7587,7 @@ function importMemory(text){
   var data;try{data=JSON.parse(text);}catch(e){
     throw new Error("DOMA_MEM validation: malformed JSON import");}
   req(data&&data.memory,"import missing memory object");
-  req(data.formatVersion===SCHEMA||data.formatVersion===0,
+  req(data.formatVersion===SCHEMA||data.formatVersion===1||data.formatVersion===0,
     "unsupported backup version "+data.formatVersion);
   req(findSecretKeys(data).length===0,"import contains secret-like fields; rejected");
   return migrate(data.memory);}
@@ -7444,7 +7604,12 @@ return{STORE_KEY:STORE_KEY,SCHEMA:SCHEMA,VERIFY:VERIFY,EVIDENCE_KINDS:EVIDENCE_K
   compareVersions:compareVersions,answerQuestion:answerQuestion,
   saveCheckpoint:saveCheckpoint,restoreCheckpoint:restoreCheckpoint,
   projectContext:projectContext,dashboard:dashboard,
-  exportMemory:exportMemory,importMemory:importMemory,findSecretKeys:findSecretKeys};
+  exportMemory:exportMemory,importMemory:importMemory,findSecretKeys:findSecretKeys,
+  REQ_IMPL:REQ_IMPL,REQ_VERIFY:REQ_VERIFY,REQ_CATEGORIES:REQ_CATEGORIES,
+  createRequirement:createRequirement,addRequirement:addRequirement,
+  updateRequirement:updateRequirement,filterRequirements:filterRequirements,
+  requirementStats:requirementStats,suggestRequirements:suggestRequirements,
+  validateRequirement:validateRequirement};
 })();
 if(typeof window!=="undefined")window.DOMA_MEM=DOMA_MEM;
 /*V46-END*/
@@ -7491,6 +7656,35 @@ function render(){
       +(v.blocked.length?"<br>BLOCKED: "+escH(v.blocked.join("؛ ")):"")
       +(v.not_tested.length?"<br>NOT TESTED: "+escH(v.not_tested.join("؛ ")):"")
       +"</p>";}).join("")
+
+   +"<h3>"+(a?"سجل متطلبات المالك — Owner Requirements":"Owner Requirements Registry")+"</h3>"
+   +"<p>"+(a?"إجمالي":"Total")+": "+d.requirements.total+" · "
+   +(a?"منفذ":"Implemented")+": "+d.requirements.implemented+" · "
+   +(a?"مختبر (له اختبارات)":"With tests")+": "+d.requirements.tested+" · "
+   +(a?"متعثر":"Blocked")+": "+d.requirements.blocked+" · "
+   +(a?"قيد تنفيذ":"In progress")+": "+d.requirements.in_progress+" · "
+   +(a?"غير منفذ":"Not implemented")+": "+d.requirements.not_implemented+" · "
+   +"verified: "+d.requirements.verified+" · reported: "+d.requirements.reported
+   +" · not_tested: "+d.requirements.not_tested+"</p>"
+   +'<div class="f-row"><label>'+(a?"بحث متطلبات":"Search requirements")+'</label>'
+   +'<input type="text" id="reqSearch" dir="auto"></div>'
+   +'<div class="f-row"><label>'+(a?"فئة":"Category")+'</label><select id="reqCat">'
+   +'<option value="">'+(a?"الكل":"All")+'</option>'
+   +M.REQ_CATEGORIES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")
+   +'</select></div>'
+   +'<div class="f-row"><label>'+(a?"حالة تنفيذ":"Implementation")+'</label><select id="reqImpl">'
+   +'<option value="">'+(a?"الكل":"All")+'</option>'
+   +M.REQ_IMPL.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")
+   +'</select></div>'
+   +'<div class="btn-row"><button type="button" class="btn" id="reqFilterBtn">'
+   +(a?"فلترة":"Filter")+'</button></div><div id="reqList" dir="auto"></div>'
+   +"<h4>"+(a?"متطلب جديد":"New requirement")+"</h4>"
+   +'<div class="f-row"><label>'+(a?"العنوان":"Title")+'</label><input type="text" id="reqTitle" dir="auto"></div>'
+   +'<div class="f-row"><label>'+(a?"فئة":"Category")+'</label><select id="reqNewCat">'
+   +M.REQ_CATEGORIES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")
+   +'</select></div>'
+   +'<div class="btn-row"><button type="button" class="btn" id="reqAddBtn">'
+   +(a?"إضافة متطلب":"Add requirement")+'</button></div>'
    +"<h3>"+(a?"استيراد تقرير":"Import report")+"</h3>"
    +'<textarea id="memReport" rows="6" dir="auto" style="width:100%"></textarea>'
    +'<input type="file" id="memFile" accept=".txt,.md,.json">'
@@ -7502,6 +7696,50 @@ function render(){
    +'<button type="button" class="btn" id="memExportBtn">'+(a?"تصدير JSON":"Export JSON")+'</button>'
    +'<button type="button" class="btn" id="memClose">'+(a?"إغلاق":"Close")+'</button></div>';
   box.innerHTML=h;
+
+  function renderReqs(){
+    var list=M.filterRequirements(mem,{query:el("reqSearch").value,
+      category:el("reqCat").value||null,
+      implementation_status:el("reqImpl").value||null});
+    el("reqList").innerHTML=list.length?list.map(function(r){
+      return "<details><summary><b>"+escH(r.id)+"</b> "+escH(r.title)
+       +" — "+escH(r.implementation_status)+"/"+escH(r.verification_status)+"</summary>"
+       +"<p>"+escH(r.category)+" · "+escH(r.priority)+" · "+escH(r.owner_source)
+       +" · "+escH(r.owner_date||"")+"<br>"+escH(r.text)
+       +(r.blocked_reason?"<br>BLOCKED: "+escH(r.blocked_reason):"")
+       +"<br>releases: "+escH(r.linked_releases.join(", ")||"—")
+       +"<br>tests: "+escH(r.tests.map(function(t){return t.id+" ("+t.result+")";}).join(", ")||"—")
+       +"<br>evidence: "+escH(r.evidence.map(function(e){return e.kind+": "+e.summary+" ["+e.status+"]";}).join("؛ ")||"—")
+       +"<br>history: "+r.history.length+"</p>"
+       +'<div class="btn-row">'
+       +["implemented","in_progress","blocked","not_implemented"].map(function(st){
+          return '<button type="button" class="btn reqStatusBtn" data-rid="'+escH(r.id)
+           +'" data-st="'+st+'">'+st+'</button>';}).join("")
+       +"</div></details>";}).join("")
+      :"<p>"+(a?"لا متطلبات مطابقة.":"No matching requirements.")+"</p>";
+    Array.prototype.forEach.call(document.querySelectorAll(".reqStatusBtn"),function(btn){
+      btn.addEventListener("click",function(){
+        var st=btn.getAttribute("data-st"),patch={implementation_status:st};
+        var ev=null;
+        if(st==="implemented"){
+          var sum=prompt(a?"دليل التنفيذ (إلزامي):":"Implementation evidence (required):");
+          if(!sum)return;
+          ev={kind:"manual",summary:sum,source:"owner-ui",status:"reported"};
+          patch.verification_status="reported";}
+        if(st==="blocked"){
+          var why=prompt(a?"سبب التعثر:":"Blocked reason:");if(!why)return;
+          patch.blocked_reason=why;patch.verification_status="blocked";}
+        try{M.updateRequirement(mem,btn.getAttribute("data-rid"),patch,ev);save();render();}
+        catch(e){toast(String(e.message||e));}});});
+  }
+  renderReqs();
+  el("reqFilterBtn").addEventListener("click",renderReqs);
+  el("reqAddBtn").addEventListener("click",function(){
+    var t=el("reqTitle").value.trim();if(!t)return;
+    try{M.addRequirement(mem,{title:t,text:t,category:el("reqNewCat").value,
+      owner_source:"owner (manual UI)",owner_date:new Date().toISOString().slice(0,10)});
+      save();render();toast(a?"اتضاف المتطلب ✓":"Requirement added ✓");}
+    catch(e){toast(String(e.message||e));}});
   el("memClose").addEventListener("click",function(){el("memBg").classList.remove("show");});
   el("memSearchBtn").addEventListener("click",function(){
     var r=M.searchMemory(mem,el("memSearch").value);
@@ -7514,15 +7752,23 @@ function render(){
     f.text().then(function(t){el("memReport").value=t;});});
   el("memPreviewBtn").addEventListener("click",function(){
     try{
-      preview=M.parseReport(el("memReport").value,{});
+      preview=M.parseReport(el("memReport").value,{memory:mem});
       var conflicts=M.detectConflicts(mem,preview.extracted);
       el("memPreview").innerHTML="<pre>"+escH(JSON.stringify(preview.extracted,null,2))+"</pre>"
        +(conflicts.length?"<p>⚠ "+(a?"تعارضات":"Conflicts")+": "+escH(JSON.stringify(conflicts))+"</p>":"")
+       +((preview.extracted.requirement_suggestions||[]).length
+         ?"<p>"+(a?"متطلبات مقترحة للربط (اختر بنفسك، لا ربط صامت):":"Suggested requirement links (you choose; no silent linking):")+"</p>"
+          +preview.extracted.requirement_suggestions.map(function(sg){
+            return '<label style="display:block"><input type="checkbox" class="reqLinkChk" value="'
+             +escH(sg.requirement_id)+'"> '+escH(sg.requirement_id)+" "+escH(sg.title)+"</label>";}).join("")
+         :"")
        +'<div class="btn-row"><button type="button" class="btn primary" id="memApproveBtn">'
        +(a?"اعتماد وحفظ":"Approve & save")+'</button>'
        +'<button type="button" class="btn" id="memRejectBtn">'+(a?"رفض":"Reject")+'</button></div>';
       el("memApproveBtn").addEventListener("click",function(){
-        var r=M.approveReport(mem,preview);save();
+        var linkIds=Array.prototype.map.call(document.querySelectorAll(".reqLinkChk:checked"),
+          function(c){return c.value;});
+        var r=M.approveReport(mem,preview,{},{linkRequirementIds:linkIds});save();
         toast(r.duplicate?(a?"تقرير مكرر، ما اتحفظش تاني":"Duplicate report, not saved again")
           :(a?"اتحفظ في الذاكرة ✓":"Saved to memory ✓"));render();});
       el("memRejectBtn").addEventListener("click",function(){

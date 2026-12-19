@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نزّل تطبيق DOMA</title>
+<style>body{font-family:system-ui;background:#0a1226;color:#fff;text-align:center;padding:48px 20px}button{background:linear-gradient(135deg,#f5c542,#e8a020);border:0;border-radius:999px;padding:18px 34px;font-size:20px;font-weight:800;cursor:pointer}p{opacity:.85;line-height:1.8}</style></head>
+<body><h1>DOMA</h1><p>تطبيق أندرويد حقيقي — نزّله وثبّته على موبايلك.<br>Download the real DOMA Android app.</p>
+<button id="b">نزّل تطبيق DOMA — Download DOMA app</button>
+<p id="s"></p>
+<script>
+document.getElementById('b').onclick=async()=>{
+ const s=document.getElementById('s'); s.textContent='جاري التنزيل… Downloading…';
+ const t=await (await fetch('DOMA.apk.b64')).text();
+ const bin=atob(t.replace(/\s/g,'')); const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.android.package-archive'}));
+ a.download='DOMA.apk'; document.body.appendChild(a); a.click(); a.remove();
+ s.textContent='نزل ✓ افتح DOMA.apk من التنزيلات ودوس تثبيت.';
+};
+</script></body></html>

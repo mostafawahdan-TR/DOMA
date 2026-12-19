@@ -2151,8 +2151,16 @@ function stopRecording(){
   recording=false; setMicUI();
   if(recognition){try{recognition.stop();}catch(e){}}
 }
+window.__domaVoice=function(text){$("input").value=recBase+text;autoGrow();};
+window.__domaVoiceEnd=function(){recording=false;setMicUI();};
+window.__domaVoiceError=function(){recording=false;setMicUI();toast(t().micDenied);};
 function toggleMic(){
-  if(recording){stopRecording();$("input").focus();return;}
+  if(recording){stopRecording();if(window.DomaNative)try{DomaNative.stopVoice();}catch(e){}$("input").focus();return;}
+  if(window.DomaNative&&DomaNative.startVoice){
+    recBase=$("input").value?$("input").value.replace(/\s+$/,"")+" ":"";
+    try{DomaNative.startVoice(isAr()?"ar-EG":"en-US");recording=true;setMicUI();}catch(e){toast(t().micDenied);}
+    return;
+  }
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast(t().micUnsupported);return;}
   recognition=new SR();

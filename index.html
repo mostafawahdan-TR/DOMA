@@ -503,6 +503,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
       <input id="histSearch" type="search" autocomplete="off">
     </div>
     <button type="button" class="drawer-row" id="drawerBuilder" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerFin" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerShare" style="width:auto;margin:6px 12px 0"></button>
     <div id="drawerScroll">
       <div id="pinnedWrap">
@@ -572,6 +573,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
   <div class="modal wide" id="installModal" role="dialog" aria-modal="true"></div>
 </div>
 <div class="modal-bg" id="builderBg"><div class="modal wide" id="builderModal" role="dialog" aria-modal="true"></div></div>
+<div class="modal-bg" id="finBg"><div class="modal wide" id="finModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="infoBg"><div class="modal" id="infoModal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <script>
@@ -3672,7 +3674,67 @@ function finFormat(r,ar){
 var DOMA_RESEARCH={providers:DOMA_SEARCH_PROVIDERS,evidence:DOMA_EVIDENCE,
  classifyEvidence:classifyEvidence,evidenceFooter:evidenceFooter,
  createSearchRunner:createSearchRunner};
-var DOMA_FIN={compute:finCompute,convert:finConvert,format:finFormat};
+/* V45: UI model over the SAME DOMA_FIN engine. Tax and FX are never
+   silently assumed: empty tax is reported missing/excluded, conversion
+   only with an explicit user-supplied rate. */
+function finUiModel(v){
+ v=v||{};var missing=[],excluded=[];
+ function opt(name,label){var x=v[name];
+   if(x===undefined||x===null||x===""){missing.push(label);return null;}
+   x=Number(x);return isFinite(x)?x:null;}
+ var product=opt("productCost","productCost");
+ var landedExtra=opt("landedCost","landedCost");
+ var tax=opt("taxPct","taxPct (not assumed)");
+ if(tax===null)excluded.push("tax/VAT (no rate supplied by user)");
+ var cac=opt("cac","cac");
+ var orders=opt("orders","orders");
+ var ad=opt("advertisingSpend","advertisingSpend");
+ if(ad===null&&cac!==null&&orders!==null)ad=cac*orders;
+ if(ad===null)excluded.push("advertising (not supplied)");
+ var inp={sellingPrice:v.sellingPrice,
+   landedCost:(product===null&&landedExtra===null)?undefined:(product||0)+(landedExtra||0),
+   shippingCost:v.shippingCost,marketplaceFeePct:v.marketplaceFeePct,
+   paymentFeePct:v.paymentFeePct,taxPct:tax===null?undefined:tax,
+   fixedExpenses:v.fixedExpenses,orders:orders===null?undefined:orders,
+   advertisingSpend:ad===null?undefined:ad,returnsPct:v.returnsPct,
+   currency:v.currency||"USD",
+   assumptions:["landedCost = productCost + additional landed costs",
+     "tax/FX only as explicitly supplied by user"],
+   excludedCosts:excluded.concat(["supplier quotation variance","customs changes unless in landed costs"])};
+ var r=finCompute(inp);
+ var out={result:r,missingInputs:missing,excludedCosts:excluded,
+   breakEvenAdLimit:null,conversion:null};
+ if(r.ok){
+   var kept=r.keptOrders;
+   out.breakEvenAdLimit=kept*r.contributionPerOrder-Number(v.fixedExpenses||0);
+   out.operatingResult=r.contributionAfterAdvertising;
+   if(v.fxRate!==undefined&&v.fxRate!==""&&v.fxTo)
+     out.conversion=finConvert(r.netProfit,v.fxRate,r.currency,v.fxTo);
+   else if(v.fxTo)out.missingInputs.push("fxRate (not assumed)");
+ }
+ return out;
+}
+function finScenarios(v){
+ v=v||{};
+ function scen(name,orders,ad){
+   var c=Object.assign({},v,{orders:orders,advertisingSpend:ad});
+   var m=finUiModel(c);
+   return{name:name,orders:orders,advertisingSpend:ad,model:m,
+     netProfit:m.result.ok?m.result.netProfit:null,
+     contribution:m.result.ok?m.result.contributionAfterAdvertising:null,
+     breakEvenOrders:m.result.ok?m.result.breakEvenOrders:null};}
+ var bo=Number(v.orders||0),ba=Number(v.advertisingSpend||0);
+ var p=v.pessimistic||{},o=v.optimistic||{};
+ return[scen("pessimistic",
+     p.orders!==undefined?p.orders:Math.round(bo*0.7),
+     p.advertisingSpend!==undefined?p.advertisingSpend:Math.round(ba*1.2)),
+   scen("base",bo,ba),
+   scen("optimistic",
+     o.orders!==undefined?o.orders:Math.round(bo*1.5),
+     o.advertisingSpend!==undefined?o.advertisingSpend:ba)];
+}
+var DOMA_FIN={compute:finCompute,convert:finConvert,format:finFormat,
+ uiModel:finUiModel,scenarios:finScenarios};
 /*V44-END*/
 
 /*PHASE2-END*/
@@ -5580,13 +5642,133 @@ function generatedAppFiles(project,spec){
     "\n- Missing decisions: "+(spec.missing_critical_decisions||[]).join("; ")+"\n"});
   return files;
 }
+
+/* V45 second template family: Business Landing Page / Product Catalog.
+   Deterministic template, labelled as such. Products are user-entered
+   only — no invented names or prices; catalog starts empty otherwise. */
+function detectTemplateFamily(project,spec){
+  if(spec&&spec.template_family)return spec.template_family;
+  var t=((project&&project.description)||"")+" "+((spec&&spec.summary)||"");
+  if(/(landing|catalog|صفحة هبوط|كتالوج|متجر|منتجات|بيزنس|business|shop|store)/i.test(t))
+    return "business-catalog";
+  if(spec&&["website","ecommerce","business-system"].indexOf(spec.category)>=0)
+    return "business-catalog";
+  return "task-app";
+}
+function validateProducts(list){
+  if(!Array.isArray(list))throw new Error("DOMA_ENG validation: products array required");
+  return list.map(function(x,i){
+    req(x&&isStr(x.name),"product "+i+" name required");
+    var price=Number(x.price);
+    req(isFinite(price)&&price>=0,"product "+i+" price must be a non-negative number entered by user");
+    return{name:String(x.name).slice(0,120),price:price,
+      description:String(x.description||"").slice(0,300),
+      currency:String(x.currency||"").slice(0,8)};});
+}
+function generatedBusinessFiles(project,spec){
+  var title=project.name.replace(/[<>&"]/g,"");
+  var desc=String(project.description||"").replace(/[<>&"]/g,"");
+  var seed=validateProducts(spec.products||[]);
+  var appJs=[
+    '"use strict";',
+    'var SEED='+JSON.stringify(seed)+';',
+    'function createCatalog(storage){',
+    '  var items=null;',
+    '  try{var raw=storage&&storage.getItem("products");if(raw)items=JSON.parse(raw);}catch(e){}',
+    '  if(!Array.isArray(items))items=SEED.slice();',
+    '  function save(){try{if(storage)storage.setItem("products",JSON.stringify(items));}catch(e){}}',
+    '  function validate(p){if(!p||!String(p.name||"").trim())throw new Error("name required");',
+    '    var price=Number(p.price);if(!isFinite(price)||price<0)throw new Error("price must be >= 0");',
+    '    return{name:String(p.name).trim().slice(0,120),price:price,',
+    '      description:String(p.description||"").slice(0,300),currency:String(p.currency||"").slice(0,8)};}',
+    '  return{',
+    '    list:function(){return items.slice();},',
+    '    add:function(p){var it=validate(p);it.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);items.push(it);save();return it;},',
+    '    edit:function(id,p){var it=items.filter(function(x){return x.id===id;})[0];',
+    '      if(!it)throw new Error("product not found");var v=validate(p);',
+    '      it.name=v.name;it.price=v.price;it.description=v.description;it.currency=v.currency;save();return it;},',
+    '    remove:function(id){var n=items.length;items=items.filter(function(x){return x.id!==id;});',
+    '      if(items.length===n)throw new Error("product not found");save();return true;},',
+    '    search:function(q){q=String(q||"").toLowerCase();return items.filter(function(x){',
+    '      return (x.name+" "+x.description).toLowerCase().indexOf(q)>=0;});}};}',
+    'if(typeof module!=="undefined"&&module.exports){module.exports={createCatalog:createCatalog,SEED:SEED};}',
+    'if(typeof document!=="undefined"){',
+    '  var mem={_d:{},getItem:function(k){return this._d[k]||null;},setItem:function(k,v){this._d[k]=v;}};',
+    '  var storage=mem;try{storage=window.localStorage;}catch(e){}',
+    '  var cat=createCatalog(storage);',
+    '  var grid=document.getElementById("grid"),empty=document.getElementById("empty"),',
+    '      err=document.getElementById("err"),q=document.getElementById("q");',
+    '  function render(){grid.innerHTML="";var items=cat.search(q.value);',
+    '    empty.style.display=items.length?"none":"block";',
+    '    items.forEach(function(p){var card=document.createElement("article");card.className="card";',
+    '      var h=document.createElement("h3");h.textContent=p.name;',
+    '      var pr=document.createElement("p");pr.className="price";',
+    '      pr.textContent=p.price.toFixed(2)+(p.currency?" "+p.currency:"");',
+    '      var d=document.createElement("p");d.textContent=p.description;',
+    '      var del=document.createElement("button");del.textContent="✕";',
+    '      del.onclick=function(){cat.remove(p.id);render();};',
+    '      card.appendChild(h);card.appendChild(pr);card.appendChild(d);card.appendChild(del);',
+    '      grid.appendChild(card);});}',
+    '  q.oninput=render;',
+    '  document.getElementById("add").onclick=function(){',
+    '    try{cat.add({name:document.getElementById("pname").value,',
+    '      price:document.getElementById("pprice").value,',
+    '      currency:document.getElementById("pcur").value,',
+    '      description:document.getElementById("pdesc").value});err.textContent="";}',
+    '    catch(e){err.textContent=e.message;}render();};',
+    '  render();}'].join("\n");
+  var indexHtml="<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"+
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"+
+    "<title>"+title+"</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body>"+
+    "<header class=\"hero\"><h1>"+title+"</h1><p>"+desc+"</p>"+
+    "<a class=\"cta\" href=\"#catalog\">تصفح المنتجات / Browse products</a></header>"+
+    "<main id=\"catalog\"><h2>الكتالوج / Catalog</h2>"+
+    "<input id=\"q\" placeholder=\"بحث / Search\" dir=\"auto\">"+
+    "<p id=\"empty\">لا منتجات بعد — أضف منتجاتك بأسعارك أنت. / No products yet — add yours with your own prices.</p>"+
+    "<section id=\"grid\" class=\"grid\"></section>"+
+    "<h2>إضافة منتج / Add product</h2><div class=\"form\">"+
+    "<input id=\"pname\" placeholder=\"الاسم / Name\" dir=\"auto\">"+
+    "<input id=\"pprice\" type=\"number\" min=\"0\" step=\"0.01\" placeholder=\"السعر / Price\">"+
+    "<input id=\"pcur\" placeholder=\"العملة / Currency\">"+
+    "<input id=\"pdesc\" placeholder=\"وصف / Description\" dir=\"auto\">"+
+    "<button id=\"add\">إضافة / Add</button></div><p id=\"err\" role=\"alert\"></p>"+
+    "</main><script src=\"app.js\"><\/script></body></html>\n";
+  var css="body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee}"+
+    ".hero{padding:64px 20px;text-align:center;background:linear-gradient(135deg,#1a1a2e,#3a2a00)}"+
+    ".cta{display:inline-block;margin-top:16px;padding:12px 22px;background:#d4a017;color:#111;border-radius:12px;text-decoration:none;font-weight:700}"+
+    "main{max-width:960px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}"+
+    ".card{background:#1c1c1c;border:1px solid #333;border-radius:14px;padding:16px}.price{color:#d4a017;font-weight:700;font-size:20px}"+
+    ".form{display:grid;gap:8px}input{padding:12px;border-radius:10px;width:100%;box-sizing:border-box}"+
+    "button{padding:10px 14px;border-radius:10px;cursor:pointer}#err{color:#f88}"+
+    "@media(max-width:480px){.hero{padding:36px 14px}}\n";
+  var readme="# "+title+"\n\n"+(project.description||"")+"\n\n"+
+    "Generated by DOMA Project Builder (deterministic template, not AI-written code).\n"+
+    "Business Landing Page / Product Catalog. Products and prices are user-entered only.\n\n"+
+    "## Run\nOpen `index.html`. Catalog persists in localStorage when available.\n";
+  var files=[{path:"index.html",content:indexHtml},{path:"app.js",content:appJs},
+    {path:"styles.css",content:css},{path:"README.md",content:readme},
+    {path:"products.json",content:JSON.stringify(seed,null,2)}];
+  var manifest={project:project.name,generated_at:nowIso(),
+    generator:"DOMA Project Builder template v45 business-catalog",
+    template_family:"business-catalog",
+    files:files.map(function(f){return{path:f.path,size:f.content.length};})};
+  files.push({path:"manifest.json",content:JSON.stringify(manifest,null,2)});
+  files.push({path:"PROJECT-REPORT.md",content:
+    "# Project report — "+title+"\n\n- Template: business-catalog (deterministic)\n"+
+    "- Products seeded by user: "+seed.length+" (no invented prices)\n"+
+    "- Cloud execution: BLOCKED (no approved sandbox)\n"});
+  return files;
+}
 function generateProjectFiles(ws,projectId){
   ensureBuilderFields(ws);
   var bundle=projectBundle(ws,projectId);
   req(bundle,"project not found");
   var spec=ws.specs[projectId];
   req(spec&&spec.approved,"spec must be approved before file generation");
-  var files=generatedAppFiles(bundle.project,spec);
+  var family=detectTemplateFamily(bundle.project,spec);
+  var files=family==="business-catalog"
+    ?generatedBusinessFiles(bundle.project,spec)
+    :generatedAppFiles(bundle.project,spec);
   var arts=files.map(function(f){
     return upsertArtifact(ws,createArtifact(
       {project_id:projectId,path:f.path,content:f.content}));});
@@ -5605,9 +5787,40 @@ function runGeneratedTests(ws,projectId){
   function t(name,fn){try{fn();results.push({name:name,ok:true});}
     catch(e){results.push({name:name,ok:false,error:String(e.message||e)});}}
   var mod={exports:{}};
+  var isCatalog=app.content.indexOf("createCatalog")>=0;
   t("app.js parses and loads",function(){
     new Function("module","exports",app.content)(mod,mod.exports);
-    req(typeof mod.exports.createStore==="function","createStore exported");});
+    req(typeof (isCatalog?mod.exports.createCatalog:mod.exports.createStore)==="function",
+      "store exported");});
+  if(isCatalog){
+    var cat=null,addedP=null;
+    t("catalog creates (user seed only)",function(){
+      cat=mod.exports.createCatalog(null);
+      req(Array.isArray(cat.list()),"list");});
+    t("add product with user price",function(){
+      addedP=cat.add({name:"منتج اختبار",price:12.5,currency:"USD"});
+      req(cat.list().some(function(x){return x.id===addedP.id;}),"added");});
+    t("validation rejects negative price",function(){
+      var threw=false;try{cat.add({name:"x",price:-1});}catch(e){threw=true;}
+      req(threw,"negative rejected");});
+    t("validation rejects empty name",function(){
+      var threw=false;try{cat.add({name:" ",price:1});}catch(e){threw=true;}
+      req(threw,"empty rejected");});
+    t("edit product",function(){cat.edit(addedP.id,{name:"معدل",price:15});
+      req(cat.list().filter(function(x){return x.id===addedP.id;})[0].price===15,"edited");});
+    t("search product",function(){req(cat.search("معدل").length>=1,"found");});
+    t("delete product",function(){cat.remove(addedP.id);
+      req(!cat.list().some(function(x){return x.id===addedP.id;}),"deleted");});
+    var passedC=results.filter(function(r){return r.ok;}).length;
+    var summaryC={kind:"LOCAL",ran_at:nowIso(),passed:passedC,
+      total:results.length,results:results,template_family:"business-catalog"};
+    ws.test_results[projectId]=summaryC;
+    setStage(ws,projectId,"Build","Completed","catalog files validated locally");
+    setStage(ws,projectId,"Tests",passedC===results.length?"Completed":"Failed",
+      passedC+"/"+results.length+" catalog logic tests passed (local execution)");
+    logEvent(ws,projectId,"local catalog tests "+passedC+"/"+results.length);
+    return summaryC;
+  }
   var store=null;
   t("store creates",function(){store=mod.exports.createStore(null);});
   var added=null;
@@ -5703,6 +5916,10 @@ function builderCreateProject(ws,input){
   spec.platforms=Array.isArray(input.platforms)&&input.platforms.length
     ?input.platforms.slice():["web"];
   spec.original_request=input.description;spec.approved=false;
+  if(input.template_family){req(["task-app","business-catalog"].indexOf(input.template_family)>=0,
+    "unknown template "+input.template_family);
+    spec.template_family=input.template_family;}
+  if(input.products)spec.products=validateProducts(input.products);
   var project=createProject({name:input.name,description:input.description,
     project_type:spec.category,technology_stack:spec.platforms});
   ws.projects.push(project);ws.specs[project.id]=spec;
@@ -5797,7 +6014,9 @@ return{STORE_KEY:STORE_KEY,PROJECT_TYPES:PROJECT_TYPES,TASK_STATUS:TASK_STATUS,
   crc32:crc32,zipStore:zipStore,previewDocument:previewDocument,
   PREVIEW_SANDBOX:PREVIEW_SANDBOX,builderCreateProject:builderCreateProject,
   approveSpec:approveSpec,builderCheckpoint:builderCheckpoint,
-  executionProviders:executionProviders,runWithCancellation:runWithCancellation};
+  executionProviders:executionProviders,runWithCancellation:runWithCancellation,
+  detectTemplateFamily:detectTemplateFamily,validateProducts:validateProducts,
+  generatedBusinessFiles:generatedBusinessFiles};
 })();
 if(typeof window!=="undefined")window.DOMA_ENG=DOMA_ENG;
 </script>
@@ -5834,6 +6053,12 @@ function render(){
     +'<select id="pbCat"><option value="">'+(a?"كشف تلقائي":"Auto-detect")+"</option>"
     +E.PROJECT_TYPES.map(function(t){return '<option value="'+t+'">'+t+"</option>";}).join("")
     +"</select></div>"
+    +'<div class="f-row"><label>'+(a?"القالب":"Template")+'</label>'
+    +'<select id="pbTemplate"><option value="">'+(a?"كشف تلقائي":"Auto-detect")+'</option>'
+    +'<option value="task-app">Task App — تطبيق مهام</option>'
+    +'<option value="business-catalog">Business Landing / Catalog — صفحة بيزنس وكتالوج</option></select></div>'
+    +'<div class="f-row"><label>'+(a?"منتجاتك (اختياري، سطر لكل منتج: الاسم|السعر|العملة|وصف)":"Your products (optional, one per line: name|price|currency|desc)")+'</label>'
+    +'<textarea id="pbProducts" dir="auto" rows="2" style="width:100%" placeholder=""></textarea></div>'
     +'<div class="btn-row"><button type="button" class="btn primary" id="pbCreate">'
     +(a?"أنشئ وحلّل":"Create & analyze")+"</button>"
     +'<button type="button" class="btn" id="pbClose">'+(a?"إغلاق":"Close")+"</button></div>";
@@ -5897,9 +6122,15 @@ function render(){
     el("builderBg").classList.remove("show");});
   el("pbCreate").addEventListener("click",function(){
     try{
+      var prods=el("pbProducts").value.split("\n").filter(function(x){return x.trim();})
+        .map(function(line){var f=line.split("|");
+          return{name:(f[0]||"").trim(),price:Number(f[1]),
+            currency:(f[2]||"").trim(),description:(f[3]||"").trim()};});
       var r=E.builderCreateProject(ws,{name:el("pbName").value,
         description:el("pbDesc").value,
-        category:el("pbCat").value||null,platforms:["web"]});
+        category:el("pbCat").value||null,platforms:["web"],
+        template_family:el("pbTemplate").value||null,
+        products:prods.length?prods:null});
       currentId=r.project.id;save();render();
       toast(a?"اتعمل المشروع والمواصفات ✓":"Project and spec created ✓");
     }catch(e){toast(String(e.message||e));}});
@@ -5948,6 +6179,78 @@ var btn=el("drawerBuilder");
 if(btn){btn.textContent="🛠 Project Builder — منشئ المشاريع";
   btn.addEventListener("click",function(){
     try{closeHistoryDrawer();}catch(e){}openBuilder();});}
+})();
+</script>
+
+<script>
+/* DOMA V45 Financial Calculator UI — uses DOMA_FIN engine only. */
+(function(){
+"use strict";
+function el(id){return document.getElementById(id);}
+function ar(){try{return isAr();}catch(e){return true;}}
+var FIELDS=[
+ ["sellingPrice","سعر البيع","Selling price"],["productCost","تكلفة المنتج","Product cost"],
+ ["landedCost","تكاليف واصلة إضافية (شحن دولي/جمارك)","Additional landed costs"],
+ ["shippingCost","شحن للعميل","Shipping to customer"],
+ ["marketplaceFeePct","رسوم سوق %","Marketplace fee %"],
+ ["paymentFeePct","رسوم دفع %","Payment fee %"],
+ ["taxPct","ضريبة/VAT % (اتركها فاضية لو مش متأكد)","Tax/VAT % (leave empty if unsure)"],
+ ["returnsPct","مرتجعات %","Returns %"],["orders","طلبات","Orders"],
+ ["advertisingSpend","إعلان","Advertising"],["cac","CAC (بديل الإعلان)","CAC (alt to ads)"],
+ ["fixedExpenses","مصاريف ثابتة","Fixed expenses"]];
+function render(){
+ var a=ar(),box=el("finModal");if(!box)return;
+ var h="<h2>"+(a?"الحاسبة المالية — Financial Calculator":"Financial Calculator")+"</h2>"
+  +'<p class="sub">'+(a?"كل الأرقام منك أنت، مفيش ضريبة ولا سعر صرف مفترضين. النتيجة ESTIMATE."
+    :"All numbers are yours; no tax or FX rate is assumed. Result is an ESTIMATE.")+"</p>"
+  +FIELDS.map(function(f){
+    return '<div class="f-row"><label>'+(a?f[1]:f[2])+'</label>'
+      +'<input type="number" step="any" id="fin_'+f[0]+'" dir="ltr"></div>';}).join("")
+  +'<div class="f-row"><label>'+(a?"العملة":"Currency")+'</label>'
+  +'<input type="text" id="fin_currency" value="USD" dir="ltr"></div>'
+  +'<div class="f-row"><label>'+(a?"تحويل لعملة (اختياري)":"Convert to (optional)")+'</label>'
+  +'<input type="text" id="fin_fxTo" dir="ltr" placeholder="KWD"></div>'
+  +'<div class="f-row"><label>'+(a?"سعر الصرف اللي تدخله أنت":"Your explicit FX rate")+'</label>'
+  +'<input type="number" step="any" id="fin_fxRate" dir="ltr"></div>'
+  +'<div class="btn-row"><button type="button" class="btn primary" id="finCalc">'
+  +(a?"احسب":"Calculate")+'</button>'
+  +'<button type="button" class="btn" id="finClose">'+(a?"إغلاق":"Close")+"</button></div>"
+  +'<div id="finOut" dir="auto"></div>';
+ box.innerHTML=h;
+ el("finClose").addEventListener("click",function(){el("finBg").classList.remove("show");});
+ el("finCalc").addEventListener("click",function(){
+  var v={currency:el("fin_currency").value||"USD",
+    fxTo:el("fin_fxTo").value||null,fxRate:el("fin_fxRate").value};
+  FIELDS.forEach(function(f){v[f[0]]=el("fin_"+f[0]).value;});
+  var m=DOMA_FIN.uiModel(v),r=m.result,out=el("finOut");
+  if(!r.ok){out.innerHTML="<p>"+esc(DOMA_FIN.format(r,a))+"</p>";return;}
+  function money(x){return x===null?"—":Number(x).toFixed(2)+" "+r.currency;}
+  var scen=DOMA_FIN.scenarios(v);
+  var rows=scen.map(function(sc){
+    return "<tr><td>"+sc.name+"</td><td>"+sc.orders+"</td><td>"
+      +money(sc.advertisingSpend)+"</td><td>"+money(sc.contribution)
+      +"</td><td>"+money(sc.netProfit)+"</td><td>"
+      +(sc.breakEvenOrders===null?"—":sc.breakEvenOrders)+"</td></tr>";}).join("");
+  out.innerHTML="<pre dir=\"auto\">"+esc(DOMA_FIN.format(r,a))+"</pre>"
+   +"<p>"+(a?"نتيجة تشغيل (مساهمة بعد إعلان): ":"Operating result: ")
+   +money(m.operatingResult)+"<br>"
+   +(a?"حد إعلان التعادل: ":"Break-even ad limit: ")+money(m.breakEvenAdLimit)+"<br>"
+   +(a?"تدفق نقدي صافي: ":"Net cash flow: ")+money(r.cashFlow.net)+"<br>"
+   +(a?"مدخلات ناقصة: ":"Missing inputs: ")
+   +esc(m.missingInputs.join(", ")||"—")+"<br>"
+   +(a?"تكاليف مستبعدة: ":"Excluded costs: ")
+   +esc(m.excludedCosts.join("؛ ")||"—")
+   +(m.conversion?"<br>"+esc(m.conversion.formula):"")+"</p>"
+   +"<table dir=\"ltr\"><tr><th>Scenario</th><th>Orders</th><th>Ads</th>"
+   +"<th>Contribution</th><th>Net</th><th>Break-even</th></tr>"+rows+"</table>";
+ });
+}
+function openFin(){render();el("finBg").classList.add("show");}
+window.openFinCalculator=openFin;
+var btn=el("drawerFin");
+if(btn){btn.textContent="🧮 Financial Calculator — الحاسبة المالية";
+ btn.addEventListener("click",function(){
+  try{closeHistoryDrawer();}catch(e){}openFin();});}
 })();
 </script>
 

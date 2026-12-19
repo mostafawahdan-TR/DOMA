@@ -1468,6 +1468,63 @@ function generateImage(promptEn,sizeKey,styleKey,seed,onWait,signal){
   }
   return attempt();
 }
+
+/* V46.5: exact in-image text is composited locally on canvas.
+   Free image models garble Arabic lettering (REQ-IMG-001 PARTIAL:
+   slogan unreadable), so the provider is told to leave clean space
+   and the owner's exact words are drawn by the browser instead. */
+function wrapOverlayText(measure,text,maxWidth){
+  var words=String(text||"").trim().split(/\s+/).filter(Boolean),lines=[],cur="";
+  words.forEach(function(w){
+    var next=cur?cur+" "+w:w;
+    if(cur&&measure(next)>maxWidth){lines.push(cur);cur=w;}else cur=next;});
+  if(cur)lines.push(cur);
+  return lines.length?lines:[""];}
+function planTextOverlay(w,h,text){
+  var t=String(text||"").trim();
+  if(!t||!(w>0)||!(h>0))return null;
+  var fontSize=Math.max(28,Math.round(Math.min(w,h)*0.062));
+  var approxChars=Math.max(8,Math.floor((w*0.88)/(fontSize*0.55)));
+  var lines=wrapOverlayText(function(x){return x.length*fontSize*0.55;},t,w*0.88);
+  while(lines.length>3&&fontSize>20){fontSize-=4;
+    lines=wrapOverlayText(function(x){return x.length*fontSize*0.55;},t,w*0.88);}
+  var lineHeight=Math.round(fontSize*1.35);
+  var bannerH=Math.min(Math.round(h*0.34),lines.length*lineHeight+Math.round(fontSize*0.9));
+  return{text:t,fontSize:fontSize,lineHeight:lineHeight,lines:lines,
+    bannerY:h-bannerH,bannerH:bannerH,rtl:/[\u0600-\u06FF]/.test(t)};}
+function overlayTextOnImage(blob,text){
+  var t=String(text||"").trim();
+  if(!t||!blob||typeof document==="undefined")return Promise.resolve(blob);
+  function decode(){
+    if(typeof createImageBitmap==="function")return createImageBitmap(blob);
+    return new Promise(function(res,rej){
+      var img=new Image(),u=URL.createObjectURL(blob);
+      img.onload=function(){URL.revokeObjectURL(u);res(img);};
+      img.onerror=function(e){URL.revokeObjectURL(u);rej(e);};img.src=u;});}
+  return decode().then(function(bmp){
+    var w=bmp.width,h=bmp.height,plan=planTextOverlay(w,h,t);
+    if(!plan)return blob;
+    var cv=document.createElement("canvas");cv.width=w;cv.height=h;
+    var ctx=cv.getContext("2d");ctx.drawImage(bmp,0,0,w,h);
+    var grad=ctx.createLinearGradient(0,plan.bannerY,0,h);
+    grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(0.35,"rgba(0,0,0,0.72)");
+    grad.addColorStop(1,"rgba(0,0,0,0.88)");
+    ctx.fillStyle=grad;ctx.fillRect(0,plan.bannerY,w,plan.bannerH);
+    ctx.font="bold "+plan.fontSize+"px system-ui,'Segoe UI',Tahoma,Arial,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.direction=plan.rtl?"rtl":"ltr";
+    ctx.shadowColor="rgba(0,0,0,0.9)";ctx.shadowBlur=Math.round(plan.fontSize/8);
+    ctx.fillStyle="#ffffff";ctx.strokeStyle="rgba(0,0,0,0.85)";
+    ctx.lineWidth=Math.max(2,Math.round(plan.fontSize/14));
+    var lines=wrapOverlayText(function(x){return ctx.measureText(x).width;},t,w*0.88);
+    var totalH=lines.length*plan.lineHeight;
+    var y=plan.bannerY+(plan.bannerH-totalH)/2+plan.lineHeight/2;
+    lines.forEach(function(line,i){
+      ctx.strokeText(line,w/2,y+i*plan.lineHeight);
+      ctx.fillText(line,w/2,y+i*plan.lineHeight);});
+    return new Promise(function(res){
+      cv.toBlob(function(b){res(b&&b.size>1024?b:blob);},"image/jpeg",0.92);});
+  }).catch(function(){return blob;});}
 function toEnglishPrompt(text,signal){
   if(!/[\u0600-\u06FF]/.test(text))return Promise.resolve(text);
   return askFast("Translate this image description to a short, precise English image-generation prompt. "
@@ -1488,7 +1545,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v52";
+var DOMA_VERSION="v53";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -2637,8 +2694,7 @@ function doImageGen(conv,text,signal){
     +(spec.scene?"\nBackground/scene: "+spec.scene:"")
     +"\nComposition: "+spec.composition+"\n"+spec.instructions,signal)
   .then(function(promptEn){
-    if(spec.text&&promptEn.indexOf(spec.text)<0)
-      promptEn+=", with exact "+spec.textLanguage+" text \""+spec.text+"\"";
+    if(spec.text)promptEn+=", no text, no letters, no words anywhere in the image, clean uncluttered space along the bottom edge for a caption";
     /* deterministic bilingual anchors: free translation models drop
        concrete objects; anchor the ones actually named in Arabic */
     var anchors=[["بيتزا","holding a whole round pizza in one hand"],
@@ -2650,7 +2706,7 @@ function doImageGen(conv,text,signal){
     anchors.forEach(function(pair){
       if(text.indexOf(pair[0])>=0&&promptEn.toLowerCase().indexOf(pair[1].split(" ").slice(-1)[0])<0)
         promptEn+=", "+pair[1];});
-    if(spec.text)promptEn+=", large stylish Arabic calligraphy banner at the top reading \""+spec.text+"\"";
+
     if(signal.aborted){live.remove();return;}
     live.status(t().genImage,'<div class="img-skel" style="margin-top:12px"></div>');
     var seed=Math.floor(Math.random()*1000000);
@@ -2665,14 +2721,17 @@ function doImageGen(conv,text,signal){
           '<div class="img-skel" style="margin-top:12px"></div>');
       },1000);
     },signal).then(function(res){
+      return overlayTextOnImage(res.blob,spec.text).then(function(finalBlob){
+      res.blob=finalBlob;
       var blobUrl=URL.createObjectURL(res.blob);
       live.remove();
       finishAssistant(conv,{role:"assistant",
         content:isAr()?"تمام، دي الصورة اللي طلبتها:":"Here is your image:",
-        genImage:{url:res.url,blobUrl:blobUrl,prompt:res.prompt,subject:subject}});
+        genImage:{url:res.url,blobUrl:blobUrl,prompt:res.prompt,subject:subject,overlayText:spec.text||null}});
       /* show the freshly downloaded bytes (the remote URL may be rate-limited on reload) */
       var imgs=document.querySelectorAll(".gen-img");
       if(imgs.length)imgs[imgs.length-1].src=blobUrl;
+      });
     });
   }).catch(function(e){
     if(signal.aborted){live.remove();renderThread();return;}
@@ -3027,12 +3086,15 @@ function currencyTask(t){
 }
 function imageTask(t,signal,onStatus){
   var subject=t.replace(/^.*?(صورة|صوره|image|picture)\s*(أصلية|اصلية)?\s*(ل|عن|of)?\s*/i,"").trim()||t;
+  var imgText=(typeof extractImageText==="function")?extractImageText(t):"";
   return toEnglishPrompt(subject,signal).then(function(promptEn){
+    if(imgText)promptEn+=", no text, no letters, no words anywhere in the image, clean uncluttered space along the bottom edge for a caption";
     var seed=Math.floor(Math.random()*1000000);
     return generateImage(promptEn,S.imgSize,S.imgStyle,seed,function(wait){if(onStatus)onStatus(wait);},signal)
     .then(function(res){
-      return{text:"الصورة جاهزة 👇",
-        genImage:{url:res.url,blobUrl:URL.createObjectURL(res.blob),prompt:res.prompt,subject:subject}};
+      return overlayTextOnImage(res.blob,imgText).then(function(finalBlob){
+        return{text:"الصورة جاهزة 👇",
+          genImage:{url:res.url,blobUrl:URL.createObjectURL(finalBlob),prompt:res.prompt,subject:subject,overlayText:imgText||null}};});
     });
   }).catch(function(){
     return{text:"توليد الصورة ما كملش اللحظة دي (الخدمة المجانية مضغوطة)، جرّب تاني بعد شوية."};
@@ -7357,7 +7419,7 @@ function seedMemory(){
   m.projects.push(createProjectMemory({id:"doma",name:"DOMA",
     purpose:"Free-first AI assistant and autonomous engineering platform",
     architecture:"Single-file web app on GitHub Pages + Supabase; localStorage project/memory foundation; cloud execution BLOCKED",
-    current_state:"V46.4 language quality & model reliability (SW doma-v52), reported",
+    current_state:"V46.5 exact in-image text overlay (SW doma-v53), reported",
     known_limitations:["localStorage only, no cloud memory","owner device tests NOT TESTED","cloud sandbox BLOCKED"],
     next_actions:["owner device diagnostic report","gateway approval decision"],
     verification_status:"reported",source:"v45.1-report"}));
@@ -7425,6 +7487,14 @@ function seedMemory(){
     not_tested:["owner device"],
     verification_status:"reported",source:"v46.4-report",
     evidence:[createEvidence({kind:"executor-report",summary:"Language-quality before/after eval on actual free models; see report. Not verified, not ChatGPT-level.",reference:"DOMA-V46-4-LANGUAGE-QUALITY-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V46.5",project_id:"doma",
+    commit:null,service_worker:"doma-v53",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"4b7c8d02277afdbf8ec474bf707dee6e52a52036",
+    features:["exact in-image text composited locally on canvas","provider prompt forbids rendered letters when overlay text requested"],
+    blocked:["image editing provider"],not_tested:["owner device canvas overlay"],
+    verification_status:"reported",source:"v46.5-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"REQ-IMG-001 slogan legibility fix; see report. Reported, not owner-verified.",reference:"DOMA-V46-5-IMAGE-TEXT-OVERLAY-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
@@ -7438,7 +7508,7 @@ function seedMemory(){
   m.requirements=[
    SR("REQ-CONV-001","محادثة طبيعية: تحيات ودردشة ومتابعات بلا بحث غير لازم","conversation","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"zero-tool greeting path reported"),
    SR("REQ-SEARCH-001","بحث حالي بمصادر مرتبطة ورفض غير المرتبط وعدم تسميته موثقًا","search","implemented","reported",["V44","V46.1"],["tests/v44.test.js","tests/v461-path.test.js"],"evidence classification reported; strong search still blocked"),
-   SR("REQ-IMG-001","توليد صورة من وصف عربي مفصل وحفظ النص المطلوب داخلها","images","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"image generated reported; Arabic slogan unreadable = PARTIAL"),
+   SR("REQ-IMG-001","توليد صورة من وصف عربي مفصل وحفظ النص المطلوب داخلها","images","implemented","reported",["V46.1","V46.5"],["tests/v461-path.test.js","tests/v53.test.js"],"V46.5: exact text composited locally on canvas; provider told no-text; device not tested"),
    SR("REQ-IMG-002","تعديل صورة موجودة بمزود فعلي","images","blocked","blocked",[],[],null,"no image-editing provider configured/authorized"),
    SR("REQ-ROUTE-001","توجيه قصد متعدد الوسائط: صورة لا تذهب لطقس وطقس يذهب لطقس","routing","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"router trace reported"),
    SR("REQ-WEATHER-001","طقس فعلي بمزود حقيقي عند طلب الطقس فقط","weather","implemented","reported",["V46.1"],["tests/v461-path.test.js"],"Open-Meteo reported"),

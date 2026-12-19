@@ -63,6 +63,6 @@ check('merge idempotent',merged2.requirements.length===28&&mr2.evidence.length==
 const backing={};const store={getItem:k=>backing[k]||null,setItem:(k,v)=>{backing[k]=v;}};
 M.saveMemory(merged,store);const re=M.loadMemory(store);
 check('reload keeps REQ-LANG-001 V46.4',re.requirements.find(x=>x.id==='REQ-LANG-001').linked_releases.includes('V46.4'));
-check('SW/DOMA_VERSION v52',html.includes('var DOMA_VERSION="v52"')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v52'));
+check('SW/DOMA_VERSION v52',html.includes('var DOMA_VERSION="v53"')&&fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v53'));
 console.log('V52: '+pass+' PASS / '+fail+' FAIL');
 process.exit(fail?1:0);

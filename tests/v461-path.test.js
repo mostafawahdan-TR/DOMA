@@ -88,6 +88,7 @@ eval(grab(/function doChat[\s\S]*?\n}\nfunction doSearch/)
   .replace(/\nfunction doSearch$/, ''));
 eval(grab(/function doSearch[\s\S]*?\n}\nfunction doBooks/)
   .replace(/\nfunction doBooks$/, ''));
+eval(grab(/function wrapOverlayText[\s\S]*?\nfunction toEnglishPrompt/).replace(/\nfunction toEnglishPrompt$/,''));
 eval(grab(/function doImageGen[\s\S]*?\n}\nfunction doImageFind/)
   .replace(/\nfunction doImageFind$/, ''));
 eval(grab(/function runRequest[\s\S]*?\n}\nfunction sendText/)
@@ -131,8 +132,10 @@ async function runCase(name, text, setup) {
     !r.calls.includes('fetchTimeout') && !r.calls.includes('webSearch') &&
     !r.calls.includes('askAI'));
   check('B image returned to conversation', !!(r.last.genImage && r.last.genImage.url));
-  check('B exact slogan in generation prompt',
-    /بيتزتنا من برا الغلاف الجوي/.test(r.last.genImage.prompt));
+  check('B exact slogan preserved for local overlay',
+    r.last.genImage.overlayText === 'بيتزتنا من برا الغلاف الجوي');
+  check('B provider prompt forbids rendered letters',
+    /no text, no letters/.test(r.last.genImage.prompt));
 
   /* B failure honesty */
   const realGen = global.generateImage;

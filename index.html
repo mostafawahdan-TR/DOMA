@@ -1340,7 +1340,7 @@ function toEnglishPrompt(text,signal){
 <script>
 /* ================= Prompts & intent ================= */
 function baseSystem(){
-  return "You are DOMA, an execution-first AI assistant. "
+  return "You are DOMA, an execution-first AI assistant. Today is "+new Date().toDateString()+". "
     +"EXECUTE the user's instruction, do not delegate it back: never tell the user to search Google, open another site, or do manually what you can do here. "
     +"If the request is clear, execute immediately with sensible defaults; ask only when an essential detail makes execution impossible or for safety, cost, privacy, or irreversible actions. "
     +"Deliver the finished result, not a plan or tutorial, unless instructions were explicitly requested. "
@@ -2123,6 +2123,31 @@ function sendText(text,displayText){
   var mode=S.mode, imgMode=S.imgMode;
   if(/(افتح|شغل|open).{0,10}(الكاميرا|camera)/i.test(text)){$("cameraInput").click();return;}
   if(/(اختار|افتح|هات|choose|open).{0,14}(الجاليري|المعرض|gallery|photos)/i.test(text)){$("photosInput").click();return;}
+  if(/(طقس|الجو|weather)/i.test(text)){
+    var wc=ensureConv(text,"chat");wc.messages.push({role:"user",content:text,display:text});
+    save();renderHistory();renderThread();
+    var place=text.replace(/(طقس|الجو|في|weather|in|what's|the|today|النهاردة|اليوم|\?|؟)/gi," ").replace(/\s+/g," ").trim()||"Kuwait";
+    fetchTimeout("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(place)+"&count=1",{},9000)
+    .then(function(r){return r.json();}).then(function(g){
+      var loc=g.results&&g.results[0]; if(!loc)throw 0;
+      return fetchTimeout("https://api.open-meteo.com/v1/forecast?latitude="+loc.latitude+"&longitude="+loc.longitude+"&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto",{},9000)
+      .then(function(r){return r.json();}).then(function(w){
+        finishAssistant(wc,{role:"assistant",content:(isAr()?"طقس ":"Weather in ")+loc.name+": "+w.current.temperature_2m+"°C"
+          +(isAr()?"، رطوبة ":" , humidity ")+w.current.relative_humidity_2m+"%"
+          +(isAr()?"، رياح ":" , wind ")+w.current.wind_speed_10m+" km/h"
+          +(isAr()?"، أعلى ":" , high ")+w.daily.temperature_2m_max[0]+"°C"
+          +(isAr()?" وأقل ":" low ")+w.daily.temperature_2m_min[0]+"°C. (Open-Meteo)"});
+      });
+    }).catch(function(){finishAssistant(wc,{role:"assistant",content:isAr()?"ما عرفتش أجيب الطقس دلوقتي، جرّب اسم مدينة تاني.":"Could not fetch weather now, try another city name."});});
+    return;
+  }
+  var calc=text.match(/^[\s\d+\-*/().%]+$/);
+  if(calc&&/\d\s*[-+*/]\s*\d/.test(text)){
+    try{var val=Function('"use strict";return('+text.replace(/%/g,"/100")+')')();
+      var cc=ensureConv(text,"chat");cc.messages.push({role:"user",content:text,display:text});
+      cc.messages.push({role:"assistant",content:text.trim()+" = "+val});
+      save();renderHistory();renderThread();return;}catch(e){}
+  }
   var intent=detectIntent(text);
   if(intent.mode==="chat"&&text.split(/\s+/).length<=4&&/(برجر|مطعم|مطاعم|كافيه|قهوة|اكل|أكل|فطار|غدا|عشا|burger|restaurant|cafe|food)/i.test(text)){mode="search";}
   else if(intent.mode==="chat"&&/(طقس|الجو|weather|أخبار|اخبار|news|latest|recent|النهاردة|اليوم|سعر|أسعار|price)/i.test(text)){mode="search";}

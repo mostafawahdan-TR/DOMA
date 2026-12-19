@@ -1088,7 +1088,7 @@ function askAI(messages,onToken,signal){
 /* Small fast call (translation etc.) — never blocks the main flow for long */
 function askFast(prompt,signal){
   return streamChat("https://api.kilo.ai/api/gateway/chat/completions",{},
-    {model:"upstage/solar-mini-4-5-free",stream:true,max_tokens:160,
+    {model:"upstage/solar-mini-4-5-free",stream:true,max_tokens:600,
      messages:[{role:"user",content:prompt}]},null,signal,12000)
   .catch(function(){
     return kiloChat("openrouter/free",[{role:"user",content:prompt}],null,signal);
@@ -1404,11 +1404,11 @@ function systemFor(mode){
 function detectIntent(text){
   var s=text.toLowerCase();
   var negative=/(مش عجب|مش عاجب|مش حلو|وحشة|وحشه|سيئة|غلط|مش فاهم|don't like|do not like|not good|bad image|wrong)/.test(s);
-  var imageAsk=/(اعمل|اعملي|ولّد|ولد|ارسم|صمم|هات|جيب|دور|ابحث|عايز|عاوز|طالب|make|generate|draw|create|find|search).{0,24}(صورة|صور|ثمبنيل|thumbnail|image|picture|photo)/.test(s)
+  var imageAsk=/(اعمل|اعملي|أنشئ|انشئ|إنشاء|اصنع|ولّد|ولد|ارسم|صمم|هات|جيب|دور|ابحث|عايز|عاوز|طالب|make|generate|draw|create|find|search).{0,24}(صورة|صور|ثمبنيل|thumbnail|image|picture|photo)/.test(s)
     ||/^\s*(صورة|صوره|صور)\s+\S/.test(s)||/(^|\s)صورة\s+(ل|عن)/.test(s)||/image of|picture of/.test(s);
   if(/(فين|وين|where).{0,12}(الصورة|الصوره|picture|image)/.test(s))return{mode:"images",imgMode:"find",followUp:true};
   if(imageAsk&&!negative){
-    var find=!/(اعمل|ولّد|ولد|ارسم|صمم|generate|draw|create|design)/.test(s);
+    var find=!/(اعمل|أنشئ|انشئ|إنشاء|اصنع|ولّد|ولد|ارسم|صمم|generate|draw|create|design)/.test(s);
     return{mode:"images",imgMode:find?"find":"gen"};
   }
   if(/(ابحث|دور على|دور لي|بحث عن|مصادر|لينكات|search for|look up|sources|أخبار|اخبار|news|latest|recent|النهاردة|today)/.test(s))return{mode:"search"};
@@ -1943,7 +1943,7 @@ function liveBubble(){
       if(raf)return;
       raf=requestAnimationFrame(function(){
         raf=0;
-        body.innerHTML=renderMarkdown(latest);
+        body.innerHTML=renderMarkdown(typeof cleanReply==="function"?cleanReply(latest):latest);
         scrollThread(false);
       });
     },
@@ -1968,8 +1968,12 @@ function doChat(conv,mode,text,signal){
   var live=liveBubble();
   return askAI(contextMessages(conv,mode),function(partial){live.stream(partial);},signal)
   .then(function(out){
-    if(/(نموذج نصي|لا أستطيع عرض|لا استطيع عرض|لا أستطيع إنشاء صور|text-only|text only model|knowledge cutoff|real-time|real time access|cannot display images|can't display images|cannot create images)/i.test(out)){
-      live.remove(); return /(أخبار|اخبار|news|latest|recent)/i.test(text)?doSearch(conv,text,signal):doImageFind(conv,text,signal);
+    out=cleanReply(out);
+    if(isRefusalReply(out)){
+      live.remove();
+      var mt=parseMultiTasks(text);
+      if(mt)return doMulti(conv,mt,signal);
+      return /(أخبار|اخبار|news|latest|recent|ابحث|search)/i.test(text)?doSearch(conv,text,signal):doImageGen(conv,text,signal);
     }
     live.remove();
     finishAssistant(conv,{role:"assistant",content:out});
@@ -2002,6 +2006,13 @@ function doSearch(conv,text,signal){
     return askAI(contextMessages(conv,"search",ctx),
       function(partial){live.stream(partial);},signal)
     .then(function(out){
+      out=cleanReply(out);
+      if(isRefusalReply(out)&&sources.length){
+        out=sources.slice(0,5).map(function(src,i){
+          return (i+1)+". **"+src.title.replace(/\s+-\s+[^-]+$/,"")+"**\n   "
+            +src.source+(src.desc?" · "+src.desc:"")+"\n   "+src.url;
+        }).join("\n");
+      }
       live.remove();
       finishAssistant(conv,{role:"assistant",content:out,sources:sources,quickQuery:text});
     });
@@ -2104,12 +2115,194 @@ function doImageFind(conv,text,signal){
   });
 }
 
+
+/*MULTI-START*/
+/* ===== Multi-task orchestration: numbered/multi requests run each tool ===== */
+function cleanReply(x){
+  return String(x||"")
+    .replace(/[぀-ヿ㐀-鿿가-힯֐-׿�]/g,"")
+    .replace(/[ \t]{2,}/g," ").replace(/\n{3,}/g,"\n\n").trim();
+}
+function isRefusalReply(x){
+  return /(مش متصل|غير متصل|لا أملك أداة|لا املك اداة|مفيش أداة|لا أستطيع إنشاء صور|لا استطيع انشاء صور|نموذج نصي|فشل التنفيذ|not connected|no (image )?tool|cannot create images|can't create images|text-only|knowledge cutoff)/i.test(String(x||""));
+}
+function isGarbledReply(x){
+  var t=String(x||"").replace(/https?:\/\/\S+/g," ");
+  if(/[぀-ヿ㐀-鿿가-힯֐-׿�]/.test(t))return true;
+  var words=t.match(/[A-Za-z]{14,}/g)||[];
+  return words.some(function(w){return !/^(DOMA|OpenStreetMap|photorealistic)$/i.test(w);});
+}
+function parseMultiTasks(text){
+  var lines=String(text||"").split(/\n/), tasks=[], cur=null;
+  lines.forEach(function(ln){
+    var m=ln.match(/^\s*(\d{1,2})\s*[.)\-:]\s+(.+)$/);
+    if(m){cur={n:Number(m[1]),text:m[2].trim()};tasks.push(cur);}
+    else if(cur&&ln.trim()&&!/^(نفّذ|نفذ|execute|do it)/i.test(ln.trim()))cur.text+=" "+ln.trim();
+  });
+  tasks=tasks.filter(function(t){return t.text.length>3;});
+  return tasks.length>=2?tasks:null;
+}
+function taskKind(t){
+  var s=t.toLowerCase();
+  if(/(أنشئ|انشئ|إنشاء|انشاء|اعمل|ولّد|ولد|ارسم|اصنع|create|generate|draw|make).{0,30}(صورة|صوره|image|picture)/.test(s))return"image";
+  if(/(أخبار|اخبار|news|headlines)/.test(s))return"news";
+  if(/(مطاعم|مطعم|كافيه|كافيهات|أماكن|اماكن|restaurant|restaurants|cafe|places)/.test(s))return"places";
+  if(/(سعر صرف|صرف|exchange rate|currency)/.test(s))return"currency";
+  return"general";
+}
+function newsTask(t){
+  var q=/(عالمي|عالمية|world|global|أهم|اهم)/.test(t)?"":t;
+  return newsSearch(q).then(function(items){
+    if(!items.length)return"ما قدرتش أجيب أخبار حية اللحظة دي، جرّب تاني بعد شوية.";
+    return items.slice(0,3).map(function(it,i){
+      var title=it.title.replace(/\s+-\s+[^-]+$/,"");
+      return (i+1)+". **"+title+"**\n   "+it.source+(it.desc?" · "+it.desc:"")+"\n   "+it.url;
+    }).join("\n");
+  });
+}
+function placesTask(t){
+  var burger=/(برجر|بيرجر|burger)/i.test(t), kuwait=/(الكويت|kuwait)/i.test(t);
+  var q=(burger?"burger":"restaurant")+(kuwait?" Kuwait":"");
+  function fmt(rows){
+    var body=rows.map(function(x,i){
+      return (i+1)+". **"+x.name+"**\n   "+x.addr
+        +"\n   https://www.openstreetmap.org/?mlat="+x.lat+"&mlon="+x.lon+"#map=17/"+x.lat+"/"+x.lon;
+    }).join("\n");
+    return body+"\n\nدي أماكن حقيقية مسجلة في OpenStreetMap بالعناوين والروابط. "
+      +"التقييمات وصور المطاعم نفسها مش متاحة في المصدر المجاني ده (محتاجة Google Places API بمفتاح)، فمش هخترعها، والترتيب هنا مش ترتيب جودة.";
+  }
+  function photon(){
+    return fetchTimeout("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=15",{},15000)
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(j){
+      var seen={},out=[];
+      (j.features||[]).forEach(function(f){
+        var pr=f.properties||{}, c=(f.geometry&&f.geometry.coordinates)||[];
+        if(!pr.name||seen[pr.name]||out.length>=3)return;
+        if(kuwait&&pr.countrycode&&pr.countrycode!=="KW")return;
+        if(pr.osm_key&&pr.osm_key!=="amenity")return;
+        if(burger&&!/burger|برجر|بيرجر/i.test(pr.name)&&!/restaurant|fast_food/.test(pr.osm_value||""))return;
+        seen[pr.name]=1;
+        var addr=[pr.street,pr.district||pr.locality,pr.city,pr.state,pr.postcode,pr.country]
+          .filter(Boolean).join("، ");
+        out.push({name:pr.name,addr:addr||pr.country||"",lat:c[1],lon:c[0]});
+      });
+      if(!out.length)throw 0;
+      return fmt(out);
+    });
+  }
+  function nominatim(){
+    return fetchTimeout("https://nominatim.openstreetmap.org/search?q="+encodeURIComponent(q)
+      +"&format=json&limit=10&addressdetails=1",{},15000)
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(rows){
+      var seen={},out=[];
+      (rows||[]).forEach(function(x){
+        if(x.name&&!seen[x.name]&&out.length<3){
+          seen[x.name]=1;out.push({name:x.name,addr:x.display_name,lat:x.lat,lon:x.lon});
+        }
+      });
+      if(!out.length)throw 0;
+      return fmt(out);
+    });
+  }
+  return photon().catch(nominatim)
+  .catch(function(){return"بحث الأماكن ما ردش اللحظة دي، جرّب تاني بعد شوية.";});
+}
+function currencyTask(t){
+  var kwd=/(دينار|kwd)/i.test(t), usd=/(دولار|usd)/i.test(t);
+  var base=kwd?"KWD":"USD", other=(base==="KWD")?"USD":"KWD";
+  return fetchTimeout("https://open.er-api.com/v6/latest/"+base,{},12000)
+  .then(function(r){return r.json();})
+  .then(function(j){
+    var rate=j.rates&&j.rates[other];
+    if(!rate)throw 0;
+    var date=(j.time_last_update_utc||"").slice(0,16);
+    var line="1 "+base+" = "+Number(rate).toFixed(4)+" "+other
+      +"  ·  1 "+other+" = "+(1/rate).toFixed(4)+" "+base
+      +(date?"\nآخر تحديث: "+date+" UTC":"")
+      +"\nالمصدر: open.er-api.com";
+    if(kwd&&usd)return line;
+    return line;
+  }).catch(function(){return"ما قدرتش أجيب سعر الصرف الحي اللحظة دي، جرّب تاني بعد شوية.";});
+}
+function imageTask(t,signal,onStatus){
+  var subject=t.replace(/^.*?(صورة|صوره|image|picture)\s*(أصلية|اصلية)?\s*(ل|عن|of)?\s*/i,"").trim()||t;
+  return toEnglishPrompt(subject,signal).then(function(promptEn){
+    var seed=Math.floor(Math.random()*1000000);
+    return generateImage(promptEn,S.imgSize,S.imgStyle,seed,function(wait){if(onStatus)onStatus(wait);},signal)
+    .then(function(res){
+      return{text:"الصورة جاهزة 👇",
+        genImage:{url:res.url,blobUrl:URL.createObjectURL(res.blob),prompt:res.prompt,subject:subject}};
+    });
+  }).catch(function(){
+    return{text:"توليد الصورة ما كملش اللحظة دي (الخدمة المجانية مضغوطة)، جرّب تاني بعد شوية."};
+  });
+}
+function generalTask(t,signal){
+  function once(){
+    return askFast("جاوب بالعربي المصري باختصار ودقة، من غير ما تذكر سعر صرف أو أخبار. السؤال: "+t,signal);
+  }
+  return once().then(function(out){
+    if(isGarbledReply(out)||isRefusalReply(out))return once();
+    return out;
+  }).then(function(out){
+    out=cleanReply(out);
+    if(!out||isRefusalReply(out))return"ما عنديش إجابة مؤكدة على الجزء ده دلوقتي.";
+    return out;
+  }).catch(function(){return"ما قدرتش أجاوب على الجزء ده اللحظة دي.";});
+}
+function runOneTask(task,signal,onStatus){
+  var kind=taskKind(task.text);
+  if(kind==="news")return newsTask(task.text).then(function(x){return{text:x};});
+  if(kind==="places")return placesTask(task.text).then(function(x){return{text:x};});
+  if(kind==="image")return imageTask(task.text,signal,onStatus);
+  if(kind==="currency"){
+    var rest=task.text.replace(/[^؟?]*?(سعر صرف|صرف)[^؟?]*[؟?]?/,"").trim();
+    var jobs=[currencyTask(task.text)];
+    if(rest.length>8&&/[؟?]/.test(task.text))jobs.push(generalTask(task.text,signal));
+    return Promise.all(jobs).then(function(parts){return{text:parts.join("\n")};});
+  }
+  return generalTask(task.text,signal);
+}
+function doMulti(conv,tasks,signal){
+  var live=liveBubble(), results=[], genImage=null;
+  var chain=Promise.resolve();
+  tasks.forEach(function(task,i){
+    chain=chain.then(function(){
+      if(signal.aborted)throw"abort";
+      live.status((isAr()?"بنفذ مهمة ":"Running task ")+(i+1)+" / "+tasks.length+"…");
+      return runOneTask(task,signal,function(wait){
+        live.status((isAr()?"خدمة الصور مضغوطة، مستني ":"Image service busy, waiting ")+wait+(isAr()?" ثانية…":"s…"));
+      }).then(function(r){
+        if(r.genImage)genImage=r.genImage;
+        results.push("## "+task.n+". "+task.text.slice(0,80)+"\n"+cleanReply(r.text));
+      });
+    });
+  });
+  return chain.then(function(){
+    live.remove();
+    var msg={role:"assistant",content:results.join("\n\n")};
+    if(genImage)msg.genImage=genImage;
+    finishAssistant(conv,msg);
+    if(genImage&&genImage.blobUrl){
+      var imgs=document.querySelectorAll(".gen-img");
+      if(imgs.length)imgs[imgs.length-1].src=genImage.blobUrl;
+    }
+  }).catch(function(){
+    live.remove(); if(!signal.aborted)renderThread();
+  });
+}
+/*MULTI-END*/
+
 function runRequest(conv,mode,imgMode,text){
   abortCtl=new AbortController();
   var signal=abortCtl.signal;
   setBusy(true);
   var job;
-  if(mode==="images")job=(imgMode==="find")?doImageFind(conv,text,signal):doImageGen(conv,text,signal);
+  var multiTasks=parseMultiTasks(text);
+  if(multiTasks)job=doMulti(conv,multiTasks,signal);
+  else if(mode==="images")job=(imgMode==="find")?doImageFind(conv,text,signal):doImageGen(conv,text,signal);
   else if(mode==="search")job=doSearch(conv,text,signal);
   else if(mode==="books")job=doBooks(conv,text,signal);
   else job=doChat(conv,mode,text,signal);

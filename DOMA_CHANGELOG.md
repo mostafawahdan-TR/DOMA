@@ -64,3 +64,8 @@ Not yet verified on the owner's real phone — owner review pending.
 
 ## 2026-12-19 — No install banner when already installed
 - Owner feedback: opening the installed app showed a big "DOMA is installed" banner every time. Removed: home screen and drawer show no install UI when running as the installed app; the gold download button still shows for new visitors in the browser. sw cache doma-v12.
+
+## 2026-12-19 evening
+- Image intent from every section, real photos default, where-is-picture follow-up.
+- Execution-first system prompt.
+- Capability matrix, backlog, architecture, security, test report added.

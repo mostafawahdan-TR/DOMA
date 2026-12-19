@@ -5,8 +5,8 @@ let pass=0,fail=0;function check(n,c){console.log(c?'PASS':'FAIL',n);c?pass++:fa
 const a=html.indexOf('/*V55-START*/'),b=html.indexOf('/*V55-END*/');
 check('foundation module present',a>0&&b>a);
 eval(html.slice(a,b));const F=DOMA_FOUND;
-check('version v55',html.includes('var DOMA_VERSION="v57"'));
-check('sw v55',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v57'));
+check('version v55',html.includes('var DOMA_VERSION="v58"'));
+check('sw v55',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v58'));
 check('panel wired',html.includes('id="drawerFound"')&&html.includes('id="foundBg"')&&html.includes('Foundation — أساس المنصة'));
 check('design tokens + focus',html.includes('--doma-focus')&&html.includes(':focus-visible'));
 /* providers */

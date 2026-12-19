@@ -1420,12 +1420,86 @@ function commonsImages(q){
       .filter(function(x){return x.thumb&&x.full;});
   }).catch(function(){return[];});
 }
-function findRealImages(q){
+
+/* V58: deterministic Arabic subject -> English image query.
+   Root cause of owner screenshot 02:40: free-model translation turned
+   «الفيل الأفريقي» (African elephant) into a villa query, and results
+   were shown with no relevance filter. Known subjects bypass the model. */
+var IMG_AR_TERMS=[
+ ["ابو الهول","sphinx"],["أبو الهول","sphinx"],["الفيل","elephant"],["فيل","elephant"],
+ ["الاسد","lion"],["أسد","lion"],["اسد","lion"],["النمر","tiger"],["نمر","tiger"],
+ ["الزرافه","giraffe"],["زرافه","giraffe"],["زرافة","giraffe"],["الحصان","horse"],["حصان","horse"],
+ ["القطه","cat"],["قطه","cat"],["قطة","cat"],["الكلب","dog"],["كلب","dog"],
+ ["الجمل","camel"],["جمل","camel"],["الدب","bear"],["دب","bear"],["الذئب","wolf"],["ذئب","wolf"],
+ ["الثعلب","fox"],["ثعلب","fox"],["الارنب","rabbit"],["أرنب","rabbit"],["ارنب","rabbit"],
+ ["القرد","monkey"],["قرد","monkey"],["الغزال","gazelle"],["غزال","gazelle"],
+ ["الحمار الوحشي","zebra"],["حمار وحشي","zebra"],["فرس النهر","hippopotamus"],
+ ["وحيد القرن","rhinoceros"],["التمساح","crocodile"],["تمساح","crocodile"],
+ ["البطريق","penguin"],["بطريق","penguin"],["البومه","owl"],["بومة","owl"],
+ ["الفراشه","butterfly"],["فراشة","butterfly"],["النحله","bee"],["نحلة","bee"],
+ ["القرش","shark"],["قرش","shark"],["الحوت","whale"],["حوت","whale"],
+ ["الدولفين","dolphin"],["دولفين","dolphin"],["السمكه","fish"],["سمكة","fish"],
+ ["العصفور","bird"],["عصفور","bird"],["الطائر","bird"],["طائر","bird"],
+ ["الافريقي","African"],["أفريقي","African"],["افريقي","African"],["الاسيوي","Asian"],["آسيوي","Asian"],
+ ["الهندي","Indian"],["المصري","Egyptian"],["العربي","Arab"],
+ ["الفيلا","villa"],["فيلا","villa"],["الهرم","pyramid"],["هرم","pyramid"],
+ ["القلعه","castle"],["قلعة","castle"],["المسجد","mosque"],["مسجد","mosque"],
+ ["الكنيسه","church"],["كنيسة","church"],["البرج","tower"],["برج","tower"],
+ ["الجبل","mountain"],["جبل","mountain"],["البحر","sea"],["بحر","sea"],
+ ["الشاطئ","beach"],["شاطئ","beach"],["الغابه","forest"],["غابة","forest"],
+ ["النهر","river"],["نهر","river"],["الشلال","waterfall"],["شلال","waterfall"],
+ ["الصحراء","desert"],["صحراء","desert"],["الشجره","tree"],["شجرة","tree"]
+];
+var IMG_SYNONYMS={elephant:["elephant","loxodonta"],lion:["lion","panthera leo"],
+ tiger:["tiger","panthera tigris"],giraffe:["giraffe","giraffa"],horse:["horse","equus"],
+ sphinx:["sphinx"],zebra:["zebra"],hippopotamus:["hippopotamus","hippo"],
+ rhinoceros:["rhinoceros","rhino"],crocodile:["crocodile"],penguin:["penguin"]};
+function imgFoldAr(s){
+  return String(s||"").toLowerCase().replace(/[ً-ٰٟ]/g,"").replace(/ـ/g,"")
+    .replace(/[أإآ]/g,"ا").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+    .replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
+}
+function imageQueryPlan(subject){
+  var s=" "+imgFoldAr(subject)+" ";
+  /* strip conversational filler that carries no subject meaning */
+  s=s.replace(/\s(هو ده|هي دي|هو دا|ده|دي|دا|يعني|كده|بس|لو سمحت|من فضلك)\s/g," ");
+  var terms=[],used=[];
+  IMG_AR_TERMS.slice().sort(function(a,b){return b[0].length-a[0].length;})
+   .forEach(function(pair){
+     var k=imgFoldAr(pair[0]);
+     if(s.indexOf(" "+k+" ")>=0||s.indexOf(" "+k)>=0&&s.trim().endsWith(k)){
+       if(terms.indexOf(pair[1])<0)terms.push(pair[1]);
+       used.push(k);s=s.split(k).join(" ");
+     }});
+  var leftover=s.replace(/[؀-ۿ]+/g,function(w){return w;}).trim();
+  var latin=(String(subject||"").match(/[A-Za-z][A-Za-z ]*/g)||[]).join(" ").trim();
+  if(!terms.length)return{query:null,terms:[],head:null,deterministic:false};
+  /* adjective-first English order: African elephant, not elephant African */
+  var adj=terms.filter(function(t){return /^(African|Asian|Indian|Egyptian|Arab)$/.test(t);});
+  var noun=terms.filter(function(t){return adj.indexOf(t)<0;});
+  var ordered=adj.concat(noun);
+  var head=noun.length?noun[noun.length-1].toLowerCase():null;
+  /* deterministic only when no unmapped Arabic subject words remain */
+  var unmapped=leftover.replace(/\s+/g," ").trim();
+  return{query:ordered.join(" ")+(latin&&ordered.join(" ").toLowerCase().indexOf(latin.toLowerCase())<0?" "+latin:""),
+    terms:ordered,head:head,deterministic:unmapped.length===0,unmapped:unmapped};
+}
+function imageRelevant(im,plan){
+  if(!plan||!plan.head)return true;
+  var hay=(String(im.title||"")+" "+String(im.page||"")+" "+String(im.full||"")).toLowerCase();
+  var syn=IMG_SYNONYMS[plan.head]||[plan.head];
+  var hit=syn.some(function(w){return hay.indexOf(w)>=0;});
+  if(!hit)return false;
+  /* a villa is never an elephant (and vice versa unless asked) */
+  if(plan.head!=="villa"&&/\bvillas?\b/.test(hay)&&hay.indexOf(plan.head)<0)return false;
+  return true;
+}
+function findRealImages(q,plan){
   return Promise.all([commonsImages(q),openverseImages(q),wikiImages(q)]).then(function(groups){
     var out=[],seen={};
     /* real photos first, then encyclopedia images */
     groups.forEach(function(g){g.forEach(function(im){
-      if(!seen[im.thumb]){seen[im.thumb]=1;out.push(im);}
+      if(!seen[im.thumb]&&imageRelevant(im,plan)){seen[im.thumb]=1;out.push(im);}
     });});
     return out.slice(0,12);
   });
@@ -1434,7 +1508,7 @@ function imagesGridHtml(images){
   if(!images||!images.length)return "";
   return '<div class="img-grid">'+images.map(function(im){
     return '<div class="img-card"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
-      +'<img src="'+esc(safeHttpUrl(im.thumb))+'" alt="'+esc(im.title)+'" loading="lazy"></a>'
+      +'<img src="'+esc(safeHttpUrl(im.thumb))+'" alt="'+esc(im.title)+'" loading="lazy" onerror="var c=this.closest(\'.img-card\');if(c)c.style.display=\'none\'"></a>'
       +'<div class="ic-body"><div class="ic-title">'+esc(im.title)+"</div>"
       +"<div>"+esc(im.source||"")+"</div>"
       +'<div class="ic-actions"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
@@ -1554,7 +1628,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v57";
+var DOMA_VERSION="v58";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -1980,7 +2054,7 @@ function msgActionsHtml(msg,idx){
 function assistantExtrasHtml(msg){
   var h="";
   if(msg.genImage&&msg.genImage.url){
-    h+='<img class="gen-img" src="'+esc(safeHttpUrl(msg.genImage.url))+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy">'
+    h+='<img class="gen-img" src="'+esc(safeHttpUrl(msg.genImage.url))+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy" onerror="this.style.display=\'none\'">'
       +'<div class="quick-links"><a href="'+esc(safeHttpUrl(msg.genImage.url)||"#")+'" target="_blank" rel="noopener noreferrer" download>'
       +esc(t().downloadImg)+' ↓</a></div>'
       +(msg.genImage.prompt?'<p style="font-size:12px;color:var(--dim2);margin-top:8px">'+esc(t().promptUsed)+": "
@@ -2572,6 +2646,13 @@ function liveBubble(){
   };
 }
 function finishAssistant(conv,msg){
+  var last=conv.messages[conv.messages.length-1];
+  if(last&&last.role==="assistant"&&msg.role==="assistant"
+     &&String(last.content||"")===String(msg.content||"")
+     &&JSON.stringify((last.images||[]).map(function(i){return i.thumb;}))
+       ===JSON.stringify((msg.images||[]).map(function(i){return i.thumb;}))){
+    save(); renderHistory(); renderThread(); return; /* duplicate turn dropped */
+  }
   conv.messages.push(msg);
   conv.updatedAt=Date.now();
   save(); renderHistory(); renderThread();
@@ -2759,10 +2840,16 @@ function doImageFind(conv,text,signal){
   var live=liveBubble();
   live.status(t().findImages);
   var subject=imageSubject(text);
-  return toEnglishPrompt(subject,signal).then(function(qEn){
-    return findRealImages(qEn).then(function(images){
+  var plan=imageQueryPlan(subject);
+  var qPromise=plan.deterministic&&plan.query?Promise.resolve(plan.query)
+    :toEnglishPrompt(subject,signal).then(function(qEn){
+      /* model translation must not override a known head noun */
+      if(plan.head&&qEn.toLowerCase().indexOf(plan.head)<0)return plan.query||qEn;
+      return qEn;});
+  return qPromise.then(function(qEn){
+    return findRealImages(qEn,plan).then(function(images){
       if(signal.aborted){live.remove();return;}
-      if(!images.length&&qEn!==subject)return findRealImages(subject);
+      if(!images.length&&plan.query&&qEn!==plan.query)return findRealImages(plan.query,plan);
       return images;
     });
   }).then(function(images){
@@ -4324,6 +4411,10 @@ function runRequest(conv,mode,imgMode,text){
 function sendText(text,displayText){
   text=(text||"").trim();
   if(!text||busy){pendingVision=null;return;}
+  try{var _inp=$("input");
+    if(_inp&&(_inp.value.trim()===text||_inp.value.trim()===String(displayText||"").trim())){
+      _inp.value="";autoGrow();updateSendBtn();}
+  }catch(e){}
   var vis=pendingVision; pendingVision=null;
   var mode=S.mode, imgMode=S.imgMode;
   var convIntent=classifyConversationIntent(text,(currentConv()||{}).messages);
@@ -4398,6 +4489,7 @@ function sendFromComposer(){
   var input=$("input"), text=input.value.trim();
   if(!text&&!attachments.length){ toggleMic(); return; } /* wave button = talk */
   if(!DOMA_SEND_GUARD.tryAcquire())return; /* rapid duplicate clicks */
+  recToken++; voiceSuppress=true; recBase="";
   if(recording)stopRecording();
   var ar=isAr();
   var display=text||(ar?"شوف المرفقات دي":"Look at these attachments");
@@ -4445,7 +4537,7 @@ function sendFromComposer(){
 }
 
 /* ================= Voice (mic icon only — no banner) ================= */
-var recording=false, recognition=null, recBase="";
+var recording=false, recognition=null, recBase="", recToken=0, voiceSuppress=false;
 function setMicUI(){
   $("micBtn").classList.toggle("recording",recording);
   $("micBtn").innerHTML=icon(recording?"stop":"mic",21);
@@ -4455,7 +4547,7 @@ function stopRecording(){
   recording=false; setMicUI();
   if(recognition){try{recognition.stop();}catch(e){}}
 }
-window.__domaVoice=function(text){$("input").value=recBase+text;autoGrow();};
+window.__domaVoice=function(text){if(voiceSuppress)return;$("input").value=recBase+text;autoGrow();};
 window.__domaVoiceEnd=function(){recording=false;setMicUI();};
 window.__domaVoiceError=function(){recording=false;setMicUI();toast(t().micDenied);};
 function toggleMic(){
@@ -4472,8 +4564,11 @@ function toggleMic(){
   recognition.interimResults=true;
   recognition.continuous=true;
   recBase=$("input").value?$("input").value.replace(/\s+$/,"")+" ":"";
+  voiceSuppress=false;
+  var myToken=++recToken;
   var finalText="";
   recognition.onresult=function(ev){
+    if(myToken!==recToken||voiceSuppress)return; /* sent already: never refill composer */
     var interim="";
     for(var i=ev.resultIndex;i<ev.results.length;i++){
       var r=ev.results[i];
@@ -7736,6 +7831,15 @@ function seedMemory(){
     not_tested:["owner device after fix (awaiting owner confirmation)"],
     verification_status:"reported",source:"v47.3-blank-code-leak-fix-report",
     evidence:[createEvidence({kind:"executor-report",summary:"Owner screenshot 02:31 reproduced: main script syntax-broken by nested insertion, code leaked as page text, init never ran. Fixed at root, regression test added. Device NOT TESTED until owner confirms.",reference:"DOMA-V56-1-BLANK-CODE-LEAK-FIX-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V47.4",project_id:"doma",
+    commit:null,service_worker:"doma-v58",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"02bb859ec6769ae87c23ad11ad973f68683cfcb6",
+    features:["deterministic Arabic image-subject query (elephant never becomes villa) + relevance filter","broken image cards hide on error","composer cleared after send; late dictation results cannot refill it","duplicate assistant turn dropped"],
+    blocked:["realtime voice provider: trusted backend + key + owner approval","repo self-write/self-deploy"],
+    not_tested:["owner device after fix (awaiting owner confirmation)"],
+    verification_status:"reported",source:"v47.4-image-relevance-composer-fix-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"Owner Mac screenshots 02:40: African elephant search returned villas, broken image icon, composer kept sent text, repeated found-images line. Fixed at root with regression tests. Device NOT TESTED until owner confirms.",reference:"DOMA-V57-1-IMAGE-RELEVANCE-COMPOSER-FIX-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){

@@ -181,7 +181,7 @@ check('agent result validation', throws(() => E.validateAgentResult({}, { ok: tr
   check('no service-role key in client', !/service[_-]?role/i.test(html.replace(/no service-role[^\n]*/gi, '')));
   check('eng core has no secrets/owner data',
     !/(sk-[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{10,})/.test(html.slice(start, end)));
-  check('SW v44', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v57'));
+  check('SW v44', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v58'));
 
   console.log(fail ? ('FAILURES: ' + fail) : 'ALL V42 TESTS PASSED');
   process.exit(fail ? 1 : 0);

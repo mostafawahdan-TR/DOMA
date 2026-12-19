@@ -6,8 +6,8 @@ const a=html.indexOf('/*V56-START*/'),b=html.indexOf('/*V56-END*/');
 check('v56 module present',a>0&&b>a);
 eval(html.slice(html.indexOf('/*V55-START*/'),html.indexOf('/*V55-END*/')));
 eval(html.slice(a,b));const V=DOMA_V56;
-check('version v56',html.includes('var DOMA_VERSION="v57"'));
-check('sw v56',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v57'));
+check('version v56',html.includes('var DOMA_VERSION="v58"'));
+check('sw v56',fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8').includes('doma-v58'));
 check('voice button + status wired',html.includes('id="voiceConvBtn"')&&html.includes('id="voiceConvStatus"')&&html.includes('createVoiceSession'));
 check('realtime honestly blocked',V.realtimeVoice.status==='BLOCKED'&&/not a realtime provider/.test(V.realtimeVoice.reason));
 /* routing */

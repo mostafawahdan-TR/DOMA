@@ -1,7 +1,7 @@
-/* DOMA service worker v12
+/* DOMA service worker v36 (Phase 2)
    Privacy/stability fix: cache ONLY same-origin app files.
    Cross-origin API/search/image responses are never cached. */
-const C = 'doma-v35';
+const C = 'doma-v36';
 const SHELL = ['./', './index.html', './assets/manifest.webmanifest', './assets/icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

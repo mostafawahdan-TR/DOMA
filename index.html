@@ -551,7 +551,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
       <div id="plusMenu" role="menu"></div>
       <div class="composer">
         <button type="button" class="c-btn" id="plusBtn" aria-label="Add" aria-haspopup="menu"></button>
-        <textarea id="input" rows="1"></textarea>
+        <textarea id="input" rows="1" dir="auto" autocomplete="off"></textarea>
         <button type="button" class="c-btn" id="micBtn" aria-label="Voice"></button>
         <button type="button" class="c-btn" id="sendBtn" aria-label="Send"></button>
       </div>
@@ -674,7 +674,7 @@ var T = {
       noImages:"ما لقيتش صور حقيقية للبحث ده. جرّب كلمات تانية أو ولّد صورة.",
       noBooks:"ما لقيتش كتب مطابقة. جرّب عنوان أو موضوع تاني.",
       micUnsupported:"المتصفح ده مش بيدعم الكلام. جرّب كروم أو سفاري.",
-      micDenied:"الميكروفون مقفول. اسمح بيه من إعدادات المتصفح وحاول تاني.",
+      micDenied:"الميكروفون مقفول. افتح إعدادات المتصفح أو التطبيق، اسمح بالميكروفون لـDOMA، وارجع دوس الميك تاني.",
       imgModeGen:"توليد صورة",imgModeFind:"صور حقيقية",imgSize:"المقاس",imgStyle:"الأسلوب",
       sq:"مربع",portrait:"طولي 9:16",landscape:"عرضي 16:9",
       photo:"فوتوغرافي",cinematic:"سينمائي",cartoon:"كرتون",thumb:"ثمبنيل يوتيوب",
@@ -697,7 +697,7 @@ var T = {
       noImages:"No real photos found for that. Try other words or generate an image.",
       noBooks:"No matching books found. Try another title or topic.",
       micUnsupported:"This browser doesn't support voice input. Try Chrome or Safari.",
-      micDenied:"Microphone is blocked. Allow it in browser settings and try again.",
+      micDenied:"Microphone is blocked. Open browser/app settings, allow the microphone for DOMA, then tap the mic again.",
       imgModeGen:"Generate",imgModeFind:"Real photos",imgSize:"Size",imgStyle:"Style",
       sq:"Square",portrait:"Portrait 9:16",landscape:"Landscape 16:9",
       photo:"Photorealistic",cinematic:"Cinematic",cartoon:"Cartoon",thumb:"YouTube thumbnail",
@@ -3944,6 +3944,254 @@ function openInstallGuide(tab){
   });
 }
 
+
+/*DIAG-START*/
+/* ================= V38 diagnostics + privacy =================
+   Real-device checks run ON the user's phone. Code/Node tests never
+   mark mic/camera/gallery verified; only the user's own run does. */
+var SYNC_ENABLED_KEY="doma-sync-enabled";
+function syncEnabled(){try{return localStorage.getItem(SYNC_ENABLED_KEY)!=="0";}catch(e){return true;}}
+function syncSetEnabled(on){try{localStorage.setItem(SYNC_ENABLED_KEY,on?"1":"0");}catch(e){}}
+var DIAG_STATUSES=["PASS","PARTIAL","FAIL","NOT TESTED"];
+function diagNormStatus(s){s=String(s||"").toUpperCase();return DIAG_STATUSES.indexOf(s)>=0?s:"NOT TESTED";}
+var DIAG_TESTS=[
+ {id:"mic-permission",ar:"صلاحية الميكروفون وتوفره",en:"Microphone permission & availability",interactive:true},
+ {id:"speech-ar",ar:"التعرف على الكلام العربي",en:"Arabic speech recognition",interactive:true},
+ {id:"speech-en",ar:"التعرف على الكلام الإنجليزي",en:"English speech recognition",interactive:true},
+ {id:"camera",ar:"الكاميرا والالتقاط",en:"Camera permission & capture",interactive:true},
+ {id:"gallery",ar:"اختيار صورة من الجاليري",en:"Gallery image selection",interactive:true},
+ {id:"gallery-multi",ar:"اختيار أكتر من صورة",en:"Multiple image selection",interactive:true},
+ {id:"image-pipeline",ar:"معاينة الصورة وقراءتها",en:"Image preview & read pipeline"},
+ {id:"ocr",ar:"قراءة النص من صورة (OCR عربي/إنجليزي)",en:"OCR Arabic/English"},
+ {id:"files",ar:"ملفات PDF/DOCX/XLSX/CSV",en:"PDF/DOCX/XLSX/CSV files",interactive:true},
+ {id:"pwa",ar:"تثبيت التطبيق وحالة التحديث",en:"PWA install & service worker"},
+ {id:"offline",ar:"الشغل من غير نت والرجوع",en:"Offline behaviour & recovery"}
+];
+function diagReportText(results,meta){
+  meta=meta||{};
+  var lines=["DOMA device diagnostics report",
+    "Date: "+(meta.date||new Date().toISOString()),
+    "App: "+(meta.app||"DOMA v38"),
+    "Device: "+(meta.device||"")];
+  DIAG_TESTS.forEach(function(t){
+    var r=(results&&results[t.id])||{};
+    lines.push(t.id+": "+diagNormStatus(r.status)+(r.detail?" — "+r.detail:""));
+  });
+  return lines.join("\n");
+}
+function privacyInventory(){
+  return [
+   {key:"mostafa-ai-desktop-v1",where:"local",what:"chats, settings, own API keys",essential:true},
+   {key:"doma-memory / doma-memory-enabled",where:"local",what:"user-approved memories + on/off",essential:false},
+   {key:"doma-auth-v1",where:"local",what:"sign-in session (only if signed in)",essential:false},
+   {key:"doma-visitor",where:"local+Supabase doma_visits",what:"random visitor id + timestamp, no content",essential:false},
+   {key:"doma-engine-health",where:"local",what:"engine speed/failure timings",essential:false},
+   {key:"doma-diagnostics",where:"local",what:"last local error log, no chat content",essential:false},
+   {key:"doma-sync-enabled",where:"local",what:"sync on/off choice",essential:false},
+   {key:"conversations (Supabase)",where:"cloud, signed-in only",what:"synced chats, row-level security per user",essential:false}
+  ];
+}
+var diagResults={};
+function diagSet(id,status,detail){
+  diagResults[id]={status:diagNormStatus(status),detail:String(detail||"")};
+  var el=document.getElementById("diag-"+id);
+  if(el){var b=el.querySelector(".diag-badge"),d=el.querySelector(".diag-detail");
+    if(b){b.textContent=diagResults[id].status;
+      b.style.background=status==="PASS"?"#1d7a3a":status==="FAIL"?"#a12626":status==="PARTIAL"?"#9a6a00":"#555";}
+    if(d)d.textContent=diagResults[id].detail;}
+}
+function diagHelp(id){
+  var ar=isAr();
+  var help={
+   "mic-permission":ar?"اسمح بالميكروفون من إعدادات المتصفح/التطبيق وجرّب تاني.":"Allow the microphone in browser/app settings and retry.",
+   "speech-ar":ar?"اتكلم عربي قريب من الميك في مكان هادي.":"Speak Arabic close to the mic in a quiet place.",
+   "speech-en":ar?"اتكلم إنجليزي قريب من الميك في مكان هادي.":"Speak English close to the mic in a quiet place.",
+   "camera":ar?"اسمح بالكاميرا من الإعدادات وجرّب تاني.":"Allow the camera in settings and retry.",
+   "gallery":ar?"اسمح بالوصول للصور واختار صورة واحدة.":"Allow photo access and pick one image.",
+   "gallery-multi":ar?"اختار صورتين أو أكتر مرة واحدة.":"Pick two or more images at once.",
+   "files":ar?"اختار ملف PDF أو DOCX أو XLSX أو CSV صغير للتجربة.":"Pick a small PDF, DOCX, XLSX or CSV file.",
+   "pwa":ar?"افتح DOMA من المتصفح ودوس زر التنزيل الذهبي للتثبيت.":"Open DOMA in the browser and tap the gold install button.",
+   "offline":ar?"اقفل النت وافتح DOMA، وبعدين شغّل النت تاني.":"Turn the internet off, open DOMA, then turn it back on."
+  };
+  return help[id]||"";
+}
+function diagSpeech(lang,id){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(window.DomaNative&&DomaNative.startVoice){
+    diagSet(id,"PARTIAL",(isAr()?"الميك الأصلي متاح في التطبيق — دوس الميك في المحادثة واتكلم للتأكد النهائي. ":"Native mic bridge present — tap the mic in chat and speak for final proof. ")+diagHelp(id));
+    return;
+  }
+  if(!SR){diagSet(id,"FAIL",(isAr()?"المتصفح ده مش بيدعم التعرف على الكلام. ":"Speech recognition unsupported in this browser. ")+diagHelp(id));return;}
+  diagSet(id,"PARTIAL",isAr()?"بيسمع… اتكلم دلوقتي":"Listening… speak now");
+  try{
+    var rec=new SR(); rec.lang=lang; rec.interimResults=false; rec.continuous=false;
+    var done=false;
+    rec.onresult=function(ev){done=true;
+      var tx="";try{tx=ev.results[0][0].transcript;}catch(e){}
+      diagSet(id,tx?"PASS":"PARTIAL",(isAr()?"سمع: ":"Heard: ")+tx);};
+    rec.onerror=function(ev){if(!done)diagSet(id,"FAIL",String(ev.error||"error")+" — "+diagHelp(id));};
+    rec.onend=function(){if(!done&&diagResults[id].status==="PARTIAL")
+      diagSet(id,"PARTIAL",(isAr()?"ما سمعش كلام واضح. ":"No clear speech heard. ")+diagHelp(id));};
+    rec.start();
+  }catch(e){diagSet(id,"FAIL",String(e&&e.message||e)+" — "+diagHelp(id));}
+}
+function diagPickFile(accept,multiple,cb,capture){
+  var inp=document.createElement("input");
+  inp.type="file"; inp.accept=accept; inp.multiple=!!multiple; if(capture)inp.setAttribute("capture","environment"); inp.style.display="none";
+  document.body.appendChild(inp);
+  inp.addEventListener("change",function(){
+    var files=Array.prototype.slice.call(inp.files||[]); inp.remove(); cb(files);});
+  inp.click();
+}
+function diagRun(id){
+  var ar=isAr();
+  if(id==="mic-permission"){
+    if(window.DomaNative&&DomaNative.startVoice){
+      diagSet(id,"PARTIAL",ar?"جسر الميك الأصلي موجود في التطبيق. التأكد النهائي: دوس الميك واتكلم.":"Native mic bridge present. Final proof: tap the mic and speak.");return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      diagSet(id,"FAIL",(ar?"الميك مش متاح في المتصفح ده. ":"getUserMedia unavailable. ")+diagHelp(id));return;}
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+      st.getTracks().forEach(function(t){t.stop();});
+      diagSet(id,"PASS",ar?"الميك متاح والصلاحية اتوافق عليها.":"Microphone available and permission granted.");
+    }).catch(function(e){diagSet(id,"FAIL",String(e&&e.name||e)+" — "+diagHelp(id));});
+    return;
+  }
+  if(id==="speech-ar")return diagSpeech("ar-EG",id);
+  if(id==="speech-en")return diagSpeech("en-US",id);
+  if(id==="camera"){
+    diagPickFile("image/*",false,function(files){
+      if(files.length)diagSet(id,"PASS",(ar?"اتلقطت/اتختارت صورة: ":"Image captured/selected: ")+files[0].name+" ("+Math.round(files[0].size/1024)+"KB)");
+      else diagSet(id,"PARTIAL",(ar?"ما اخترتش صورة. ":"No image chosen. ")+diagHelp(id));
+    },true);
+    return;
+  }
+  if(id==="gallery"||id==="gallery-multi"){
+    diagPickFile("image/*",id==="gallery-multi",function(files){
+      var need=id==="gallery-multi"?2:1;
+      if(files.length>=need)diagSet(id,"PASS",(ar?"اتختار ":"Selected ")+files.length+(ar?" صورة ✓":" image(s) ✓"));
+      else if(files.length)diagSet(id,"PARTIAL",(ar?"اتختارت صورة واحدة بس، المطلوب صورتين. ":"Only one image chosen; two needed. ")+diagHelp(id));
+      else diagSet(id,"PARTIAL",(ar?"ما اخترتش صور. ":"No images chosen. ")+diagHelp(id));
+    });return;
+  }
+  if(id==="image-pipeline"){
+    try{
+      var cv=document.createElement("canvas");cv.width=320;cv.height=120;
+      var cx=cv.getContext("2d");cx.fillStyle="#111";cx.fillRect(0,0,320,120);
+      cx.fillStyle="#f5c542";cx.font="bold 34px sans-serif";cx.fillText("DOMA 123",60,72);
+      var url=cv.toDataURL("image/png");
+      var img=new Image();
+      img.onload=function(){diagSet(id,"PASS",ar?"صورة اتعملت واتعرضت واتقرأت على الجهاز ✓":"Image created, previewed and read on-device ✓");};
+      img.onerror=function(){diagSet(id,"FAIL",ar?"الصورة ما اتعرضتش":"Image preview failed");};
+      img.src=url;
+    }catch(e){diagSet(id,"FAIL",String(e&&e.message||e));}
+    return;
+  }
+  if(id==="ocr"){
+    diagSet(id,"PARTIAL",ar?"بيقرأ نص تجريبي… أول مرة ممكن ياخد وقت":"Reading a test image… first run can be slow");
+    var cv=document.createElement("canvas");cv.width=640;cv.height=200;
+    var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,640,200);
+    cx.fillStyle="#000";cx.font="bold 64px sans-serif";cx.fillText("DOMA 123",120,120);
+    ocrImage(cv.toDataURL("image/png")).then(function(tx){
+      diagSet(id,/DOMA|123/.test(tx)?"PASS":"PARTIAL",(ar?"اتقرأ: ":"Read: ")+tx.slice(0,80));
+    }).catch(function(e){diagSet(id,"FAIL",String(e&&e.message||e));});
+    return;
+  }
+  if(id==="files"){
+    diagPickFile(".pdf,.docx,.xlsx,.csv",false,function(files){
+      if(!files.length){diagSet(id,"PARTIAL",(ar?"ما اخترتش ملف. ":"No file chosen. ")+diagHelp(id));return;}
+      var f=files[0]; diagSet(id,"PARTIAL",(ar?"بيقرأ ":"Reading ")+f.name+"…");
+      var read=/\.csv$/i.test(f.name)?f.text():extractDocText(f);
+      read.then(function(tx){
+        diagSet(id,tx&&tx.trim()?"PASS":"PARTIAL",f.name+" — "+(tx?tx.trim().length:0)+(ar?" حرف اتقرأ":" chars read"));
+      }).catch(function(e){diagSet(id,"FAIL",f.name+" — "+String(e&&e.message||e));});
+    });return;
+  }
+  if(id==="pwa"){
+    var standalone=isStandaloneApp();
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.getRegistration().then(function(reg){
+        diagSet(id,reg?"PASS":"PARTIAL",
+          (standalone?(ar?"شغال كتطبيق مثبّت ✓ ":"Running as installed app ✓ "):(ar?"شغال في المتصفح، لسه مش مثبّت. ":"Running in browser, not installed yet. "))
+          +(reg?(ar?"التحديثات شغالة (service worker).":"Service worker active."):(ar?"مفيش service worker مسجل. ":"No service worker. ")+diagHelp(id)));
+      }).catch(function(e){diagSet(id,"FAIL",String(e&&e.message||e));});
+    }else diagSet(id,"PARTIAL",(ar?"المتصفح مش بيدعم التثبيت. ":"Install unsupported here. ")+diagHelp(id));
+    return;
+  }
+  if(id==="offline"){
+    var online=navigator.onLine;
+    if("caches" in window){
+      caches.keys().then(function(keys){
+        diagSet(id,keys.length?"PASS":"PARTIAL",
+          (online?(ar?"النت شغال دلوقتي. ":"Online now. "):(ar?"أنت أوفلاين وDOMA فاتح ✓ ":"You are offline and DOMA opened ✓ "))
+          +(keys.length?(ar?"نسخة محفوظة على الجهاز للتحديثات والأوفلاين: ":"On-device cache: ")+keys.join(", "):diagHelp(id)));
+      }).catch(function(){diagSet(id,"PARTIAL",diagHelp(id));});
+    }else diagSet(id,"PARTIAL",diagHelp(id));
+    return;
+  }
+}
+function openDiagnostics(){
+  var ar=isAr();
+  var rows=DIAG_TESTS.map(function(t){
+    return '<div class="f-row" id="diag-'+t.id+'"><label>'+esc(ar?t.ar:t.en)
+      +' <span class="diag-badge" style="background:#555;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">NOT TESTED</span></label>'
+      +'<p class="sub diag-detail" style="margin:4px 0"></p>'
+      +'<div class="btn-row"><button type="button" class="btn" data-diag="'+t.id+'">'
+      +(ar?"جرّب":"Test")+"</button></div></div>";
+  }).join("");
+  $("settingsModal").innerHTML="<h2>"+(ar?"تشخيص الجهاز":"Device diagnostics")+"</h2>"
+    +'<p class="sub">'+(ar
+      ?"الاختبارات دي بتشتغل على موبايلك أنت، وهي الدليل الحقيقي إن الميك والكاميرا والجاليري شغالين. دوس «جرّب» لكل واحدة، وبعدين انسخ التقرير وابعهولنا."
+      :"These tests run on your own phone — the real proof that mic, camera and gallery work. Tap Test for each, then copy and send the report.")
+    +"</p>"+rows
+    +'<div class="btn-row"><button type="button" class="btn primary" id="diagCopy">'
+    +(ar?"انسخ تقرير التشخيص":"Copy diagnostics report")+"</button>"
+    +'<button type="button" class="btn" id="diagBack">'+(ar?"رجوع للإعدادات":"Back to settings")+"</button></div>";
+  $("settingsBg").classList.add("show");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-diag]"),function(b){
+    b.addEventListener("click",function(){diagRun(b.dataset.diag);});
+  });
+  $("diagCopy").addEventListener("click",function(){
+    copyText(diagReportText(diagResults,{device:navigator.userAgent}));
+    toast(ar?"اتنسخ التقرير ✓ ابعته لنا":"Report copied ✓ send it to us");
+  });
+  $("diagBack").addEventListener("click",openSettings);
+}
+function privacySettingsHtml(ar){
+  var inv=privacyInventory().map(function(r){
+    return "<li><b>"+esc(r.key)+"</b> — "+esc(r.what)+" ("+esc(r.where)+")</li>";}).join("");
+  return '<div class="f-row"><label>'+(ar?"الخصوصية والتحكم":"Privacy & control")+"</label>"
+    +'<p class="sub" style="margin:0">'+(ar
+      ?"DOMA مجاني في فترة النمو. محادثاتك على جهازك، والمزامنة اختيارية بعد تسجيل الدخول. مش بنجمع محتوى محادثاتك للتحليلات، ومش بنستخدمها في تدريب أي نموذج من غير موافقتك الصريحة. الذاكرة بتتحفظ بس لما تطلب، وتقدر توقفها أو تمسحها أي وقت."
+      :"DOMA is free during its growth period. Chats stay on your device; sync is optional after sign-in. We do not collect conversation content for analytics and never train on private chats without your explicit consent. Memory saves only when you ask, and you can pause or delete it anytime.")
+    +'</p><ul class="sub" style="margin:8px 0;padding-inline-start:18px">'+inv+"</ul>"
+    +'<div class="btn-row">'
+    +'<button type="button" class="btn" id="privMemToggle">'+(memEnabled()?(ar?"اوقف الذاكرة":"Pause memory"):(ar?"شغّل الذاكرة":"Turn memory on"))+"</button>"
+    +'<button type="button" class="btn" id="privMemClear">'+(ar?"امسح الذاكرة":"Delete memory")+"</button>"
+    +'<button type="button" class="btn" id="privSyncToggle">'+(syncEnabled()?(ar?"اوقف المزامنة":"Pause sync"):(ar?"شغّل المزامنة":"Turn sync on"))+"</button>"
+    +'<button type="button" class="btn primary" id="privDiag">'+(ar?"تشخيص الجهاز":"Device diagnostics")+"</button>"
+    +"</div>"
+    +'<p class="sub" style="margin:8px 0 0">'+(ar
+      ?"الذاكرة: "+memLoad().length+" معلومة محفوظة على الجهاز. المزامنة: "+(syncEnabled()?"شغالة":"موقوفة")+"."
+      :"Memory: "+memLoad().length+" item(s) on this device. Sync: "+(syncEnabled()?"on":"off")+".")
+    +"</p></div>";
+}
+function bindPrivacySettings(){
+  var ar=isAr();
+  var mt=$("privMemToggle"),mc=$("privMemClear"),st=$("privSyncToggle"),dg=$("privDiag");
+  if(mt)mt.addEventListener("click",function(){
+    memSetEnabled(!memEnabled());
+    toast(memEnabled()?(ar?"الذاكرة شغالة ✓":"Memory on ✓"):(ar?"الذاكرة وقفت — مش هنحفظ ولا نستخدم حاجة":"Memory paused — nothing saved or used"));
+    openSettings();});
+  if(mc)mc.addEventListener("click",function(){
+    memSave([]);toast(ar?"اتمسحت الذاكرة ✓":"Memory deleted ✓");openSettings();});
+  if(st)st.addEventListener("click",function(){
+    syncSetEnabled(!syncEnabled());
+    toast(syncEnabled()?(ar?"المزامنة شغالة ✓":"Sync on ✓"):(ar?"المزامنة وقفت — محادثاتك على جهازك بس":"Sync paused — chats stay on this device"));
+    openSettings();});
+  if(dg)dg.addEventListener("click",openDiagnostics);
+}
+/*DIAG-END*/
+
 /* ================= Settings ================= */
 
 /* ================= Account + cloud sync (Phase 3, Supabase) =================
@@ -4065,7 +4313,7 @@ function handleAuthRedirect(){
   }).catch(function(){ toast(isAr()?"مفيش اتصال دلوقتي":"No connection right now"); });
 }
 function scheduleSync(){
-  if(!cloudReady() || !authSession) return;
+  if(!cloudReady() || !authSession || !syncEnabled()) return;
   clearTimeout(syncTimer);
   syncTimer=setTimeout(function(){ syncNow(); }, 2500);
 }
@@ -4078,6 +4326,7 @@ function convToRow(h){
 }
 function syncNow(manual){
   if(!cloudReady() || !authSession || syncing) return Promise.resolve(false);
+  if(!syncEnabled()){ if(manual) toast(isAr()?"المزامنة موقوفة من الإعدادات — محادثاتك على جهازك بس":"Sync is off in Settings — chats stay on this device"); return Promise.resolve(false); }
   syncing=true;
   var ar=isAr();
   var rows=S.history.map(convToRow);
@@ -4155,6 +4404,7 @@ function openSettings(){
       :"DOMA works free with no key. To use your own engine (free key now, paid later if you want), paste your key here — it stays on your device only.")
     +"</p>"
     +accountSettingsHtml(ar)
+    +privacySettingsHtml(ar)
     +'<div class="f-row"><label>'+(ar?"سرعة المحرك":"Engine speed")+"</label>"
     +'<select id="setEngine">'
     +'<option value="auto"'+(S.engine!=="strong"?" selected":"")+">"+(ar?"تلقائي — الأسرع المتاح (مُوصى به)":"Auto — fastest available (recommended)")+"</option>"
@@ -4231,6 +4481,7 @@ function openSettings(){
     $("settingsBg").classList.remove("show");
   });
   bindAccountSettings();
+  bindPrivacySettings();
 }
 
 /* ================= Composer & events ================= */

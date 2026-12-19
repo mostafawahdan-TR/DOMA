@@ -1952,6 +1952,9 @@ function doChat(conv,mode,text,signal){
   var live=liveBubble();
   return askAI(contextMessages(conv,mode),function(partial){live.stream(partial);},signal)
   .then(function(out){
+    if(/(نموذج نصي|لا أستطيع عرض|لا استطيع عرض|لا أستطيع إنشاء صور|text-only|text only model|cannot display images|can't display images|cannot create images)/i.test(out)){
+      live.remove(); return doImageFind(conv,text,signal);
+    }
     live.remove();
     finishAssistant(conv,{role:"assistant",content:out});
   })
@@ -2102,7 +2105,11 @@ function sendText(text,displayText){
   text=(text||"").trim();
   if(!text||busy)return;
   var mode=S.mode, imgMode=S.imgMode;
+  if(/(افتح|شغل|open).{0,10}(الكاميرا|camera)/i.test(text)){$("cameraInput").click();return;}
+  if(/(اختار|افتح|هات|choose|open).{0,14}(الجاليري|المعرض|gallery|photos)/i.test(text)){$("photosInput").click();return;}
   var intent=detectIntent(text);
+  if(intent.mode==="chat"&&text.split(/\s+/).length<=4&&/(برجر|مطعم|مطاعم|كافيه|قهوة|اكل|أكل|فطار|غدا|عشا|burger|restaurant|cafe|food)/i.test(text)){mode="search";}
+  else if(intent.mode==="chat"&&/(طقس|الجو|weather)/i.test(text)){mode="search";}
   if(intent.mode==="images"){mode="images";imgMode=intent.imgMode;
     if(intent.followUp){var pc=currentConv();if(pc){for(var i=pc.messages.length-1;i>=0;i--){if(pc.messages[i].role==="user"&&/(صورة|صوره|image|picture)/.test(pc.messages[i].content)){text=pc.messages[i].content;break;}}}}}
   else if(mode==="chat")mode=intent.mode;

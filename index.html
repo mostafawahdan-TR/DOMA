@@ -1148,8 +1148,24 @@ function crossrefSearch(q){
       });
   }).catch(function(){return[];});
 }
+function newsSearch(q){
+  var ar=/[\u0600-\u06FF]/.test(q);
+  var topic=q.replace(/(آخر|اخر|أخبار|اخبار|النهاردة|اليوم|latest|recent|news|today|what's happening|tell me about|the)/gi," ").replace(/\s+/g," ").trim();
+  var rss=topic.length>2
+    ?"https://news.google.com/rss/search?q="+encodeURIComponent(topic)+(ar?"&hl=ar&gl=EG&ceid=EG:ar":"&hl=en")
+    :(ar?"https://news.google.com/rss?hl=ar&gl=EG&ceid=EG:ar":"https://news.google.com/rss?hl=en");
+  return fetchTimeout("https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent(rss),{},12000)
+  .then(function(r){return r.json();})
+  .then(function(j){return (j.items||[]).slice(0,8).map(function(it){
+    var parts=it.title.split(" - ");
+    return {title:it.title,url:it.link,desc:(it.pubDate||"").slice(0,16),
+      source:parts.length>1?parts[parts.length-1]:"Google News",thumb:""};
+  });}).catch(function(){return[];});
+}
 function gatherSources(q,academic){
-  var jobs=[wikiSearch("ar",q,4),wikiSearch("en",q,3),ddgSearch(q)];
+  var isNews=/(أخبار|اخبار|news|latest|recent|النهاردة|today)/i.test(q);
+  var jobs=isNews?[newsSearch(q),ddgSearch(q)]
+    :[wikiSearch("ar",q,4),wikiSearch("en",q,3),ddgSearch(q)];
   if(academic)jobs.push(crossrefSearch(q));
   return Promise.all(jobs).then(function(groups){
     var seen={},out=[];

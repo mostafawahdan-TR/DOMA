@@ -1411,7 +1411,7 @@ function detectIntent(text){
     var find=!/(اعمل|ولّد|ولد|ارسم|صمم|generate|draw|create|design)/.test(s);
     return{mode:"images",imgMode:find?"find":"gen"};
   }
-  if(/(ابحث|دور على|دور لي|بحث عن|مصادر|لينكات|search for|look up|sources)/.test(s))return{mode:"search"};
+  if(/(ابحث|دور على|دور لي|بحث عن|مصادر|لينكات|search for|look up|sources|أخبار|اخبار|news|latest|recent|النهاردة|today)/.test(s))return{mode:"search"};
   if(/(سكربت|سكريبت|script)/.test(s))return{mode:"script"};
   if(/(كود|برمج|دالة|function|code|html|javascript|python)/.test(s))return{mode:"code"};
   if(/(كتاب|كتب|book)/.test(s))return{mode:"books"};

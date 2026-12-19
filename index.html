@@ -1912,7 +1912,7 @@ function ensureConv(firstText,mode){
 function contextMessages(conv,mode,extraUser){
   var msgs=[{role:"system",content:systemFor(mode)}];
   conv.messages.slice(-12).forEach(function(m){
-    if(m.content)msgs.push({role:m.role,content:String(m.content).slice(0,6000)});
+    if(m.content){var c=String(m.content);if(c.length>3500)c=c.slice(0,2200)+"\n...[middle trimmed]...\n"+c.slice(-1200);msgs.push({role:m.role,content:c});}
   });
   if(extraUser){
     /* replace the last user turn with the enriched version */

@@ -4839,6 +4839,368 @@ function init(){
 document.addEventListener("DOMContentLoaded",function(){init();handleAuthRedirect();scheduleSync();pingVisit();});
 </script>
 <script>
+/* ================= DOMA Engineering Core (V42) =================
+   Foundation for DOMA as a software-engineering system, separate from
+   the public assistant. This code ships in the public MIT repository,
+   so it contains NO owner data, NO secrets and NO private projects.
+   Project data created through it stays on the user's own device
+   (localStorage key below) and is never sent anywhere by this module.
+   localStorage is a local foundation only, NOT the final cloud store.
+   Cloud execution does NOT exist yet: only the provider interface,
+   sandbox contract and a test adapter are defined here.            */
+var DOMA_ENG=(function(){
+"use strict";
+var STORE_KEY="doma-eng-workspace-v1";
+var counter=0;
+function nowIso(){return new Date().toISOString();}
+function uid(prefix){counter++;return prefix+"_"+Date.now().toString(36)+"_"+counter.toString(36)+"_"+Math.floor(Math.random()*1e6).toString(36);}
+function isStr(x){return typeof x==="string"&&x.trim().length>0;}
+function req(cond,msg){if(!cond)throw new Error("DOMA_ENG validation: "+msg);}
+var PROJECT_TYPES=["web-app","website","platform","ecommerce","saas","mobile-app","desktop-app","business-system","api","game-2d","game-3d","vr-experience","ai-assistant","other"];
+var PROJECT_STATUS=["draft","planning","in-progress","blocked","review","completed","archived"];
+var TASK_STATUS=["Pending","In Progress","Blocked","Completed","Failed","Needs Review"];
+var PRIORITIES=["low","normal","high","critical"];
+
+/* ---------- B1: data model ---------- */
+function createProject(input){
+  input=input||{};
+  req(isStr(input.name),"project.name required");
+  var type=input.project_type||"web-app";
+  req(PROJECT_TYPES.indexOf(type)>=0,"unknown project_type "+type);
+  var status=input.status||"draft";
+  req(PROJECT_STATUS.indexOf(status)>=0,"unknown project status "+status);
+  return{id:input.id||uid("proj"),name:input.name.trim(),
+    description:String(input.description||""),
+    project_type:type,
+    technology_stack:Array.isArray(input.technology_stack)?input.technology_stack.slice():[],
+    repository_reference:input.repository_reference||null,
+    status:status,current_milestone:input.current_milestone||null,
+    created_at:input.created_at||nowIso(),updated_at:nowIso()};
+}
+function createTask(input){
+  input=input||{};
+  req(isStr(input.project_id),"task.project_id required");
+  req(isStr(input.title),"task.title required");
+  var status=input.status||"Pending";
+  req(TASK_STATUS.indexOf(status)>=0,"unknown task status "+status);
+  var pri=input.priority||"normal";
+  req(PRIORITIES.indexOf(pri)>=0,"unknown priority "+pri);
+  return{id:input.id||uid("task"),project_id:input.project_id,
+    title:input.title.trim(),description:String(input.description||""),
+    status:status,priority:pri,
+    dependencies:Array.isArray(input.dependencies)?input.dependencies.slice():[],
+    acceptance_criteria:Array.isArray(input.acceptance_criteria)?input.acceptance_criteria.slice():[],
+    files:Array.isArray(input.files)?input.files.slice():[],
+    execution_requirements:String(input.execution_requirements||""),
+    required_tests:Array.isArray(input.required_tests)?input.required_tests.slice():[],
+    result:input.result||null,
+    created_at:input.created_at||nowIso(),updated_at:nowIso()};
+}
+function createMilestone(input){
+  input=input||{};req(isStr(input.project_id),"milestone.project_id required");
+  req(isStr(input.title),"milestone.title required");
+  return{id:input.id||uid("mile"),project_id:input.project_id,
+    title:input.title.trim(),description:String(input.description||""),
+    status:input.status||"Pending",target_date:input.target_date||null};
+}
+function createDecision(input){
+  input=input||{};req(isStr(input.project_id),"decision.project_id required");
+  req(isStr(input.decision),"decision.decision required");
+  return{id:input.id||uid("dec"),project_id:input.project_id,
+    decision:input.decision.trim(),reason:String(input.reason||""),
+    date:input.date||nowIso()};
+}
+function createCheckpoint(input){
+  input=input||{};req(isStr(input.project_id),"checkpoint.project_id required");
+  req(isStr(input.checkpoint_name),"checkpoint.checkpoint_name required");
+  return{id:input.id||uid("chk"),project_id:input.project_id,
+    checkpoint_name:input.checkpoint_name.trim(),
+    project_state:input.project_state||{},
+    completed_tasks:Array.isArray(input.completed_tasks)?input.completed_tasks.slice():[],
+    pending_tasks:Array.isArray(input.pending_tasks)?input.pending_tasks.slice():[],
+    next_action:String(input.next_action||""),timestamp:nowIso()};
+}
+/* A task may only become Completed with acceptance evidence. */
+function completeTask(task,evidence){
+  req(task&&task.id,"task required");
+  req(evidence&&isStr(evidence.summary),"completion evidence summary required");
+  req(Array.isArray(evidence.criteria_met)&&evidence.criteria_met.length>0,
+      "completion requires criteria_met evidence");
+  task.status="Completed";
+  task.result={summary:evidence.summary,criteria_met:evidence.criteria_met.slice(),
+               tests:evidence.tests||[],at:nowIso()};
+  task.updated_at=nowIso();return task;
+}
+
+/* ---------- workspace store (local foundation only) ---------- */
+function emptyWorkspace(){return{projects:[],tasks:[],milestones:[],decisions:[],checkpoints:[]};}
+function validateWorkspace(ws){
+  req(ws&&Array.isArray(ws.projects)&&Array.isArray(ws.tasks),"workspace shape invalid");
+  var pids={};ws.projects.forEach(function(p){req(p.id&&!pids[p.id],"duplicate/invalid project id");pids[p.id]=1;});
+  ws.tasks.forEach(function(t){req(pids[t.project_id],"task references unknown project "+t.project_id);});
+  return ws;
+}
+function saveWorkspace(ws,storage){
+  validateWorkspace(ws);
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  req(s,"no storage available");
+  s.setItem(STORE_KEY,JSON.stringify(ws));return true;
+}
+function loadWorkspace(storage){
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  if(!s)return emptyWorkspace();
+  try{var raw=s.getItem(STORE_KEY);if(!raw)return emptyWorkspace();
+      return validateWorkspace(JSON.parse(raw));}
+  catch(e){return emptyWorkspace();}
+}
+function projectBundle(ws,projectId){
+  var p=ws.projects.filter(function(x){return x.id===projectId;})[0]||null;
+  if(!p)return null;
+  function mine(arr){return arr.filter(function(x){return x.project_id===projectId;});}
+  return{project:p,tasks:mine(ws.tasks),milestones:mine(ws.milestones),
+         decisions:mine(ws.decisions),checkpoints:mine(ws.checkpoints)};
+}
+
+/* ---------- B2: project intake engine ---------- */
+function detectCategory(text){
+  var t=text.toLowerCase();
+  if(/(متجر|متاجر|تجارة|ecommerce|e-commerce|mall|مول|منتجات وطلبات|marketplace)/.test(t))return"ecommerce";
+  if(/(لعبة|game)/.test(t))return/(3d|vr|واقع افتراضي)/.test(t)?"game-3d":"game-2d";
+  if(/(vr|واقع افتراضي|virtual reality)/.test(t))return"vr-experience";
+  if(/(موبايل|mobile app|android|ios|iphone)/.test(t))return"mobile-app";
+  if(/(مهام|tasks|todo)/.test(t))return"web-app";
+  if(/(منصة|platform|saas)/.test(t))return"platform";
+  if(/(موقع|website|site)/.test(t))return"website";
+  if(/(api|واجهة برمجية)/.test(t))return"api";
+  return"web-app";
+}
+function intake(description){
+  req(isStr(description),"intake description required");
+  var text=description.trim(),t=text.toLowerCase();
+  var category=detectCategory(text);
+  var confirmed=[],assumptions=[],missing=[];
+  function has(rx){return rx.test(t);}
+  var roles=["زائر/مستخدم"];
+  if(has(/(تاجر|تجار|merchant|seller|بائع)/)){roles.push("تاجر");confirmed.push("حسابات تجار");}
+  if(has(/(عميل|عملاء|customer|buyer|مشتري)/)){roles.push("عميل");confirmed.push("حسابات عملاء");}
+  if(has(/(لوحة تحكم|dashboard|admin|إدارة)/)){roles.push("مدير نظام");confirmed.push("لوحة تحكم");}
+  var features=[];
+  [["منتجات",/(منتج|product)/],["طلبات",/(طلب|order)/],["حسابات",/(حساب|account|تسجيل)/],
+   ["دفع",/(دفع|payment|pay)/],["بحث",/(بحث|search)/],["إشعارات",/(إشعار|notification)/],
+   ["قائمة مهام",/(قائمة مهام|task list)/],["إضافة مهمة",/(إضافة|add)/],
+   ["تعديل",/(تعديل|edit)/],["حذف",/(حذف|delete)/],
+   ["تجربة VR مستقبلية",/(vr|واقع افتراضي)/],
+   ["علامات تجارية متعددة الدول",/(علامات|brands|دول مختلفة)/]
+  ].forEach(function(pair){if(has(pair[1])){features.push(pair[0]);confirmed.push(pair[0]);}});
+  if(!features.length)features.push("الوظيفة الأساسية كما وصفها المستخدم");
+  if(!has(/(دفع|payment)/)&&category==="ecommerce")missing.push("طريقة الدفع ومزودها");
+  if(!has(/(لغة|عربي|english|arabic)/))assumptions.push("واجهة عربية أولًا مع إمكانية الإنجليزية");
+  if(!has(/(موبايل|mobile|ويب|web)/))assumptions.push("ويب متجاوب مع الموبايل أولًا");
+  missing.push("نطاق الإطلاق الأول (MVP) بالضبط");
+  if(category==="ecommerce")missing.push("سياسة الشحن والإرجاع والعمولات");
+  var arch=category==="ecommerce"||category==="platform"
+    ?"واجهة ويب + API خادم + قاعدة بيانات علائقية + تخزين ملفات + بوابة دفع عبر مزود خارجي، مع فصل وحدة VR كطبقة عرض مستقبلية فوق نفس البيانات"
+    :"واجهة ويب + طبقة بيانات محلية/خادم حسب الحاجة، قابلة للتوسع إلى API";
+  return{
+    summary:text.slice(0,300),category:category,
+    product_requirements:features.map(function(f){return"يدعم: "+f;}),
+    user_roles:roles,core_features:features,
+    functional_requirements:features.map(function(f){return"المستخدم يقدر يستخدم "+f+" من الواجهة الرئيسية";}),
+    non_functional_requirements:["أداء سريع على الموبايل","واجهة عربية/إنجليزية باتجاه صحيح","أخطاء مفهومة للمستخدم"],
+    data_requirements:roles.map(function(r){return"بيانات دور: "+r;}),
+    security_requirements:["لا أسرار في الواجهة","صلاحيات منفصلة لكل دور","تحقق من المدخلات"],
+    suggested_architecture:arch,
+    milestones:["مواصفات معتمدة","نموذج أولي يعمل","اختبارات قبول","إطلاق تجريبي"],
+    acceptance_criteria:features.map(function(f){return"ميزة "+f+" تعمل وتجتاز اختبار قبول";}),
+    known_risks:["اتساع النطاق قبل تثبيت MVP","اعتماد على مزودين خارجيين"],
+    missing_critical_decisions:missing,
+    confirmed_requirements:confirmed,assumptions:assumptions};
+}
+function validateSpec(spec){
+  req(spec&&isStr(spec.summary),"spec.summary required");
+  ["core_features","user_roles","acceptance_criteria","milestones"].forEach(function(k){
+    req(Array.isArray(spec[k])&&spec[k].length>0,"spec."+k+" required");});
+  return true;
+}
+
+/* ---------- B4: engineering planner ---------- */
+function planProject(project,spec){
+  validateSpec(spec);
+  var tasks=[],prev=null;
+  function add(title,desc,files,tests,pri){
+    var task=createTask({project_id:project.id,title:title,description:desc,
+      priority:pri||"normal",dependencies:prev?[prev]:[],
+      files:files||[],required_tests:tests||["اختبار قبول يدوي/آلي موثق"],
+      acceptance_criteria:[title+" منجزة بدليل اختبار"],
+      execution_requirements:"بيئة تنفيذ معزولة أو محلية موثقة"});
+    tasks.push(task);prev=task.id;return task;
+  }
+  add("تثبيت المواصفات ونطاق MVP","اعتماد المواصفات والقرارات الناقصة",[],["مراجعة مواصفات"],"high");
+  add("هيكل المشروع والبيانات","إنشاء الهيكل ونموذج البيانات",["index.html"],["فتح الصفحة بلا أخطاء"]);
+  spec.core_features.forEach(function(f){
+    add("تنفيذ ميزة: "+f,"تنفيذ "+f+" حسب المواصفات",[],["اختبار قبول: "+f]);});
+  add("اختبارات وإصلاح","تشغيل الاختبارات وإصلاح الفشل",[],["كل الاختبارات ناجحة"],"high");
+  add("تقرير وتسليم","تقرير نتيجة وcheckpoint",[],["تقرير موثق"]);
+  var milestones=spec.milestones.map(function(m,i){
+    return createMilestone({project_id:project.id,title:m,
+      status:i===0?"In Progress":"Pending"});});
+  return{tasks:tasks,milestones:milestones};
+}
+
+/* ---------- B3: repository intelligence (file-list based) ---------- */
+var SENSITIVE_RX=/(^|\/)(\.env|.*secret.*|.*credential.*|id_rsa.*|.*\.pem|.*\.key)$/i;
+function analyzeRepository(files){
+  req(Array.isArray(files)&&files.length>0,"repository file list required");
+  var extCount={},manifests=[],build=[],tests=[],entries=[],sensitive=[];
+  var langs={".html":"HTML",".js":"JavaScript",".ts":"TypeScript",".css":"CSS",
+    ".py":"Python",".java":"Java",".kt":"Kotlin",".swift":"Swift",".php":"PHP",
+    ".rb":"Ruby",".go":"Go",".rs":"Rust",".json":"JSON",".md":"Markdown"};
+  files.forEach(function(f){
+    var name=String(f);
+    var m=name.match(/\.[a-z0-9]+$/i),ext=m?m[0].toLowerCase():"";
+    if(langs[ext])extCount[langs[ext]]=(extCount[langs[ext]]||0)+1;
+    if(/(^|\/)(package\.json|composer\.json|requirements\.txt|build\.gradle|pom\.xml|Cargo\.toml|go\.mod)$/.test(name))manifests.push(name);
+    if(/(^|\/)(build-release\.js|Makefile|Dockerfile|\.github\/workflows\/.*\.ya?ml)$/.test(name))build.push(name);
+    if(/(^|\/)tests?\//.test(name)||/\.test\.[a-z]+$/.test(name))tests.push(name);
+    if(/(^|\/)(index\.html|main\.[a-z]+|app\.[a-z]+|server\.[a-z]+)$/.test(name))entries.push(name);
+    if(SENSITIVE_RX.test(name))sensitive.push(name);
+  });
+  var frameworks=[];
+  if(files.some(function(f){return /manifest\.webmanifest$/.test(f);}))frameworks.push("PWA");
+  if(files.some(function(f){return /supabase\//.test(f);}))frameworks.push("Supabase");
+  if(manifests.indexOf("package.json")>=0)frameworks.push("Node.js");
+  return{file_count:files.length,languages:extCount,frameworks:frameworks,
+    manifests:manifests,build_scripts:build,test_scripts:tests,
+    entry_points:entries,sensitive_files:sensitive,
+    components:{tests:tests.length,build:build.length,entries:entries.length},
+    note:"تحليل من قائمة ملفات فعلية؛ محتوى الملفات لا يُقرأ هنا"};
+}
+
+/* ---------- Agent foundation (2 real units) ---------- */
+var AGENTS={};
+function registerAgent(agent){
+  req(agent&&isStr(agent.id)&&isStr(agent.role),"agent id/role required");
+  req(typeof agent.run==="function","agent.run required");
+  req(Array.isArray(agent.permissions),"agent.permissions required");
+  AGENTS[agent.id]=agent;return agent;
+}
+function validateAgentResult(agent,result){
+  req(result&&typeof result==="object","agent result must be object");
+  req(typeof result.ok==="boolean","agent result.ok boolean required");
+  req(isStr(result.summary),"agent result.summary required");
+  return true;
+}
+function runAgent(id,input,opts){
+  opts=opts||{};
+  var agent=AGENTS[id];
+  if(!agent)return Promise.reject(new Error("DOMA_ENG validation: unknown agent "+id));
+  var granted=opts.permissions||[];
+  var denied=agent.permissions.filter(function(p){return granted.indexOf(p)<0;});
+  if(denied.length)return Promise.reject(new Error(
+    "DOMA_ENG validation: permission denied for agent "+id+": "+denied[0]));
+  var attempts=1+(opts.retries||0),log=[],lastErr=null;
+  function once(n){
+    log.push({agent:id,attempt:n,at:nowIso()});
+    return Promise.resolve().then(function(){return agent.run(input||{});})
+      .then(function(r){validateAgentResult(agent,r);r.log=log;return r;})
+      .catch(function(e){lastErr=e;
+        if(n<attempts)return once(n+1);throw e;});
+  }
+  return once(1);
+}
+registerAgent({id:"planner",role:"Software Architect / Planner",
+  permissions:["read-spec","write-plan"],
+  run:function(input){
+    var spec=intake(input.description||"");
+    var project=createProject({name:input.name||"مشروع جديد",
+      description:input.description||"",project_type:spec.category});
+    var plan=planProject(project,spec);
+    return{ok:true,summary:"مواصفات وخطة "+plan.tasks.length+" مهمة",
+           project:project,spec:spec,tasks:plan.tasks,milestones:plan.milestones};
+  }});
+registerAgent({id:"repo-analyzer",role:"Repository Analyst",
+  permissions:["read-repo-list"],
+  run:function(input){
+    var report=analyzeRepository(input.files||[]);
+    return{ok:true,summary:"تحليل "+report.file_count+" ملف",report:report};
+  }});
+
+/* ---------- Execution architecture (interfaces only) ---------- */
+var EXECUTION_PLANES={
+  control:"Projects/Tasks/Agents/Permissions/Sessions/Checkpoints/Jobs/Reports",
+  execution:"معزول: ملفات/Git/Shell/حزم/بناء/اختبار/تصحيح — غير موجود سحابيًا بعد",
+  storage:"ملفات مشروع/artifacts/logs/reports/checkpoints/versions",
+  browser_testing:"تنقل/نماذج/أزرار/دخول/تجاوب/رحلات مستخدم",
+  model_gateway:"واجهة تبديل نماذج ومزودين، المفاتيح خادم فقط"};
+function testExecutionAdapter(){
+  /* Test-only adapter: simulates job lifecycle, executes NOTHING real. */
+  return{name:"test-adapter",real:false,
+    run:function(job){
+      req(job&&isStr(job.command),"job.command required");
+      return Promise.resolve({ok:true,simulated:true,
+        summary:"محاكاة اختبار فقط، لم يُنفذ أمر حقيقي",job:job.command});
+    }};
+}
+function cloudExecutionStatus(){
+  return{available:false,status:"BLOCKED",
+    reason:"لا sandbox سحابي مربوط؛ يحتاج موافقة مالك واختيار مزود وتمويل",
+    contract:{needs:["عزل لكل مشروع","حدود CPU/ذاكرة/وقت","شبكة مقيدة",
+      "أسرار خادم فقط","logs وartifacts","إيقاف فوري"],
+      expected_cost:"حسب المزود والاستخدام، لا شراء دون موافقة"}};
+}
+var SELF_IMPROVEMENT_CYCLE=["INSPECT","PROPOSE","CREATE WORKING BRANCH",
+  "IMPLEMENT","BUILD","TEST","SECURITY REVIEW","COMPARE","REPORT",
+  "APPROVAL IF REQUIRED","MERGE"];
+
+/* ---------- Provider failure classification (A1) ---------- */
+function classifyProviderError(err){
+  var status=err&&(err.status||err.code);
+  var msg=String((err&&err.message)||err||"").toLowerCase();
+  if(status===429)return{kind:"rate-limit",retryable:true,backoffMs:4000,
+    ar:"الخدمة مضغوطة دلوقتي، هنستنى ونحاول تاني.",en:"Service is busy; retrying shortly."};
+  if(status===500||status===502||status===503)return{kind:"provider-down",retryable:true,backoffMs:2000,
+    ar:"المزود مش بيرد دلوقتي، بنجرب بديل.",en:"Provider unavailable; trying a fallback."};
+  if(/timeout|abort/.test(msg))return{kind:"timeout",retryable:true,backoffMs:1500,
+    ar:"الطلب خد وقت طويل، بنعيد المحاولة.",en:"Request timed out; retrying."};
+  if(/json|parse|unexpected token/.test(msg))return{kind:"bad-response",retryable:true,backoffMs:1000,
+    ar:"الرد وصل مش سليم، بنعيد المحاولة.",en:"Malformed response; retrying."};
+  if(/empty/.test(msg))return{kind:"empty",retryable:true,backoffMs:1000,
+    ar:"الرد وصل فاضي، بنعيد المحاولة.",en:"Empty response; retrying."};
+  if(/fetch|network|offline|failed to fetch/.test(msg))return{kind:"offline",retryable:false,backoffMs:0,
+    ar:"مفيش اتصال بالنت دلوقتي.",en:"No internet connection right now."};
+  return{kind:"unknown",retryable:false,backoffMs:0,
+    ar:"حصلت مشكلة غير متوقعة.",en:"An unexpected problem occurred."};
+}
+function retryWithBackoff(fn,opts){
+  opts=opts||{};var max=opts.maxAttempts||3,base=opts.baseMs||200;
+  var sleep=opts.sleep||function(ms){return new Promise(function(r){setTimeout(r,ms);});};
+  function once(n){
+    return Promise.resolve().then(fn).catch(function(e){
+      var c=classifyProviderError(e);
+      if(!c.retryable||n>=max)throw e;
+      return sleep(Math.min(base*Math.pow(2,n-1),4000)).then(function(){return once(n+1);});
+    });
+  }
+  return once(1);
+}
+
+return{STORE_KEY:STORE_KEY,PROJECT_TYPES:PROJECT_TYPES,TASK_STATUS:TASK_STATUS,
+  createProject:createProject,createTask:createTask,createMilestone:createMilestone,
+  createDecision:createDecision,createCheckpoint:createCheckpoint,
+  completeTask:completeTask,emptyWorkspace:emptyWorkspace,
+  validateWorkspace:validateWorkspace,saveWorkspace:saveWorkspace,
+  loadWorkspace:loadWorkspace,projectBundle:projectBundle,
+  intake:intake,validateSpec:validateSpec,planProject:planProject,
+  analyzeRepository:analyzeRepository,registerAgent:registerAgent,
+  runAgent:runAgent,validateAgentResult:validateAgentResult,agents:AGENTS,
+  EXECUTION_PLANES:EXECUTION_PLANES,testExecutionAdapter:testExecutionAdapter,
+  cloudExecutionStatus:cloudExecutionStatus,
+  SELF_IMPROVEMENT_CYCLE:SELF_IMPROVEMENT_CYCLE,
+  classifyProviderError:classifyProviderError,retryWithBackoff:retryWithBackoff};
+})();
+if(typeof window!=="undefined")window.DOMA_ENG=DOMA_ENG;
+</script>
+<script>
 /* DOMA self-diagnostic: local-only error log, no content/secrets */
 window.addEventListener("error",function(e){try{var l=JSON.parse(localStorage.getItem("doma-diagnostics")||"[]");l.push({t:Date.now(),c:"runtime",m:String(e.message||"error").slice(0,160)});localStorage.setItem("doma-diagnostics",JSON.stringify(l.slice(-30)));}catch(x){}});
 window.addEventListener("online",function(){try{if(typeof toast==="function")toast(document.documentElement.lang==="ar"?"رجع النت ✓":"Back online ✓");}catch(x){}});

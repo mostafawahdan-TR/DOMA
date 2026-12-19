@@ -2119,8 +2119,12 @@ function doImageFind(conv,text,signal){
 /*MULTI-START*/
 /* ===== Multi-task orchestration: numbered/multi requests run each tool ===== */
 function cleanReply(x){
+  /* Preserve legitimate languages (Japanese/Chinese/Korean/Hebrew text the
+     user asked for). Only the Unicode replacement character is removed;
+     genuinely corrupted mixed output is detected by isGarbledReply and
+     regenerated instead of being silently mutilated here. */
   return String(x||"")
-    .replace(/[぀-ヿ㐀-鿿가-힯֐-׿�]/g,"")
+    .replace(/�/g,"")
     .replace(/[ \t]{2,}/g," ").replace(/\n{3,}/g,"\n\n").trim();
 }
 function isRefusalReply(x){
@@ -2128,7 +2132,13 @@ function isRefusalReply(x){
 }
 function isGarbledReply(x){
   var t=String(x||"").replace(/https?:\/\/\S+/g," ");
-  if(/[぀-ヿ㐀-鿿가-힯֐-׿�]/.test(t))return true;
+  if(t.indexOf("�")>=0)return true;
+  /* A few stray CJK/Hebrew characters injected into Arabic text = model
+     corruption. Substantial text in those scripts is legitimate content
+     (e.g. the user asked for a Japanese word) and must not be flagged. */
+  var foreign=(t.match(/[぀-ヿ㐀-鿿가-힯֐-׿]/g)||[]).length;
+  var arabic=(t.match(/[؀-ۿ]/g)||[]).length;
+  if(foreign>0&&arabic>20&&foreign<=4)return true;
   var words=t.match(/[A-Za-z]{14,}/g)||[];
   return words.some(function(w){return !/^(DOMA|OpenStreetMap|photorealistic)$/i.test(w);});
 }
@@ -2206,7 +2216,7 @@ function placesTask(t){
       return fmt(out);
     });
   }
-  return photon().catch(nominatim)
+  return photon().catch(function(){return photon();}).catch(nominatim)
   .catch(function(){return"بحث الأماكن ما ردش اللحظة دي، جرّب تاني بعد شوية.";});
 }
 function currencyTask(t){
@@ -2347,6 +2357,26 @@ function sendText(text,displayText){
   if(intent.mode==="images"){mode="images";imgMode=intent.imgMode;
     if(intent.followUp){var pc=currentConv();if(pc){for(var i=pc.messages.length-1;i>=0;i--){if(pc.messages[i].role==="user"&&/(صورة|صوره|image|picture)/.test(pc.messages[i].content)){text=pc.messages[i].content;break;}}}}}
   else if(mode==="chat")mode=intent.mode;
+  if(/^(إيه اللي فاكره عني|ايه اللي فاكره عني|فاكر إيه عني|فاكر ايه عني|اعرض ذاكرتك|what do you remember( about me)?)\??$/i.test(text.trim())){
+    var memList=[];try{memList=JSON.parse(localStorage.getItem("doma-memory")||"[]");}catch(e){}
+    var lc=ensureConv(text,mode);lc.messages.push({role:"user",content:text,display:text});
+    lc.messages.push({role:"assistant",content:memList.length
+      ?(isAr()?"اللي فاكره عنك:\n":"What I remember:\n")+memList.map(function(m,i){return (i+1)+". "+m;}).join("\n")
+        +(isAr()?"\n\nعشان تمسح حاجة معينة قول: امسح من ذاكرتك <رقمها أو كلمة منها>":"\n\nTo delete one item say: forget from memory <number or keyword>")
+      :(isAr()?"لسه ما حفظتش حاجة عنك. قول «افتكر إن...» وأنا أحفظها.":"I haven't saved anything about you yet.")});
+    save();renderHistory();renderThread();return;}
+  var memDel=text.match(/^(امسح من ذاكرتك|انسى من ذاكرتك|forget from memory)\s+(.+)$/i);
+  if(memDel){
+    var memArr=[];try{memArr=JSON.parse(localStorage.getItem("doma-memory")||"[]");}catch(e){}
+    var needle=memDel[2].trim(), removed=null, num=parseInt(needle,10);
+    if(!isNaN(num)&&String(num)===needle&&memArr[num-1]){removed=memArr.splice(num-1,1)[0];}
+    else{for(var mi=0;mi<memArr.length;mi++){if(memArr[mi].indexOf(needle)>=0){removed=memArr.splice(mi,1)[0];break;}}}
+    try{localStorage.setItem("doma-memory",JSON.stringify(memArr));}catch(e){}
+    var dc=ensureConv(text,mode);dc.messages.push({role:"user",content:text,display:text});
+    dc.messages.push({role:"assistant",content:removed
+      ?(isAr()?"مسحت من ذاكرتي: "+removed:"Removed from memory: "+removed)
+      :(isAr()?"ما لقيتش حاجة مطابقة في ذاكرتي. قول «إيه اللي فاكره عني؟» عشان تشوف القائمة.":"No matching memory found.")});
+    save();renderHistory();renderThread();return;}
   var memMatch=text.match(/^(افتكر|تذكر|احفظ|remember)(\s+إن|\s+ان|\s+that)?\s+(.+)$/i);
   if(memMatch){try{var mm=JSON.parse(localStorage.getItem("doma-memory")||"[]");mm.push(memMatch[3].trim());localStorage.setItem("doma-memory",JSON.stringify(mm.slice(-50)));}catch(e){}
     var mc=ensureConv(text,mode);mc.messages.push({role:"user",content:text,display:text});

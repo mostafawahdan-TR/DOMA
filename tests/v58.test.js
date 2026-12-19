@@ -82,5 +82,47 @@ blocks.forEach(function(b){try{new vm.Script(b);}catch(e){allCompile=false;}});
 check('every script block compiles',allCompile);
 check('no leaked code outside scripts',!/frame\.style\.display/.test(outside));
 
+/* understanding before tools (owner clarification): correction and
+   source questions are conversation with context, not tool runs */
+const cseg=html.slice(html.indexOf('function convFold'),
+  html.indexOf('function extractImageText'));
+const cctx={};vm.createContext(cctx);vm.runInContext(cseg,cctx);
+const hist=[{role:'user',content:'هات صور الفيل الأفريقي'},
+  {role:'assistant',content:'لقيت لك 12 صورة حقيقية'}];
+const corr=cctx.classifyConversationIntent('الفيل الأفريقي هو ده الفيل الأفريقي',hist);
+check('correction statement is conversation, no tool',
+  corr.kind==='conversation'&&!corr.tool&&corr.reason==='correction-statement');
+const src=cctx.classifyConversationIntent('أنت بتجيب المعلومات دي منين',hist);
+check('source question is conversation, no tool',
+  src.kind==='conversation'&&!src.tool&&src.reason==='source-question');
+check('explicit image request still image search',
+  cctx.classifyConversationIntent('هات صور الفيل الأفريقي',hist).tool==='imageSearch');
+check('explicit sources request still search',
+  cctx.classifyConversationIntent('ابحث عن مصادر عن البرتغال',hist).tool==='search');
+check('conversation overrides tool section mode',
+  html.includes('if(!vis&&convIntent.kind==="conversation")mode="chat";'));
+check('source question answered from actual previous sources',
+  html.includes('function sourceAnswerFor(conv)')&&
+  html.includes('convIntent.reason==="source-question"'));
+
+/* composer icons: mic=dictate, ear=voice conversation, arrow=send */
+check('mic button is dictation with clear title',
+  html.includes('تسجيل/إملاء — دوس ابدأ، دوس تاني وقف وحط النص')&&
+  html.includes('icon(recording?"stop":"dictate",21)'));
+check('ear button is voice conversation',
+  html.includes('icon("ear",21)')&&
+  html.includes('محادثة صوتية — دوس واتكلم وDOMA يرد بصوت'));
+check('send arrow always send (never talk/mic)',
+  html.includes('btn.innerHTML=icon(busy?"stop":"send",21)')&&
+  html.includes('send arrow never starts the mic'));
+check('recording status line clear, not permanent clutter',
+  html.includes('id="recStatus"')&&
+  html.includes('بيسجل… دوس المايك للإيقاف وحط النص، أو سهم الإرسال للإرسال على طول')&&
+  html.includes('rs.style.display=recording?"block":"none"'));
+check('record-stop-send flow: send stops recording + clears',
+  html.includes('recToken++; voiceSuppress=true; recBase="";')&&
+  html.includes('if(recording)stopRecording();')&&
+  html.includes('input.value=""; autoGrow();'));
+
 console.log(`v58: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail?1:0);

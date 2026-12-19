@@ -555,15 +555,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     </div>
     <div id="composerWrap">
       <div id="options"></div>
-      <div id="attachChips"></div><div id="voiceConvStatus" role="status" aria-live="polite" style="display:none;text-align:center;font-size:13px;padding:4px"></div>
+      <div id="attachChips"></div><div id="recStatus" role="status" aria-live="polite" style="display:none;text-align:center;font-size:13px;padding:4px"></div><div id="voiceConvStatus" role="status" aria-live="polite" style="display:none;text-align:center;font-size:13px;padding:4px"></div>
       <div class="composer-shell">
       <div id="plusMenu" role="menu"></div>
       <div class="composer">
         <button type="button" class="c-btn" id="plusBtn" aria-label="Add" aria-haspopup="menu"></button>
         <textarea id="input" rows="1" dir="auto" autocomplete="off"></textarea>
-        <button type="button" class="c-btn" id="micBtn" aria-label="Voice"></button>
-        <button type="button" class="c-btn" id="voiceConvBtn" aria-label="Voice conversation" title="Voice conversation / محادثة صوتية">🎙</button>
-        <button type="button" class="c-btn" id="sendBtn" aria-label="Send"></button>
+        <button type="button" class="c-btn" id="micBtn" aria-label="تسجيل وإملاء: دوس ابدأ، دوس تاني وقف وحط النص" title="تسجيل/إملاء — دوس ابدأ، دوس تاني وقف وحط النص"></button>
+        <button type="button" class="c-btn" id="voiceConvBtn" aria-label="محادثة صوتية: دوس واتكلم وDOMA يرد عليك بصوت" title="محادثة صوتية — دوس واتكلم وDOMA يرد بصوت"></button>
+        <button type="button" class="c-btn" id="sendBtn" aria-label="إرسال: يبعت النص ويفضي مكان الكتابة" title="إرسال — يبعت النص ويفضي مكان الكتابة"></button>
       </div>
       </div>
       <nav id="bottomNav" aria-label="Sections"></nav>
@@ -621,6 +621,8 @@ var ICONS = {
   idea:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   mic:'<path d="M7 10a5 5 0 0 1 10 0c0 3-1.5 4.5-2.7 6.2C13.2 17.8 12.6 19 11.2 19.6A2.6 2.6 0 0 1 8.4 17"/><path d="M10 10a2.2 2.2 0 0 1 4.4 0c0 1.6-1.2 2.2-2 3.2"/>',
+  ear:'<path d="M7 10a5 5 0 0 1 10 0c0 3-1.5 4.5-2.7 6.2C13.2 17.8 12.6 19 11.2 19.6A2.6 2.6 0 0 1 8.4 17"/><path d="M10 10a2.2 2.2 0 0 1 4.4 0c0 1.6-1.2 2.2-2 3.2"/>',
+  dictate:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -1873,6 +1875,18 @@ function classifyConversationIntent(text,history){
  if(hasHist&&t.split(" ").length<=4&&/(^|\s)(ده|دي|دول|هو|هي|it|that|this|them|those)(\s|$)/.test(t)
     &&!explicitSearch)
    return out("conversation",null,"context-reference",{followUp:true,hasContext:true});
+ /* source question about the previous answer: understand the reference,
+    answer about THIS conversation — never a new image/search tool run */
+ if(/(بتجيب|جبت|جايب|بتاخد|مصدرك|مصادرك|منين جبت|where (did|do) you get|what is your source|your sources)/.test(t)
+    &&/(معلومات|كلام|صور|صوره|ده|دي|دول|info|information|that|this|images|photos)/.test(t)
+    ||/^(انت|أنت)?\s*(بتجيب|جبت) (المعلومات|الكلام|الصور) (دي|ده) منين$/.test(t)
+    ||/(المعلومات دي|الكلام ده|الصور دي) (منين|من فين|مصدرها ايه|مصدره ايه)/.test(t))
+   return out("conversation",null,"source-question",{followUp:true,hasContext:hasHist});
+ /* correction / identification statement («الفيل الأفريقي هو ده»):
+    the user is telling DOMA what the subject IS, not asking for a tool */
+ if(/(هو ده|هي دي|هو دا|ده هو|دي هي|مش ده|مش دي|لا ده|لا دي|اقصد|أقصد|يعني ده|يعني دي)/.test(t)
+    &&!imgNoun&&!sendVerb&&!genVerb)
+   return out("conversation",null,"correction-statement",{followUp:true,hasContext:hasHist});
  /* explicit topic change stays conversational unless it asks for facts */
  if(/^(بالمناسبه|على فكره|نغير الموضوع|by the way|btw|changing the subject|new topic)/.test(t)
     &&!explicitSearch)
@@ -2312,6 +2326,9 @@ function renderChrome(){
   $("topNewChat").title=t().newChat;
   $("plusBtn").innerHTML=icon("plus",24);
   $("plusBtn").title=isAr()?"ضيف صورة أو ملف":"Add a photo or file";
+  $("voiceConvBtn").innerHTML=icon("ear",21);
+  $("voiceConvBtn").title=isAr()?"محادثة صوتية — دوس واتكلم وDOMA يرد بصوت":"Voice conversation — tap, speak, DOMA replies by voice";
+  $("voiceConvBtn").setAttribute("aria-label",$("voiceConvBtn").title);
   if(typeof setMicUI==="function")setMicUI();
   if(typeof updateSendBtn==="function")updateSendBtn();
   renderNav(); renderPlusMenu(); renderOptions(); renderHistory(); renderAttachChips();
@@ -2578,9 +2595,9 @@ function updateSendBtn(){
   var btn=$("sendBtn"); if(!btn)return;
   var has=!!(($("input").value||"").trim()||attachments.length);
   btn.classList.toggle("has-text",has&&!busy);
-  btn.innerHTML=icon(busy?"stop":(has?"send":"wave"),busy||has?21:24);
-  btn.title=busy?(isAr()?"وقف":"Stop")
-    :(has?(isAr()?"إرسال":"Send"):(isAr()?"اتكلم مع DOMA":"Talk to DOMA"));
+  btn.innerHTML=icon(busy?"stop":"send",21);
+  btn.title=busy?(isAr()?"وقف الرد":"Stop the reply")
+    :(isAr()?"إرسال — يبعت النص ويفضي مكان الكتابة ويوقف أي تسجيل":"Send — sends the text, clears the composer, stops any recording");
   btn.setAttribute("aria-label",btn.title);
 }
 function setBusy(v){
@@ -4408,6 +4425,31 @@ function runRequest(conv,mode,imgMode,text){
     if(abortCtl&&abortCtl.signal===signal){setBusy(false);abortCtl=null;}
   });
 }
+function sourceAnswerFor(conv){
+  var ar=isAr(),last=null;
+  for(var i=conv.messages.length-1;i>=0;i--)
+    if(conv.messages[i].role==="assistant"){last=conv.messages[i];break;}
+  if(last&&last.images&&last.images.length){
+    var srcs=[];last.images.forEach(function(im){
+      var s=String(im.source||"").split("·")[0].trim();
+      if(s&&srcs.indexOf(s)<0)srcs.push(s);});
+    return ar?("الصور اللي فاتت جبتها من بحث صور حقيقي في: "+srcs.join(" و")
+      +". كل صورة تحتها مصدرها وزر «افتح المصدر» يوديك لصفحتها الأصلية، وأنا بختار النتائج اللي عنوانها بيطابق الموضوع اللي طلبته.")
+      :("The previous photos came from a real photo search in: "+srcs.join(" and ")
+      +". Each photo shows its source, and Open source takes you to its original page.");
+  }
+  if(last&&last.sources&&last.sources.length){
+    return ar?("المعلومات اللي فاتت من المصادر اللي ظهرت تحت الرد: "
+      +last.sources.slice(0,5).map(function(s){return s.title||s.source||s.url;}).join("، ")+".")
+      :("That came from the sources shown under the previous answer: "
+      +last.sources.slice(0,5).map(function(s){return s.title||s.source||s.url;}).join(", ")+".");
+  }
+  if(last&&last.genImage)
+    return ar?"الصورة اللي فاتت أنا ولّدتها من وصفك، مش جايبها من مصدر خارجي."
+             :"The previous image was generated from your description, not fetched from an external source.";
+  return ar?"الرد اللي فات كتبته من فهمي للسؤال وسياق المحادثة، من غير بحث خارجي في الرد ده. لو عايز مصادر موثقة لموضوع معين قولي «ابحث عن…» وهجيب لك مصادر بروابطها."
+           :"The previous answer came from my understanding of your question and this conversation, with no external search in that reply. Ask me to search a topic and I will bring sources with links.";
+}
 function sendText(text,displayText){
   text=(text||"").trim();
   if(!text||busy){pendingVision=null;return;}
@@ -4454,12 +4496,22 @@ function sendText(text,displayText){
       cc.messages.push({role:"assistant",content:text.trim()+" = "+val});
       save();renderHistory();renderThread();return;}catch(e){}
   }
+  if(!vis&&convIntent.reason==="source-question"){
+    var sc=ensureConv(text,"chat");
+    sc.messages.push({role:"user",content:text,display:text});
+    sc.messages.push({role:"assistant",content:sourceAnswerFor(sc)});
+    save();renderHistory();renderThread();return;
+  }
   var intent=detectIntent(text,(currentConv()||{}).messages);
   /* Intent-based routing only: a food/today/price/news word in a
      conversational message never launches search by itself. */
   if(intent.mode==="images"){mode="images";imgMode=intent.imgMode;
     if(intent.followUp){var pc=currentConv();if(pc){for(var i=pc.messages.length-1;i>=0;i--){if(pc.messages[i].role==="user"&&/(صورة|صوره|image|picture)/.test(pc.messages[i].content)){text=pc.messages[i].content;break;}}}}}
   else if(mode==="chat")mode=intent.mode;
+  /* a conversational turn (correction, follow-up, question about the
+     previous answer) is chat even inside a tool section — the section
+     must not turn «هو ده الفيل» into another image search */
+  if(!vis&&convIntent.kind==="conversation")mode="chat";
   if(!vis&&isIdentityQuestion(text)){
     var ic=ensureConv(text,"chat");
     ic.messages.push({role:"user",content:text,display:text});
@@ -4487,7 +4539,10 @@ function sendFromComposer(){
     return;
   }
   var input=$("input"), text=input.value.trim();
-  if(!text&&!attachments.length){ toggleMic(); return; } /* wave button = talk */
+  if(!text&&!attachments.length){ /* send arrow never starts the mic */
+    toast(isAr()?"اكتب رسالتك، أو دوس المايك للإملاء، أو الأذن للمحادثة الصوتية"
+               :"Type a message, tap the mic to dictate, or the ear for voice conversation");
+    input.focus(); return; }
   if(!DOMA_SEND_GUARD.tryAcquire())return; /* rapid duplicate clicks */
   recToken++; voiceSuppress=true; recBase="";
   if(recording)stopRecording();
@@ -4540,8 +4595,16 @@ function sendFromComposer(){
 var recording=false, recognition=null, recBase="", recToken=0, voiceSuppress=false;
 function setMicUI(){
   $("micBtn").classList.toggle("recording",recording);
-  $("micBtn").innerHTML=icon(recording?"stop":"mic",21);
-  $("micBtn").title=recording?(isAr()?"وقف التسجيل":"Stop recording"):(isAr()?"اتكلم":"Talk");
+  $("micBtn").innerHTML=icon(recording?"stop":"dictate",21);
+  $("micBtn").title=recording
+    ?(isAr()?"وقف التسجيل وحط النص في الكتابة":"Stop recording and put the text in the composer")
+    :(isAr()?"تسجيل/إملاء — دوس ابدأ، دوس تاني وقف وحط النص":"Dictate — tap to start, tap again to stop and keep the text");
+  $("micBtn").setAttribute("aria-label",$("micBtn").title);
+  var rs=$("recStatus");
+  if(rs){rs.style.display=recording?"block":"none";
+    rs.textContent=recording?(isAr()
+      ?"🔴 بيسجل… دوس المايك للإيقاف وحط النص، أو سهم الإرسال للإرسال على طول"
+      :"🔴 Recording… tap the mic to stop and keep the text, or the send arrow to send now"):"";}
 }
 function stopRecording(){
   recording=false; setMicUI();

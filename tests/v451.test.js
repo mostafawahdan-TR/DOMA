@@ -40,8 +40,9 @@ check('composer uses composerKeyAction', html.includes('if(composerKeyAction(e)=
 check('old Enter-send handler gone', !html.includes('e.key==="Enter"&&!e.shiftKey'));
 check('send button wired', html.includes('$("sendBtn").addEventListener("click",sendFromComposer)'));
 check('send guard wired', html.includes('DOMA_SEND_GUARD.tryAcquire()'));
-check('empty does not send (mic toggle path kept)',
-  html.includes('if(!text&&!attachments.length){ toggleMic(); return; }'));
+check('empty does not send and send arrow never starts mic (owner 02:40)',
+  html.includes('send arrow never starts the mic')&&
+  !html.includes('if(!text&&!attachments.length){ toggleMic(); return; }'));
 check('textarea dir=auto preserved', html.includes('<textarea id="input" rows="1" dir="auto"'));
 check('hint ar updated', html.includes('Enter لسطر جديد'));
 check('hint en updated', html.includes('Enter for a new line'));

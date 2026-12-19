@@ -504,6 +504,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
     </div>
     <button type="button" class="drawer-row" id="drawerBuilder" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerMem" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerAuto" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerFin" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerShare" style="width:auto;margin:6px 12px 0"></button>
     <div id="drawerScroll">
@@ -575,6 +576,7 @@ body:not(.dark) .step-cap b{color:#8a5a10}
 </div>
 <div class="modal-bg" id="builderBg"><div class="modal wide" id="builderModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="memBg"><div class="modal wide" id="memModal" role="dialog" aria-modal="true"></div></div>
+<div class="modal-bg" id="autoBg"><div class="modal wide" id="autoModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="finBg"><div class="modal wide" id="finModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="infoBg"><div class="modal" id="infoModal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
@@ -1545,7 +1547,7 @@ function toEnglishPrompt(text,signal){
    conversation, and from tools/sources. Provider/model are read from
    the actual active configuration; unknown means disclosed, never
    guessed. No legal entity is claimed (none verified). */
-var DOMA_VERSION="v53";
+var DOMA_VERSION="v54";
 var DOMA_LAST_ENGINE=null;
 var DOMA_IDENTITY={
  product:"DOMA",
@@ -7419,7 +7421,7 @@ function seedMemory(){
   m.projects.push(createProjectMemory({id:"doma",name:"DOMA",
     purpose:"Free-first AI assistant and autonomous engineering platform",
     architecture:"Single-file web app on GitHub Pages + Supabase; localStorage project/memory foundation; cloud execution BLOCKED",
-    current_state:"V46.5 exact in-image text overlay (SW doma-v53), reported",
+    current_state:"V47 autonomous self-development engine (SW doma-v54), reported; repo self-write BLOCKED",
     known_limitations:["localStorage only, no cloud memory","owner device tests NOT TESTED","cloud sandbox BLOCKED"],
     next_actions:["owner device diagnostic report","gateway approval decision"],
     verification_status:"reported",source:"v45.1-report"}));
@@ -7495,6 +7497,15 @@ function seedMemory(){
     blocked:["image editing provider"],not_tested:["owner device canvas overlay"],
     verification_status:"reported",source:"v46.5-report",
     evidence:[createEvidence({kind:"executor-report",summary:"REQ-IMG-001 slogan legibility fix; see report. Reported, not owner-verified.",reference:"DOMA-V46-5-IMAGE-TEXT-OVERLAY-2026-12-20.md"})]}));
+  m.versions.push(createVersion({version:"V47",project_id:"doma",
+    commit:null,service_worker:"doma-v54",
+    release_date:"2026-12-20",deployment_status:"reported-live",
+    rollback_commit:"0978c2d7e5fb4f2cef70521abedf7bf53926626b",
+    features:["self-inspection engine","autonomous planner","sandboxed workspace executor","test and repair loop","self-development panel"],
+    blocked:["repo self-write and self-deploy: static frontend, no backend/repo credentials","gateway deployment"],
+    not_tested:["owner device self-development panel"],
+    verification_status:"reported",source:"v47-report",
+    evidence:[createEvidence({kind:"executor-report",summary:"V47 self-development engine; workspace repair loop evidence in report. Repo self-write BLOCKED, not claimed.",reference:"DOMA-V47-AUTONOMOUS-ENGINE-2026-12-20.md"})]}));
   /* Owner Requirements Registry seed: owner directives 2026-12-19/20.
      Statuses are honest: executor-report evidence = reported, never verified. */
   function SR(id,title,cat,impl,ver,rel,tests,ev,blocked){
@@ -7533,6 +7544,7 @@ function seedMemory(){
    SR("REQ-APPR-001","موافقة مالك قبل مدفوع/حذف/ترخيص/سياسات إنتاج/نشر إعلانات","approvals","implemented","reported",[],[],"approval boundary documented"),
    SR("REQ-CLOUD-001","ذاكرة سحابية ومزامنة عبر أجهزة","memory","blocked","blocked",[],[],null,"no authorized backend/database policy for cloud memory"),
    SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested"),
+   SR("REQ-AUTO-001","محرك تطوير ذاتي: فحص وتخطيط وتنفيذ واختبار وإصلاح داخل DOMA","builder","in_progress","reported",["V47"],["tests/v54.test.js"],"workspace repair loop reported; repo self-write BLOCKED without authorized gateway/permissions"),
    createRequirement({id:"REQ-LANG-001",
     title:"DOMA Advanced Language Intelligence & Answer Quality",
     text:"فهم أسئلة وتفكير وصياغة ذكية طبيعية، لا مجرد محادثة أو تصنيف نوايا. قبول: 1 مصري وفصحى وإنجليزي ومختلط. 2 معنى وسياق لا كلمات مفتاحية. 3 متتابعات وضمائر وإشارات سابقة. 4 إجابات عميقة مباشرة مناسبة لصعوبة السؤال. 5 تحليل ومقارنة واستنتاج. 6 فصل حقائق عن آراء وتوقعات. 7 لا اختراع معلومات أو مصادر. 8 لا قوالب وردود محفوظة مكررة. 9 لا لغة مشوهة أو خلط عربي/إنجليزي غير مبرر. 10 معرفة متى بحث/أداة ومتى إجابة مباشرة. 11 طلب توضيح بدل التخمين عند نقص جوهري. 12 قياس جودة إجابات فعلية لا مجرد اتصال بالنموذج.",
@@ -8005,6 +8017,441 @@ var btn=el("drawerMem");
 if(btn){btn.textContent="🧠 Engineering Memory — الذاكرة الهندسية";
   btn.addEventListener("click",function(){
     try{closeHistoryDrawer();}catch(e){}openMem();});}
+})();
+</script>
+
+<script>
+/*V47-START*/
+/* DOMA V47 Autonomous Self-Development Engine.
+   Honest architecture: the published app is a static GitHub Pages
+   frontend with NO backend and NO repository credentials, so it
+   cannot commit to or deploy its own repo. That capability is
+   BLOCKED until an owner-authorized gateway/permissions exist; no
+   token is stored or requested here. What IS real in-app:
+   self-inspection (registry + runtime probes + workspace scan),
+   a persistent prioritized planner, a sandboxed workspace executor
+   (read/write/rename/diff/checkpoint/rollback on in-app project
+   files), deterministic safe repair rules, an optional AI planner
+   separated from the executor, a bounded test-and-repair loop, and
+   a persistent attempt/task/checkpoint record in localStorage.
+   Code existence alone is never counted as success. */
+var DOMA_AUTO=(function(){
+"use strict";
+var STORE_KEY="doma-auto-v1",MAX_FILE=200000,MAX_FILES=60;
+var STATUSES=["IMPLEMENTED","AUTOMATED TESTED","ACTUAL PROVIDER TESTED",
+  "DEVICE TESTED","VERIFIED LIVE","BLOCKED"];
+function nowIso(){return new Date().toISOString();}
+function req(c,m){if(!c)throw new Error("DOMA_AUTO: "+m);}
+function emptyState(){return{schema:1,tasks:[],attempts:[],checkpoints:[],
+  findings:[],workspace:{files:{}},settings:{maxCycles:3,stopped:false},
+  currentTaskId:null,lastInspection:null,stopReason:null};}
+function loadState(storage){
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  if(!s)return emptyState();
+  try{var raw=s.getItem(STORE_KEY);if(!raw)return emptyState();
+    var d=JSON.parse(raw);if(!d||d.schema!==1)return emptyState();
+    var e=emptyState();Object.keys(e).forEach(function(k){
+      if(d[k]!==undefined)e[k]=d[k];});return e;}
+  catch(err){var f=emptyState();f.load_error=String(err&&err.message||err);return f;}}
+function saveState(state,storage){
+  var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+  req(s,"no storage available");
+  var txt=JSON.stringify(state);
+  req(txt.length<1500000,"auto state too large");
+  try{s.setItem(STORE_KEY,txt);}
+  catch(e){throw new Error("DOMA_AUTO storage write failed (quota?): "+(e&&e.message||e));}
+  return true;}
+/* ---------- workspace executor (sandboxed, in-app files only) ---------- */
+function validPath(p){
+  return typeof p==="string"&&p.length>0&&p.length<160&&
+    p.indexOf("..")<0&&p.charAt(0)!=="/"&&p.indexOf("\\")<0&&
+    /^[A-Za-z0-9._\-\/]+$/.test(p)&&
+    /\.(js|html|css|json|md|txt)$/.test(p);}
+function wsWrite(state,path,content){
+  req(validPath(path),"invalid workspace path "+path);
+  content=String(content==null?"":content);
+  req(content.length<=MAX_FILE,"file too large");
+  var files=state.workspace.files;
+  if(!(path in files))req(Object.keys(files).length<MAX_FILES,"too many workspace files");
+  var before=path in files?files[path]:null;
+  files[path]=content;
+  return{path:path,before:before,after:content,
+    diff:diffText(before||"",content)};}
+function wsRead(state,path){req(validPath(path),"invalid path");
+  return path in state.workspace.files?state.workspace.files[path]:null;}
+function wsList(state){return Object.keys(state.workspace.files).sort();}
+function wsRename(state,from,to){
+  req(validPath(from)&&validPath(to),"invalid rename path");
+  req(from in state.workspace.files,"source missing");
+  req(!(to in state.workspace.files),"target exists");
+  state.workspace.files[to]=state.workspace.files[from];
+  delete state.workspace.files[from];return true;}
+function wsDelete(state,path){req(validPath(path),"invalid path");
+  var had=path in state.workspace.files;delete state.workspace.files[path];return had;}
+function diffText(a,b){
+  var A=String(a).split("\n"),B=String(b).split("\n"),out=[],i;
+  var setA={},setB={};
+  A.forEach(function(l){setA[l]=1;});B.forEach(function(l){setB[l]=1;});
+  for(i=0;i<A.length;i++)if(!setB[A[i]])out.push("- "+A[i]);
+  for(i=0;i<B.length;i++)if(!setA[B[i]])out.push("+ "+B[i]);
+  return out.slice(0,80).join("\n")||"(no line diff)";}
+/* ---------- checkpoints / rollback ---------- */
+function checkpoint(state,name){
+  var cp={id:"cp_"+Date.now().toString(36)+"_"+state.checkpoints.length,
+    name:name||"checkpoint",created_at:nowIso(),
+    files:JSON.parse(JSON.stringify(state.workspace.files)),
+    tasks:JSON.parse(JSON.stringify(state.tasks))};
+  state.checkpoints.push(cp);
+  if(state.checkpoints.length>20)state.checkpoints.shift();
+  return cp;}
+function restore(state,cpId){
+  var cp=null;state.checkpoints.forEach(function(c){if(c.id===cpId)cp=c;});
+  req(cp,"checkpoint not found");
+  state.workspace.files=JSON.parse(JSON.stringify(cp.files));
+  return cp;}
+/* ---------- checks (real execution on workspace code) ---------- */
+function jsSyntaxError(code){
+  try{new Function(code);return null;}
+  catch(e){return String(e&&e.message||e);}}
+function secretLike(txt){
+  return /(api[_-]?key|secret|token|password)\s*[:=]\s*["'][A-Za-z0-9_\-]{12,}["']/i.test(txt);}
+function runChecks(state){
+  var out=[];
+  wsList(state).forEach(function(p){
+    var c=state.workspace.files[p];
+    if(/\.js$/.test(p)){var err=jsSyntaxError(c);
+      out.push({name:"syntax "+p,pass:!err,detail:err||"parses"});}
+    if(/\.html$/.test(p)){
+      out.push({name:"doctype "+p,pass:/^\s*<!doctype html>/i.test(c),
+        detail:"<!doctype html> required"});
+      out.push({name:"lang/dir "+p,
+        pass:/<html[^>]*\blang=/.test(c)&&/<html[^>]*\bdir=/.test(c),
+        detail:"html lang+dir required"});}
+    if(/\.json$/.test(p)){var ok=true;try{JSON.parse(c);}catch(e){ok=false;}
+      out.push({name:"json "+p,pass:ok,detail:ok?"valid":"invalid JSON"});}
+    out.push({name:"no-secret "+p,pass:!secretLike(c),
+      detail:"secret-like literal must not ship in workspace files"});
+  });
+  if(!out.length)out.push({name:"workspace non-empty",pass:false,
+    detail:"no workspace files to check"});
+  return out;}
+/* ---------- self-inspection ---------- */
+function finding(o){o.score=(o.severity||1)*(o.impact||1);return o;}
+function inspect(state,env){
+  env=env||{};var findings=[];
+  var mem=env.mem||null;
+  if(mem&&Array.isArray(mem.requirements)){
+    mem.requirements.forEach(function(r){
+      if(r.implementation_status==="blocked")
+        findings.push(finding({id:"req-"+r.id,area:r.category||"requirement",
+          status:"BLOCKED",severity:3,impact:3,fixable:false,needsApproval:true,
+          title:r.title,rootCause:r.blocked_reason||"blocked",
+          files:[],plan:"Owner decision/approval required; do not bypass.",
+          risk:"approval boundary",deps:[],cost:"owner decision"}));
+      else if(r.verification_status==="not_tested")
+        findings.push(finding({id:"req-"+r.id,area:r.category||"requirement",
+          status:"DEVICE TESTED",severity:2,impact:3,fixable:false,needsDevice:true,
+          title:r.title,rootCause:"implemented/reported but never tested on owner device",
+          files:[],plan:"Owner runs device diagnostics and sends report.",
+          risk:"device-only evidence",deps:[],cost:"owner device"}));
+      else if(r.implementation_status==="in_progress")
+        findings.push(finding({id:"req-"+r.id,area:r.category||"requirement",
+          status:"AUTOMATED TESTED",severity:2,impact:2,fixable:false,
+          title:r.title,rootCause:"in progress; verification="+r.verification_status,
+          files:[],plan:"Continue requirement work with actual-provider evaluation.",
+          risk:"quality ceiling",deps:[],cost:"engineering time"}));
+    });}
+  var probes=env.probes||{};
+  [["serviceWorker","offline/PWA shell"],["speech","voice output"],
+   ["mic","microphone input"],["storage","local persistence"],
+   ["online","network"]].forEach(function(pair){
+    if(pair[0] in probes)
+      findings.push(finding({id:"probe-"+pair[0],area:"runtime",
+        status:probes[pair[0]]?"IMPLEMENTED":"BLOCKED",
+        severity:probes[pair[0]]?1:2,impact:2,fixable:false,
+        title:pair[1]+" probe: "+(probes[pair[0]]?"available":"unavailable"),
+        rootCause:probes[pair[0]]?"runtime probe ok":"runtime probe failed/absent",
+        files:[],plan:probes[pair[0]]?"none":"check browser/device support",
+        risk:"device dependent",deps:[],cost:"none"}));});
+  /* workspace scan: real defects the executor can safely repair */
+  wsList(state).forEach(function(p){
+    var c=state.workspace.files[p];
+    if(/\.js$/.test(p)){var err=jsSyntaxError(c);
+      if(err)findings.push(finding({id:"ws-syntax-"+p,area:"workspace",
+        status:"IMPLEMENTED",severity:4,impact:4,fixable:true,rule:"js-closers",
+        title:"JS syntax error in "+p,rootCause:err,files:[p],
+        plan:"Balance missing closing brackets, re-run syntax check; rollback on failure.",
+        risk:"low, checkpointed",deps:[],cost:"none"}));}
+    if(/\.html$/.test(p)&&!/^\s*<!doctype html>/i.test(c))
+      findings.push(finding({id:"ws-doctype-"+p,area:"workspace",
+        status:"IMPLEMENTED",severity:2,impact:2,fixable:true,rule:"html-doctype",
+        title:"Missing doctype in "+p,rootCause:"HTML file lacks <!doctype html>",
+        files:[p],plan:"Prepend doctype, re-run checks.",
+        risk:"low, checkpointed",deps:[],cost:"none"}));
+    if(/\.html$/.test(p)&&!(/<html[^>]*\blang=/.test(c)&&/<html[^>]*\bdir=/.test(c)))
+      findings.push(finding({id:"ws-langdir-"+p,area:"workspace",
+        status:"IMPLEMENTED",severity:2,impact:3,fixable:true,rule:"html-lang-dir",
+        title:"Missing lang/dir in "+p,
+        rootCause:"Arabic/English rendering needs explicit lang and dir",
+        files:[p],plan:"Add lang/dir to <html>, re-run checks.",
+        risk:"low, checkpointed",deps:[],cost:"none"}));
+    if(secretLike(c))
+      findings.push(finding({id:"ws-secret-"+p,area:"security",
+        status:"IMPLEMENTED",severity:5,impact:5,fixable:true,rule:"secret-redact",
+        title:"Secret-like literal in "+p,
+        rootCause:"credential-looking value embedded in a workspace file",
+        files:[p],plan:"Replace literal with placeholder; owner rotates the real secret.",
+        risk:"medium, checkpointed",deps:[],cost:"owner rotation"}));
+    if(/\bTODO\b/.test(c))
+      findings.push(finding({id:"ws-todo-"+p,area:"workspace",
+        status:"IMPLEMENTED",severity:1,impact:1,fixable:false,
+        title:"TODO placeholder in "+p,rootCause:"unfinished placeholder",
+        files:[p],plan:"Needs a real implementation decision.",
+        risk:"unknown",deps:[],cost:"engineering time"}));
+  });
+  findings.sort(function(a,b){return b.score-a.score;});
+  state.findings=findings;state.lastInspection=nowIso();
+  return findings;}
+/* ---------- planner: persistent prioritized tasks ---------- */
+function planTasks(state,findings){
+  findings.forEach(function(f){
+    var ex=null;state.tasks.forEach(function(t){if(t.id===f.id)ex=t;});
+    if(ex){if(ex.status!=="done"){ex.score=f.score;ex.title=f.title;}return;}
+    state.tasks.push({id:f.id,title:f.title,area:f.area,status:
+      f.needsApproval||f.needsDevice?"blocked":"pending",
+      fixable:!!f.fixable,rule:f.rule||null,files:f.files||[],
+      rootCause:f.rootCause,plan:f.plan,risk:f.risk,deps:f.deps||[],
+      cost:f.cost,score:f.score,created_at:nowIso(),attempts:0});});
+  state.tasks.sort(function(a,b){return b.score-a.score;});
+  return state.tasks;}
+function pickNext(state){
+  var c=state.tasks.filter(function(t){
+    return t.status==="pending"&&t.fixable;});
+  return c.length?c[0]:null;}
+function nextPrepared(state){
+  var c=state.tasks.filter(function(t){return t.status!=="done";});
+  return c.length?c[0]:null;}
+/* ---------- deterministic safe repair rules ---------- */
+function balanceClosers(code){
+  var stack=[],pairs={"}":"{",")":"(","]":"["},open={"{":"}","(" :")","[":"]"};
+  var inStr=null,esc=false;
+  for(var i=0;i<code.length;i++){var ch=code[i];
+    if(esc){esc=false;continue;}
+    if(ch==="\\"){esc=true;continue;}
+    if(inStr){if(ch===inStr)inStr=null;continue;}
+    if(ch==='"'||ch==="'"||ch==="`"){inStr=ch;continue;}
+    if(open[ch])stack.push(ch);
+    else if(pairs[ch]){if(stack.length&&stack[stack.length-1]===pairs[ch])stack.pop();
+      else return null;}}
+  if(inStr)return null;
+  var suffix="";while(stack.length)suffix+=open[stack.pop()];
+  return suffix;}
+function repair(state,task){
+  var p=task.files&&task.files[0];
+  req(p,"repair task has no file");
+  var c=wsRead(state,p);req(c!==null,"repair file missing");
+  var next=null;
+  if(task.rule==="js-closers"){var s=balanceClosers(c);
+    req(s!==null&&s.length>0,"cannot safely balance brackets");
+    next=c.replace(/\s*$/,"")+"\n"+s+"\n";}
+  else if(task.rule==="html-doctype")next="<!doctype html>\n"+c;
+  else if(task.rule==="html-lang-dir"){
+    if(/<html[^>]*>/.test(c))
+      next=c.replace(/<html([^>]*)>/,function(m,attrs){
+        var a=attrs;
+        if(!/\blang=/.test(a))a+=' lang="ar"';
+        if(!/\bdir=/.test(a))a+=' dir="rtl"';
+        return "<html"+a+">";});
+    else next=c.replace(/(<!doctype html>\s*)/i,
+      "$1<html lang=\"ar\" dir=\"rtl\">\n");}
+  else if(task.rule==="secret-redact")
+    next=c.replace(/((?:api[_-]?key|secret|token|password)\s*[:=]\s*)["'][A-Za-z0-9_\-]{12,}["']/gi,
+      "$1\"REPLACE-ME\"");
+  else req(false,"no deterministic rule for "+task.rule);
+  req(next!==null&&next!==c,"repair produced no change");
+  return wsWrite(state,p,next);}
+/* ---------- test & repair loop ---------- */
+function runLoop(state,env,opts){
+  opts=opts||{};
+  var max=Math.max(1,Math.min(10,
+    opts.maxCycles||state.settings.maxCycles||3));
+  var log=[];
+  if(state.settings.stopped)
+    return{log:log,stopped:true,reason:state.stopReason||"owner stopped"};
+  for(var cycle=0;cycle<max;cycle++){
+    var findings=inspect(state,env);planTasks(state,findings);
+    var task=pickNext(state);
+    if(!task){log.push({cycle:cycle,step:"IDENTIFY",
+      detail:"no safe fixable task; remaining tasks blocked/prepared"});
+      break;}
+    state.currentTaskId=task.id;
+    var cp=checkpoint(state,"before "+task.id);
+    var preFailed={};runChecks(state).forEach(function(x){
+      if(!x.pass)preFailed[x.name]=1;});
+    var attempt={task_id:task.id,cycle:cycle,started_at:nowIso(),
+      planner:opts.planner?"ai-planner":"deterministic-rules",
+      checkpoint:cp.id};
+    try{
+      var change;
+      if(opts.planner){var patch=opts.planner(task,state);
+        req(patch&&patch.path,"planner returned no patch");
+        change=wsWrite(state,patch.path,patch.content);}
+      else change=repair(state,task);
+      attempt.diff=change.diff;attempt.file=change.path;
+      var checks=runChecks(state);
+      attempt.checks=checks;
+      /* only NEW failures block this repair; pre-existing defects in
+         other files are later tasks, not this repair's regression */
+      var failed=checks.filter(function(x){
+        return !x.pass&&!preFailed[x.name];});
+      var ruleCheck={"js-closers":"syntax ","html-doctype":"doctype ",
+        "html-lang-dir":"lang/dir ","secret-redact":"no-secret "}[task.rule];
+      var taskFile=task.files&&task.files[0];
+      checks.forEach(function(x){
+        if(!x.pass&&ruleCheck&&taskFile&&
+           x.name===ruleCheck+taskFile&&failed.indexOf(x)<0)failed.push(x);});
+      if(failed.length){
+        restore(state,cp.id);
+        attempt.result="failed-rolled-back";
+        attempt.reason=failed.map(function(x){return x.name;}).join(", ");
+        task.attempts++;task.status="blocked";
+        state.attempts.push(attempt);log.push(attempt);
+        state.stopReason="repair failed checks, rolled back: "+attempt.reason;
+        break;}
+      task.status="done";task.attempts++;task.completed_at=nowIso();
+      attempt.result="passed";
+      state.attempts.push(attempt);log.push(attempt);
+    }catch(e){
+      restore(state,cp.id);
+      attempt.result="error-rolled-back";
+      attempt.reason=String(e&&e.message||e);
+      task.attempts++;task.status="blocked";
+      state.attempts.push(attempt);log.push(attempt);
+      state.stopReason="repair error, rolled back: "+attempt.reason;
+      break;}
+  }
+  state.currentTaskId=null;
+  return{log:log,stopped:!!state.settings.stopped,
+    nextPrepared:nextPrepared(state),
+    checks:runChecks(state)};}
+/* ---------- real self-experiment on a seeded workspace ---------- */
+function demoExperiment(state,env){
+  if(!wsList(state).length){
+    wsWrite(state,"demo/app.js",
+      "function greet(name){\n  return 'أهلاً ' + name;\n");
+    wsWrite(state,"demo/index.html",
+      "<html><head><title>DOMA demo</title></head>"+
+      "<body><h1>DOMA</h1></body></html>\n");}
+  var before={};wsList(state).forEach(function(p){
+    before[p]=state.workspace.files[p];});
+  var findings=inspect(state,env);planTasks(state,findings);
+  var result=runLoop(state,env,{maxCycles:state.settings.maxCycles||3});
+  var after={};wsList(state).forEach(function(p){
+    after[p]=state.workspace.files[p];});
+  return{before:before,after:after,findings:findings,
+    log:result.log,checks:result.checks,
+    nextPrepared:result.nextPrepared,
+    tasks:state.tasks,attempts:state.attempts,
+    checkpoints:state.checkpoints.map(function(c){
+      return{id:c.id,name:c.name,created_at:c.created_at};})};}
+function report(state){
+  var done=state.tasks.filter(function(t){return t.status==="done";}).length;
+  var blocked=state.tasks.filter(function(t){return t.status==="blocked";}).length;
+  var pending=state.tasks.filter(function(t){return t.status==="pending";}).length;
+  return{tasks:state.tasks.length,done:done,blocked:blocked,pending:pending,
+    attempts:state.attempts.length,checkpoints:state.checkpoints.length,
+    files:wsList(state),lastInspection:state.lastInspection,
+    stopped:state.settings.stopped,stopReason:state.stopReason,
+    repoWrite:"BLOCKED: static frontend, no backend/repo credentials; "+
+      "owner-authorized gateway required"};}
+return{STORE_KEY:STORE_KEY,STATUSES:STATUSES,emptyState:emptyState,
+  loadState:loadState,saveState:saveState,validPath:validPath,
+  wsWrite:wsWrite,wsRead:wsRead,wsList:wsList,wsRename:wsRename,
+  wsDelete:wsDelete,diffText:diffText,checkpoint:checkpoint,
+  restore:restore,runChecks:runChecks,jsSyntaxError:jsSyntaxError,
+  inspect:inspect,planTasks:planTasks,pickNext:pickNext,
+  nextPrepared:nextPrepared,repair:repair,runLoop:runLoop,
+  demoExperiment:demoExperiment,report:report};
+})();
+if(typeof window!=="undefined")window.DOMA_AUTO=DOMA_AUTO;
+/*V47-END*/
+</script>
+<script>
+/* DOMA V47 self-development panel — wired to DOMA_AUTO, ar/en. */
+(function(){
+"use strict";
+var A=window.DOMA_AUTO;if(!A)return;
+function el(id){return document.getElementById(id);}
+function ar(){try{return isAr();}catch(e){return true;}}
+function escH(s){return esc(s==null?"":String(s));}
+var state=null;
+function env(){
+  var mem=null;try{mem=window.DOMA_MEM.loadMemory();}catch(e){}
+  return{mem:mem,probes:{
+    serviceWorker:!!(navigator&&navigator.serviceWorker),
+    speech:!!window.speechSynthesis,
+    mic:!!(navigator&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),
+    storage:!!window.localStorage,online:!!navigator.onLine}};}
+function save(){try{A.saveState(state);}catch(e){toast(String(e.message||e));}}
+function render(){
+  var a=ar(),box=el("autoModal");if(!box)return;
+  var r=A.report(state);
+  var h="<h2>"+(a?"التطوير الذاتي — Self-Development":"Self-Development")+"</h2>"
+   +'<p class="sub">'+(a
+     ?"فحص وتخطيط وإصلاح داخل مساحة عمل التطبيق. كتابة مستودع DOMA والنشر الذاتي BLOCKED: الواجهة ثابتة بلا خادم أو صلاحيات مستودع، ومفيش token محفوظ."
+     :"Inspect, plan and repair inside the in-app workspace. Writing the DOMA repo / self-deploying is BLOCKED: static frontend, no backend or repo credentials, no token stored.")
+   +"</p><p>"+(a?"مهام":"Tasks")+": "+r.tasks+" · "+(a?"منجزة":"Done")+": "+r.done
+   +" · "+(a?"متعثرة":"Blocked")+": "+r.blocked+" · "+(a?"منتظرة":"Pending")+": "+r.pending
+   +"<br>"+(a?"محاولات":"Attempts")+": "+r.attempts+" · Checkpoints: "+r.checkpoints
+   +"<br>"+(a?"ملفات مساحة العمل":"Workspace files")+": "+escH(r.files.join(", ")||"—")
+   +"<br>"+(a?"آخر فحص":"Last inspection")+": "+escH(r.lastInspection||"—")
+   +(r.stopReason?"<br>"+(a?"سبب التوقف":"Stop reason")+": "+escH(r.stopReason):"")
+   +"</p>"
+   +'<div class="f-row"><label>'+(a?"دورات الإصلاح القصوى":"Max repair cycles")+'</label>'
+   +'<input type="number" id="autoCycles" min="1" max="10" value="'+
+     escH(state.settings.maxCycles)+'"></div>'
+   +'<div class="btn-row">'
+   +'<button type="button" class="btn" id="autoInspect">'+(a?"افحص DOMA":"Inspect DOMA")+"</button>"
+   +'<button type="button" class="btn" id="autoRun">'+(a?"شغّل دورة إصلاح":"Run repair loop")+"</button>"
+   +'<button type="button" class="btn" id="autoDemo">'+(a?"تجربة ذاتية كاملة":"Full self-experiment")+"</button>"
+   +'<button type="button" class="btn" id="autoStop">'+
+     (state.settings.stopped?(a?"استئناف":"Resume"):(a?"إيقاف":"Stop"))+"</button>"
+   +'<button type="button" class="btn" id="autoClose">'+(a?"إغلاق":"Close")+"</button></div>"
+   +'<div id="autoOut"></div>';
+  box.innerHTML=h;
+  function out(txt){el("autoOut").innerHTML='<pre dir="auto" style="white-space:pre-wrap">'+escH(txt)+"</pre>";}
+  function cycles(){var v=parseInt(el("autoCycles").value,10);
+    state.settings.maxCycles=isNaN(v)?3:Math.max(1,Math.min(10,v));}
+  el("autoClose").addEventListener("click",function(){
+    el("autoBg").classList.remove("show");});
+  el("autoStop").addEventListener("click",function(){
+    state.settings.stopped=!state.settings.stopped;
+    state.stopReason=state.settings.stopped?"owner stopped":null;
+    save();render();});
+  el("autoInspect").addEventListener("click",function(){
+    var f=A.inspect(state,env());A.planTasks(state,f);save();render();
+    out(f.slice(0,20).map(function(x){
+      return "["+x.status+"] "+x.title+" — "+x.rootCause;}).join("\n"));});
+  el("autoRun").addEventListener("click",function(){
+    cycles();var res=A.runLoop(state,env(),{});save();render();
+    out(JSON.stringify(res.log,null,1)+"\nNext: "+
+      (res.nextPrepared?res.nextPrepared.title:"—"));});
+  el("autoDemo").addEventListener("click",function(){
+    cycles();var res=A.demoExperiment(state,env());save();render();
+    out(JSON.stringify({log:res.log,checks:res.checks,
+      next:res.nextPrepared&&res.nextPrepared.title},null,1));});
+  /* persistent task list */
+  var list=state.tasks.slice(0,20).map(function(t){
+    return "["+t.status+"] "+t.title;}).join("\n");
+  if(list)out(list);
+}
+function openAuto(){state=A.loadState();render();
+  el("autoBg").classList.add("show");}
+window.openSelfDevelopment=openAuto;
+var btn=el("drawerAuto");
+if(btn){btn.textContent="🤖 Self-Development — التطوير الذاتي";
+  btn.addEventListener("click",function(){
+    try{closeHistoryDrawer();}catch(e){}openAuto();});}
 })();
 </script>
 

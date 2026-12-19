@@ -52,7 +52,7 @@ check('tests stage completed with evidence',
 /* ZIP export: real archive bytes */
 const zip = E.zipStore(arts.map(a => ({ path: a.path, content: a.content })));
 check('zip magic PK', zip[0] === 0x50 && zip[1] === 0x4b);
-fs.writeFileSync('/tmp/doma-v53-proof.zip', Buffer.from(zip));
+fs.writeFileSync('/tmp/doma-v54-proof.zip', Buffer.from(zip));
 check('zip written for external unzip verification', zip.length > 1000);
 check('zip rejects traversal path',
   throws(() => E.zipStore([{ path: '../evil.js', content: 'x' }])));
@@ -122,7 +122,7 @@ check('cloud still BLOCKED', E.cloudExecutionStatus().status === 'BLOCKED');
     attempts++; if (attempts < 3) { const e = new Error('down'); e.status = 503; throw e; }
     return 'ok'; }, { maxAttempts: 3, baseMs: 1, sleep: () => Promise.resolve() });
   check('retry recovers within limit', recovered === 'ok' && attempts === 3);
-  check('SW v44', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v53'));
+  check('SW v44', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v54'));
   console.log(fail ? ('FAILURES: ' + fail) : 'ALL V43 TESTS PASSED');
   process.exit(fail ? 1 : 0);
 })();

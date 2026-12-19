@@ -67,8 +67,8 @@ check('approve saves version; seeded V46 conflict stays conflicted', !approved.d
 check('report provenance preserved',
   m.reports[0].original === sample && m.reports[0].provenance.trusted === false);
 check('duplicate report detected', M.approveReport(m, parsed).duplicate === true);
-const md = M.parseReport('## V47\n10 PASS / 1 FAIL', {});
-check('markdown parse', md.extracted.version === 'V47' && md.extracted.test_results.fail === 1);
+const md = M.parseReport('## V99\n10 PASS / 1 FAIL', {});
+check('markdown parse', md.extracted.version === 'V99' && md.extracted.test_results.fail === 1);
 const js = M.parseReport(JSON.stringify({ version: 'V48', commit: 'abc1234',
   features: ['x'], blocked: ['cloud'] }), { format: 'json' });
 check('json manifest parse', js.format === 'json' && js.extracted.version === 'V48');
@@ -80,7 +80,7 @@ check('oversized report rejected',
   throws(() => M.parseReport('x'.repeat(2000001), {})));
 const rej = M.rejectReport(m, md);
 check('rejected extraction not stored', rej.stored === false
-  && !m.versions.some(v => v.version === 'V47'));
+  && !m.versions.some(v => v.version === 'V99'));
 
 /* conflicts */
 const conflictReport = M.parseReport(
@@ -146,8 +146,8 @@ check('memory modal', html.includes('id="memModal"'));
 check('UI escapes rendered data', html.includes('escH(v.version)'));
 check('no eval of imported content in module',
   !html.slice(a, b).includes('eval('));
-check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v53'));
-check('identity version v52', html.includes('var DOMA_VERSION="v53"'));
+check('SW v52', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('doma-v54'));
+check('identity version v52', html.includes('var DOMA_VERSION="v54"'));
 
 console.log(`\nV46: ${pass} PASS / ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

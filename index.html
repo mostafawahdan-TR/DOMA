@@ -3598,18 +3598,36 @@ function finCompute(inp){
      fixed=num("fixedExpenses",false),
      orders=num("orders",false),
      ad=num("advertisingSpend",false),
-     returnsPct=num("returnsPct",false);
+     returnsPct=num("returnsPct",false),
+     vatPct=num("vatPct",false),
+     otherVar=num("otherVariablePerOrder",false),
+     initInv=num("initialInventory",false),
+     setup=num("setupCosts",false),
+     capital=num("availableCapital",false),
+     cacIn=num("cac",false);
  if(feePct===null)feePct=0; if(payPct===null)payPct=0;
  if(taxPct===null)taxPct=0; if(fixed===null)fixed=0;
  if(orders===null)orders=0; if(ad===null)ad=0; if(returnsPct===null)returnsPct=0;
+ if(vatPct===null)vatPct=0; if(otherVar===null)otherVar=0;
+ if(initInv===null)initInv=0; if(setup===null)setup=0;
+ if(orders!==Math.floor(orders))errs.push("invalid:orders-not-integer");
+ [price,landed,shipping,fixed,ad,initInv,setup,capital].forEach(function(x){
+   if(x!==null&&x>1e12)errs.push("too-large:value");});
+ if(inp.costCurrency&&inp.currency&&inp.costCurrency!==inp.currency&&!inp.fxRate)
+   errs.push("currency-mismatch:costCurrency");
+ var warnings=[];
+ if(cacIn!==null&&orders>0&&ad>0&&Math.abs(cacIn*orders-ad)>0.01)
+   warnings.push("cac×orders differs from advertisingSpend; advertisingSpend used");
  [ ["marketplaceFeePct",feePct],["paymentFeePct",payPct],
-   ["taxPct",taxPct],["returnsPct",returnsPct] ].forEach(function(x){
+   ["taxPct",taxPct],["vatPct",vatPct],["returnsPct",returnsPct] ].forEach(function(x){
    if(x[1]>100)errs.push("over100:"+x[0]);
  });
  if(errs.length)return{ok:false,errors:errs};
  var fee=price*feePct/100, payFee=price*payPct/100, tax=price*taxPct/100;
+ var vat=price*vatPct/100;
  var grossPerOrder=price-landed;
- var contribPerOrder=price-landed-shipping-fee-payFee-tax;
+ var totalVarPerOrder=landed+shipping+fee+payFee+tax+vat+otherVar;
+ var contribPerOrder=price-totalVarPerOrder;
  var keptOrders=orders*(1-returnsPct/100);
  var contribAfterAd=keptOrders*contribPerOrder-ad;
  var netProfit=contribAfterAd-fixed;
@@ -3620,8 +3638,19 @@ function finCompute(inp){
  return{ok:true,currency:inp.currency||"USD",
   inputs:{sellingPrice:price,landedCost:landed,shippingCost:shipping,
    marketplaceFeePct:feePct,paymentFeePct:payPct,taxPct:taxPct,
-   fixedExpenses:fixed,orders:orders,advertisingSpend:ad,returnsPct:returnsPct},
-  marketplaceFee:fee,paymentFee:payFee,taxPerOrder:tax,
+   fixedExpenses:fixed,orders:orders,advertisingSpend:ad,returnsPct:returnsPct,
+   vatPct:vatPct,otherVariablePerOrder:otherVar,initialInventory:initInv,
+   setupCosts:setup,availableCapital:capital},
+  marketplaceFee:fee,paymentFee:payFee,taxPerOrder:tax,vatPerOrder:vat,
+  otherVariablePerOrder:otherVar,totalVariableCostPerOrder:totalVarPerOrder,
+  revenue:keptOrders*price,
+  variableCostsTotal:keptOrders*totalVarPerOrder,
+  operatingResult:contribAfterAd,
+  breakEvenRevenue:breakEven===null?null:breakEven*price,
+  breakEvenAdLimit:keptOrders*contribPerOrder-fixed,
+  remainingCapital:capital===null?null:capital-initInv-setup+netProfit,
+  roi:(initInv+setup)>0?netProfit/(initInv+setup)*100:null,
+  warnings:warnings,
   grossMarginPerOrder:grossPerOrder,
   grossMarginPct:price?grossPerOrder/price*100:null,
   contributionPerOrder:contribPerOrder,
@@ -3630,8 +3659,8 @@ function finCompute(inp){
   netProfit:netProfit,breakEvenOrders:breakEven,
   customerAcquisitionCost:cac,
   cashFlow:{inflow:keptOrders*price,
-   outflow:keptOrders*(landed+shipping+fee+payFee+tax)+ad+fixed,
-   net:netProfit},
+   outflow:keptOrders*totalVarPerOrder+ad+fixed+initInv+setup,
+   net:netProfit-initInv-setup},
   formulas:{
    marketplaceFee:"sellingPrice × marketplaceFeePct%",
    contributionPerOrder:"price − landed − shipping − marketplaceFee − paymentFee − tax",
@@ -3684,6 +3713,19 @@ function finUiModel(v){
    x=Number(x);return isFinite(x)?x:null;}
  var product=opt("productCost","productCost");
  var landedExtra=opt("landedCost","landedCost");
+ var mfg=opt("manufacturingCost","manufacturingCost");
+ var pack=opt("packagingCost","packagingCost");
+ var customs=opt("customsCost","customsCost");
+ var vat=opt("vatPct","vatPct (not assumed)");
+ if(vat===null)excluded.push("VAT (no rate supplied by user)");
+ var otherVar=opt("otherVariablePerOrder","otherVariablePerOrder");
+ var initInv=opt("initialInventory","initialInventory");
+ var setup=opt("setupCosts","setupCosts");
+ var capital=opt("availableCapital","availableCapital");
+ var landedParts=[product,mfg,pack,customs,landedExtra]
+   .filter(function(x){return x!==null;});
+ var dupWarn=(landedExtra!==null&&landedParts.length>1)
+   ?"landedCost treated as ADDITIONAL landed cost on top of components; clear it if it was the total (double-count risk)":null;
  var tax=opt("taxPct","taxPct (not assumed)");
  if(tax===null)excluded.push("tax/VAT (no rate supplied by user)");
  var cac=opt("cac","cac");
@@ -3692,18 +3734,26 @@ function finUiModel(v){
  if(ad===null&&cac!==null&&orders!==null)ad=cac*orders;
  if(ad===null)excluded.push("advertising (not supplied)");
  var inp={sellingPrice:v.sellingPrice,
-   landedCost:(product===null&&landedExtra===null)?undefined:(product||0)+(landedExtra||0),
+   landedCost:landedParts.length?landedParts.reduce(function(a,b){return a+b;},0):undefined,
    shippingCost:v.shippingCost,marketplaceFeePct:v.marketplaceFeePct,
    paymentFeePct:v.paymentFeePct,taxPct:tax===null?undefined:tax,
    fixedExpenses:v.fixedExpenses,orders:orders===null?undefined:orders,
    advertisingSpend:ad===null?undefined:ad,returnsPct:v.returnsPct,
+   vatPct:vat===null?undefined:vat,
+   otherVariablePerOrder:otherVar===null?undefined:otherVar,
+   initialInventory:initInv===null?undefined:initInv,
+   setupCosts:setup===null?undefined:setup,
+   availableCapital:capital===null?undefined:capital,
+   cac:cac===null?undefined:cac,
+   costCurrency:v.costCurrency||null,fxRate:v.fxRate||null,
    currency:v.currency||"USD",
    assumptions:["landedCost = productCost + additional landed costs",
      "tax/FX only as explicitly supplied by user"],
    excludedCosts:excluded.concat(["supplier quotation variance","customs changes unless in landed costs"])};
  var r=finCompute(inp);
  var out={result:r,missingInputs:missing,excludedCosts:excluded,
-   breakEvenAdLimit:null,conversion:null};
+   breakEvenAdLimit:null,conversion:null,
+   valueKinds:v.valueKinds||{},warnings:dupWarn?[dupWarn]:[]};
  if(r.ok){
    var kept=r.keptOrders;
    out.breakEvenAdLimit=kept*r.contributionPerOrder-Number(v.fixedExpenses||0);
@@ -3725,13 +3775,18 @@ function finScenarios(v){
      breakEvenOrders:m.result.ok?m.result.breakEvenOrders:null};}
  var bo=Number(v.orders||0),ba=Number(v.advertisingSpend||0);
  var p=v.pessimistic||{},o=v.optimistic||{};
- return[scen("pessimistic",
+ var list=[scen("pessimistic",
      p.orders!==undefined?p.orders:Math.round(bo*0.7),
      p.advertisingSpend!==undefined?p.advertisingSpend:Math.round(ba*1.2)),
    scen("base",bo,ba),
    scen("optimistic",
      o.orders!==undefined?o.orders:Math.round(bo*1.5),
      o.advertisingSpend!==undefined?o.advertisingSpend:ba)];
+ (Array.isArray(v.customScenarios)?v.customScenarios:[]).forEach(function(c){
+   list.push(scen(String(c.name||"custom"),Number(c.orders||0),
+     Number(c.advertisingSpend||0)));});
+ list.forEach(function(x){x.estimate=true;x.note="ESTIMATE, not a forecast";});
+ return list;
 }
 var DOMA_FIN={compute:finCompute,convert:finConvert,format:finFormat,
  uiModel:finUiModel,scenarios:finScenarios};
@@ -5140,7 +5195,8 @@ function isStr(x){return typeof x==="string"&&x.trim().length>0;}
 function req(cond,msg){if(!cond)throw new Error("DOMA_ENG validation: "+msg);}
 var PROJECT_TYPES=["web-app","website","platform","ecommerce","saas","mobile-app","desktop-app","business-system","api","game-2d","game-3d","vr-experience","ai-assistant","other"];
 var PROJECT_STATUS=["draft","planning","in-progress","blocked","review","completed","archived"];
-var TASK_STATUS=["Pending","In Progress","Blocked","Completed","Failed","Needs Review"];
+var TASK_STATUS=["Pending","In Progress","Blocked","Testing","Completed","Failed","Needs Review"];
+var EVIDENCE_TYPES=["artifact","passing-test","verified-file","successful-build","user-approval"];
 var PRIORITIES=["low","normal","high","critical"];
 
 /* ---------- B1: data model ---------- */
@@ -5176,6 +5232,9 @@ function createTask(input){
     execution_requirements:String(input.execution_requirements||""),
     required_tests:Array.isArray(input.required_tests)?input.required_tests.slice():[],
     result:input.result||null,
+    evidence:Array.isArray(input.evidence)?input.evidence.slice():[],
+    blocked_reason:String(input.blocked_reason||""),
+    completed_at:input.completed_at||null,reopened_count:input.reopened_count||0,
     created_at:input.created_at||nowIso(),updated_at:nowIso()};
 }
 function createMilestone(input){
@@ -5202,16 +5261,83 @@ function createCheckpoint(input){
     pending_tasks:Array.isArray(input.pending_tasks)?input.pending_tasks.slice():[],
     next_action:String(input.next_action||""),timestamp:nowIso()};
 }
-/* A task may only become Completed with acceptance evidence. */
-function completeTask(task,evidence){
-  req(task&&task.id,"task required");
-  req(evidence&&isStr(evidence.summary),"completion evidence summary required");
+/* A task may only become Completed with real acceptance evidence.
+   An agent merely saying "done" is never enough. */
+function validateEvidence(evidence){
+  req(evidence&&typeof evidence==="object","evidence object required");
+  req(EVIDENCE_TYPES.indexOf(evidence.type)>=0,
+      "evidence.type must be one of "+EVIDENCE_TYPES.join("/"));
+  req(isStr(evidence.summary),"evidence summary required");
+  req(isStr(evidence.reference),
+      "evidence reference required (artifact path, test name, build id, or approval record)");
   req(Array.isArray(evidence.criteria_met)&&evidence.criteria_met.length>0,
       "completion requires criteria_met evidence");
-  task.status="Completed";
-  task.result={summary:evidence.summary,criteria_met:evidence.criteria_met.slice(),
-               tests:evidence.tests||[],at:nowIso()};
+  return{type:evidence.type,summary:evidence.summary.trim(),
+    reference:evidence.reference.trim(),
+    criteria_met:evidence.criteria_met.slice(),
+    tests:Array.isArray(evidence.tests)?evidence.tests.slice():[],at:nowIso()};
+}
+function completeTask(task,evidence){
+  req(task&&task.id,"task required");
+  /* Back-compat: legacy {summary,criteria_met,tests} counts as passing-test
+     evidence only when tests are actually named. */
+  if(evidence&&!evidence.type&&Array.isArray(evidence.tests)&&evidence.tests.length)
+    evidence=Object.assign({},evidence,{type:"passing-test",
+      reference:evidence.tests.join(", ")});
+  var ev=validateEvidence(evidence);
+  if(!Array.isArray(task.evidence))task.evidence=[];
+  task.evidence.push(ev);
+  task.status="Completed";task.completed_at=ev.at;task.blocked_reason="";
+  task.result={summary:ev.summary,criteria_met:ev.criteria_met.slice(),
+               tests:ev.tests,evidence_type:ev.type,reference:ev.reference,at:ev.at};
   task.updated_at=nowIso();return task;
+}
+function findTask(ws,taskId){
+  var t=(ws.tasks||[]).filter(function(x){return x.id===taskId;})[0];
+  req(t,"task not found");return t;
+}
+function addTask(ws,input){
+  var bundle=projectBundle(ws,input&&input.project_id);
+  req(bundle,"task project not found");
+  var t=createTask(input);ws.tasks.push(t);
+  logEvent(ws,t.project_id,"task created: "+t.title);return t;
+}
+function updateTask(ws,taskId,patch){
+  var t=findTask(ws,taskId);patch=patch||{};
+  if(patch.title!==undefined){req(isStr(patch.title),"task.title required");t.title=patch.title.trim();}
+  if(patch.description!==undefined)t.description=String(patch.description||"");
+  if(patch.priority!==undefined){req(PRIORITIES.indexOf(patch.priority)>=0,"unknown priority");t.priority=patch.priority;}
+  if(patch.files!==undefined){req(Array.isArray(patch.files),"task.files array");t.files=patch.files.slice();}
+  if(patch.dependencies!==undefined){req(Array.isArray(patch.dependencies),"task.dependencies array");t.dependencies=patch.dependencies.slice();}
+  if(patch.acceptance_criteria!==undefined){req(Array.isArray(patch.acceptance_criteria),"criteria array");t.acceptance_criteria=patch.acceptance_criteria.slice();}
+  if(patch.required_tests!==undefined){req(Array.isArray(patch.required_tests),"tests array");t.required_tests=patch.required_tests.slice();}
+  t.updated_at=nowIso();return t;
+}
+function setTaskStatus(ws,taskId,status,opts){
+  opts=opts||{};var t=findTask(ws,taskId);
+  req(TASK_STATUS.indexOf(status)>=0,"unknown task status "+status);
+  if(status==="Completed")return completeTask(t,opts.evidence);
+  if(status==="Blocked"){
+    req(isStr(opts.blocked_reason),"Blocked requires a stated blocker reason");
+    t.blocked_reason=opts.blocked_reason.trim();
+  }else t.blocked_reason="";
+  t.status=status;t.updated_at=nowIso();
+  logEvent(ws,t.project_id,"task "+t.title+" -> "+status);
+  return t;
+}
+function reopenTask(ws,taskId,reason){
+  var t=findTask(ws,taskId);
+  req(t.status==="Completed","only a Completed task can be reopened");
+  t.status="In Progress";t.completed_at=null;
+  t.reopened_count=(t.reopened_count||0)+1;
+  t.result=null;t.updated_at=nowIso();
+  logEvent(ws,t.project_id,"task reopened: "+t.title+(reason?" ("+reason+")":""));
+  return t;
+}
+function blockedTasks(ws,projectId){
+  return (ws.tasks||[]).filter(function(t){
+    return t.project_id===projectId&&t.status==="Blocked";})
+    .map(function(t){return{id:t.id,title:t.title,blocked_reason:t.blocked_reason||""};});
 }
 
 /* ---------- workspace store (local foundation only) ---------- */
@@ -5662,12 +5788,28 @@ function validateProducts(list){
     var price=Number(x.price);
     req(isFinite(price)&&price>=0,"product "+i+" price must be a non-negative number entered by user");
     return{name:String(x.name).slice(0,120),price:price,
+      category:String(x.category||"عام / General").slice(0,60),
       description:String(x.description||"").slice(0,300),
       currency:String(x.currency||"").slice(0,8)};});
 }
+function escGen(x){return String(x==null?"":x).replace(/[<>&"]/g,function(c){
+  return{"<":"&lt;",">":"&gt;", "&":"&amp;",'"':"&quot;"}[c];});}
+function validWhatsApp(n){
+  var d=String(n||"").replace(/[^0-9]/g,"");
+  return d.length>=8&&d.length<=15?d:null;
+}
 function generatedBusinessFiles(project,spec){
-  var title=project.name.replace(/[<>&"]/g,"");
-  var desc=String(project.description||"").replace(/[<>&"]/g,"");
+  var biz=(spec&&spec.business)||{};
+  var title=escGen(biz.name||project.name);
+  var desc=escGen(biz.description||project.description||"");
+  var industry=escGen(biz.industry||""),audience=escGen(biz.audience||"");
+  var purpose=escGen(biz.purpose||"");
+  var lang=/^en/i.test(biz.language||"")?"en":"ar";
+  var dir=lang==="en"?"ltr":"rtl";
+  var color=/^#[0-9a-fA-F]{6}$/.test(biz.brand_color||"")?biz.brand_color:"#d4a017";
+  var wa=validWhatsApp(biz.whatsapp);
+  var contact=escGen(biz.contact||"");
+  var ctaLabel=escGen(biz.cta_label||"تصفح المنتجات / Browse products");
   var seed=validateProducts(spec.products||[]);
   var appJs=[
     '"use strict";',
@@ -5680,70 +5822,117 @@ function generatedBusinessFiles(project,spec){
     '  function validate(p){if(!p||!String(p.name||"").trim())throw new Error("name required");',
     '    var price=Number(p.price);if(!isFinite(price)||price<0)throw new Error("price must be >= 0");',
     '    return{name:String(p.name).trim().slice(0,120),price:price,',
+    '      category:String(p.category||"عام / General").slice(0,60),',
     '      description:String(p.description||"").slice(0,300),currency:String(p.currency||"").slice(0,8)};}',
     '  return{',
     '    list:function(){return items.slice();},',
+    '    categories:function(){var seen={},out=[];items.forEach(function(x){var c=x.category||"عام / General";if(!seen[c]){seen[c]=1;out.push(c);}});return out;},',
     '    add:function(p){var it=validate(p);it.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);items.push(it);save();return it;},',
     '    edit:function(id,p){var it=items.filter(function(x){return x.id===id;})[0];',
     '      if(!it)throw new Error("product not found");var v=validate(p);',
-    '      it.name=v.name;it.price=v.price;it.description=v.description;it.currency=v.currency;save();return it;},',
+    '      it.name=v.name;it.price=v.price;it.description=v.description;it.currency=v.currency;it.category=v.category;save();return it;},',
     '    remove:function(id){var n=items.length;items=items.filter(function(x){return x.id!==id;});',
     '      if(items.length===n)throw new Error("product not found");save();return true;},',
     '    search:function(q){q=String(q||"").toLowerCase();return items.filter(function(x){',
-    '      return (x.name+" "+x.description).toLowerCase().indexOf(q)>=0;});}};}',
+    '      return (x.name+" "+x.description+" "+(x.category||"")).toLowerCase().indexOf(q)>=0;});},',
+    '    filter:function(cat){if(!cat)return items.slice();return items.filter(function(x){return (x.category||"عام / General")===cat;});},',
+    '    sort:function(list,mode){var out=list.slice();',
+    '      if(mode==="price-asc")out.sort(function(a,b){return a.price-b.price;});',
+    '      if(mode==="price-desc")out.sort(function(a,b){return b.price-a.price;});',
+    '      if(mode==="name")out.sort(function(a,b){return a.name.localeCompare(b.name);});',
+    '      return out;}};}',
     'if(typeof module!=="undefined"&&module.exports){module.exports={createCatalog:createCatalog,SEED:SEED};}',
     'if(typeof document!=="undefined"){',
     '  var mem={_d:{},getItem:function(k){return this._d[k]||null;},setItem:function(k,v){this._d[k]=v;}};',
     '  var storage=mem;try{storage=window.localStorage;}catch(e){}',
     '  var cat=createCatalog(storage);',
     '  var grid=document.getElementById("grid"),empty=document.getElementById("empty"),',
-    '      err=document.getElementById("err"),q=document.getElementById("q");',
-    '  function render(){grid.innerHTML="";var items=cat.search(q.value);',
+    '      err=document.getElementById("err"),q=document.getElementById("q"),',
+    '      catSel=document.getElementById("catSel"),sortSel=document.getElementById("sortSel"),',
+    '      detail=document.getElementById("detail");',
+    '  function refreshCats(){var cur=catSel.value;catSel.innerHTML="";',
+    '    var all=document.createElement("option");all.value="";all.textContent="كل الفئات / All categories";catSel.appendChild(all);',
+    '    cat.categories().forEach(function(c){var o=document.createElement("option");o.value=c;o.textContent=c;catSel.appendChild(o);});',
+    '    catSel.value=cur;}',
+    '  function render(){grid.innerHTML="";',
+    '    var items=cat.sort(cat.filter(catSel.value).filter(function(x){',
+    '      return cat.search(q.value).indexOf(x)>=0;}),sortSel.value);',
     '    empty.style.display=items.length?"none":"block";',
     '    items.forEach(function(p){var card=document.createElement("article");card.className="card";',
     '      var h=document.createElement("h3");h.textContent=p.name;',
     '      var pr=document.createElement("p");pr.className="price";',
     '      pr.textContent=p.price.toFixed(2)+(p.currency?" "+p.currency:"");',
     '      var d=document.createElement("p");d.textContent=p.description;',
+    '      var c=document.createElement("p");c.className="cat";c.textContent=p.category||"";',
+    '      var view=document.createElement("button");view.textContent="التفاصيل / Details";',
+    '      view.onclick=function(){detail.innerHTML="";var dh=document.createElement("h3");dh.textContent=p.name;',
+    '        var dp=document.createElement("p");dp.textContent=p.description+" — "+p.price.toFixed(2)+" "+(p.currency||"");',
+    '        detail.appendChild(dh);detail.appendChild(dp);detail.scrollIntoView();};',
     '      var del=document.createElement("button");del.textContent="✕";',
-    '      del.onclick=function(){cat.remove(p.id);render();};',
-    '      card.appendChild(h);card.appendChild(pr);card.appendChild(d);card.appendChild(del);',
-    '      grid.appendChild(card);});}',
-    '  q.oninput=render;',
+    '      del.onclick=function(){cat.remove(p.id);refreshCats();render();};',
+    '      card.appendChild(h);card.appendChild(pr);card.appendChild(c);card.appendChild(d);',
+    '      card.appendChild(view);card.appendChild(del);grid.appendChild(card);});}',
+    '  q.oninput=render;catSel.onchange=render;sortSel.onchange=render;',
     '  document.getElementById("add").onclick=function(){',
     '    try{cat.add({name:document.getElementById("pname").value,',
     '      price:document.getElementById("pprice").value,',
     '      currency:document.getElementById("pcur").value,',
-    '      description:document.getElementById("pdesc").value});err.textContent="";}',
+    '      category:document.getElementById("pcat").value,',
+    '      description:document.getElementById("pdesc").value});err.textContent="";refreshCats();}',
     '    catch(e){err.textContent=e.message;}render();};',
-    '  render();}'].join("\n");
-  var indexHtml="<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"+
+    '  refreshCats();render();}'].join("\n");
+  var contactHtml=(contact||wa)
+    ?'<section id="contact"><h2>تواصل / Contact</h2>'
+      +(contact?'<p dir="auto">'+contact+'</p>':"")
+      +(wa?'<p><a href="https://wa.me/'+wa+'" rel="noopener noreferrer">WhatsApp</a></p>':"")
+      +'</section>'
+    :'<section id="contact"><h2>تواصل / Contact</h2><p>بيانات التواصل لم تُدخل بعد. / Contact details not provided yet.</p></section>';
+  var indexHtml="<!DOCTYPE html>\n<html lang=\""+lang+"\" dir=\""+dir+"\"><head><meta charset=\"utf-8\">"+
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"+
+    "<meta name=\"description\" content=\""+desc+"\">"+
+    "<meta property=\"og:title\" content=\""+title+"\">"+
+    "<meta property=\"og:description\" content=\""+desc+"\">"+
     "<title>"+title+"</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body>"+
-    "<header class=\"hero\"><h1>"+title+"</h1><p>"+desc+"</p>"+
-    "<a class=\"cta\" href=\"#catalog\">تصفح المنتجات / Browse products</a></header>"+
-    "<main id=\"catalog\"><h2>الكتالوج / Catalog</h2>"+
-    "<input id=\"q\" placeholder=\"بحث / Search\" dir=\"auto\">"+
-    "<p id=\"empty\">لا منتجات بعد — أضف منتجاتك بأسعارك أنت. / No products yet — add yours with your own prices.</p>"+
-    "<section id=\"grid\" class=\"grid\"></section>"+
+    '<nav class="nav"><a href="#home">'+title+'</a><a href="#catalog">الكتالوج / Catalog</a>'+
+    '<a href="#contact">تواصل / Contact</a></nav>'+
+    '<header class="hero" id="home"><h1>'+title+"</h1><p>"+desc+"</p>"+
+    (industry?'<p class="meta">'+industry+(audience?" — "+audience:"")+"</p>":"")+
+    (purpose?'<p class="meta">'+purpose+"</p>":"")+
+    '<a class="cta" href="#catalog">'+ctaLabel+"</a></header>"+
+    '<main id="catalog"><h2>الكتالوج / Catalog</h2>'+
+    '<div class="tools"><input id="q" placeholder="بحث / Search" dir="auto">'+
+    '<select id="catSel" aria-label="Category"></select>'+
+    '<select id="sortSel" aria-label="Sort"><option value="">ترتيب / Sort</option>'+
+    '<option value="price-asc">السعر: الأقل / Price low</option>'+
+    '<option value="price-desc">السعر: الأعلى / Price high</option>'+
+    '<option value="name">الاسم / Name</option></select></div>'+
+    '<p id="empty">لا منتجات بعد — أضف منتجاتك بأسعارك أنت. / No products yet — add yours with your own prices.</p>'+
+    '<section id="grid" class="grid"></section><section id="detail"></section>'+
     "<h2>إضافة منتج / Add product</h2><div class=\"form\">"+
-    "<input id=\"pname\" placeholder=\"الاسم / Name\" dir=\"auto\">"+
-    "<input id=\"pprice\" type=\"number\" min=\"0\" step=\"0.01\" placeholder=\"السعر / Price\">"+
-    "<input id=\"pcur\" placeholder=\"العملة / Currency\">"+
-    "<input id=\"pdesc\" placeholder=\"وصف / Description\" dir=\"auto\">"+
-    "<button id=\"add\">إضافة / Add</button></div><p id=\"err\" role=\"alert\"></p>"+
-    "</main><script src=\"app.js\"><\/script></body></html>\n";
+    '<input id="pname" placeholder="الاسم / Name" dir="auto">'+
+    '<input id="pprice" type="number" min="0" step="0.01" placeholder="السعر / Price">'+
+    '<input id="pcur" placeholder="العملة / Currency">'+
+    '<input id="pcat" placeholder="الفئة / Category" dir="auto">'+
+    '<input id="pdesc" placeholder="وصف / Description" dir="auto">'+
+    '<button id="add">إضافة / Add</button></div><p id="err" role="alert"></p>'+
+    contactHtml+
+    "</main><footer><p>"+title+"</p></footer>"+
+    "<script src=\"app.js\"><\/script></body></html>\n";
   var css="body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee}"+
+    ".nav{display:flex;gap:16px;flex-wrap:wrap;padding:14px 20px;background:#161616;position:sticky;top:0}"+
+    ".nav a{color:#eee;text-decoration:none;font-weight:600}"+
     ".hero{padding:64px 20px;text-align:center;background:linear-gradient(135deg,#1a1a2e,#3a2a00)}"+
-    ".cta{display:inline-block;margin-top:16px;padding:12px 22px;background:#d4a017;color:#111;border-radius:12px;text-decoration:none;font-weight:700}"+
+    ".cta{display:inline-block;margin-top:16px;padding:12px 22px;background:"+color+";color:#111;border-radius:12px;text-decoration:none;font-weight:700}"+
     "main{max-width:960px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}"+
-    ".card{background:#1c1c1c;border:1px solid #333;border-radius:14px;padding:16px}.price{color:#d4a017;font-weight:700;font-size:20px}"+
-    ".form{display:grid;gap:8px}input{padding:12px;border-radius:10px;width:100%;box-sizing:border-box}"+
-    "button{padding:10px 14px;border-radius:10px;cursor:pointer}#err{color:#f88}"+
-    "@media(max-width:480px){.hero{padding:36px 14px}}\n";
-  var readme="# "+title+"\n\n"+(project.description||"")+"\n\n"+
+    ".card{background:#1c1c1c;border:1px solid #333;border-radius:14px;padding:16px}.price{color:"+color+";font-weight:700;font-size:20px}"+
+    ".tools{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-bottom:14px}"+
+    ".form{display:grid;gap:8px}input,select{padding:12px;border-radius:10px;width:100%;box-sizing:border-box}"+
+    "button{padding:10px 14px;border-radius:10px;cursor:pointer;margin-inline-end:6px}#err{color:#f88}"+
+    "footer{padding:24px;text-align:center;color:#999}"+
+    "@media(max-width:600px){.hero{padding:36px 14px}.tools{grid-template-columns:1fr}}\n";
+  var readme="# "+(biz.name||project.name)+"\n\n"+(biz.description||project.description||"")+"\n\n"+
     "Generated by DOMA Project Builder (deterministic template, not AI-written code).\n"+
-    "Business Landing Page / Product Catalog. Products and prices are user-entered only.\n\n"+
+    "Business Landing Page / Product Catalog. Products, prices and contact details are user-entered only.\n\n"+
     "## Run\nOpen `index.html`. Catalog persists in localStorage when available.\n";
   var files=[{path:"index.html",content:indexHtml},{path:"app.js",content:appJs},
     {path:"styles.css",content:css},{path:"README.md",content:readme},
@@ -5754,8 +5943,9 @@ function generatedBusinessFiles(project,spec){
     files:files.map(function(f){return{path:f.path,size:f.content.length};})};
   files.push({path:"manifest.json",content:JSON.stringify(manifest,null,2)});
   files.push({path:"PROJECT-REPORT.md",content:
-    "# Project report — "+title+"\n\n- Template: business-catalog (deterministic)\n"+
+    "# Project report — "+(biz.name||project.name)+"\n\n- Template: business-catalog (deterministic)\n"+
     "- Products seeded by user: "+seed.length+" (no invented prices)\n"+
+    "- Contact/WhatsApp: "+(wa?"user-supplied number":"not provided, none invented")+"\n"+
     "- Cloud execution: BLOCKED (no approved sandbox)\n"});
   return files;
 }
@@ -5920,6 +6110,20 @@ function builderCreateProject(ws,input){
     "unknown template "+input.template_family);
     spec.template_family=input.template_family;}
   if(input.products)spec.products=validateProducts(input.products);
+  if(input.business&&typeof input.business==="object"){
+    var b=input.business;
+    spec.business={name:String(b.name||"").slice(0,120),
+      description:String(b.description||"").slice(0,500),
+      industry:String(b.industry||"").slice(0,120),
+      audience:String(b.audience||"").slice(0,200),
+      purpose:String(b.purpose||"").slice(0,300),
+      language:String(b.language||"").slice(0,20),
+      brand_color:/^#[0-9a-fA-F]{6}$/.test(b.brand_color||"")?b.brand_color:"",
+      contact:String(b.contact||"").slice(0,200),
+      whatsapp:validWhatsApp(b.whatsapp)||"",
+      cta_label:String(b.cta_label||"").slice(0,80),
+      design_preferences:String(b.design_preferences||"").slice(0,300)};
+  }
   var project=createProject({name:input.name,description:input.description,
     project_type:spec.category,technology_stack:spec.platforms});
   ws.projects.push(project);ws.specs[project.id]=spec;
@@ -5963,6 +6167,150 @@ function builderCheckpoint(ws,projectId,name){
     next_action:"continue from stage map"});
   ws.checkpoints.push(chk);logEvent(ws,projectId,"checkpoint saved");
   return chk;
+}
+
+/* ---------- V45 full: project JSON backup export/import ----------
+   Versioned, secret-free, inert on import: imported JS is never executed
+   during import; artifacts stay data until explicit sandboxed preview. */
+var BACKUP_FORMAT_VERSION=1;
+var BACKUP_SUPPORTED_VERSIONS=[1];
+var BACKUP_MAX_BYTES=4*1024*1024;
+var SECRET_FIELD_RX=/(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|password|secret|credential|session[_-]?id|private[_-]?key|service[_-]?role)/i;
+function stripSecrets(value,path){
+  if(Array.isArray(value))return value.map(function(v,i){return stripSecrets(v,path+"["+i+"]");});
+  if(value&&typeof value==="object"){
+    var out={};
+    Object.keys(value).forEach(function(k){
+      if(SECRET_FIELD_RX.test(k))return; /* never exported */
+      out[k]=stripSecrets(value[k],path+"."+k);});
+    return out;
+  }
+  return value;
+}
+function findSecretFields(value,path,found){
+  path=path||"$";found=found||[];
+  if(Array.isArray(value)){value.forEach(function(v,i){findSecretFields(v,path+"["+i+"]",found);});return found;}
+  if(value&&typeof value==="object"){
+    Object.keys(value).forEach(function(k){
+      if(SECRET_FIELD_RX.test(k))found.push(path+"."+k);
+      findSecretFields(value[k],path+"."+k,found);});
+  }
+  return found;
+}
+function exportProject(ws,projectId){
+  ensureBuilderFields(ws);
+  var bundle=projectBundle(ws,projectId);
+  req(bundle,"project not found");
+  var backup={
+    formatVersion:BACKUP_FORMAT_VERSION,
+    exportedAt:nowIso(),
+    project:bundle.project,
+    spec:ws.specs[projectId]||null,
+    architecture:ws.specs[projectId]?ws.specs[projectId].suggested_architecture||null:null,
+    stages:stageMap(ws,projectId),
+    tasks:bundle.tasks,milestones:bundle.milestones,
+    decisions:bundle.decisions,checkpoints:bundle.checkpoints,
+    artifacts:projectArtifacts(ws,projectId),
+    testResults:ws.test_results[projectId]||null,
+    history:(ws.logs||[]).filter(function(l){return l.project_id===projectId;})
+  };
+  return stripSecrets(JSON.parse(JSON.stringify(backup)),"$");
+}
+function exportProjectJson(ws,projectId){
+  return JSON.stringify(exportProject(ws,projectId),null,2);
+}
+function validateBackup(data){
+  req(data&&typeof data==="object"&&!Array.isArray(data),"backup must be a JSON object");
+  req(typeof data.formatVersion==="number","backup formatVersion required");
+  req(BACKUP_SUPPORTED_VERSIONS.indexOf(data.formatVersion)>=0,
+      "unsupported backup version "+data.formatVersion);
+  req(data.project&&isStr(data.project.id)&&isStr(data.project.name),
+      "backup project.id and project.name required");
+  req(PROJECT_TYPES.indexOf(data.project.project_type||"web-app")>=0,
+      "backup project_type invalid");
+  ["tasks","milestones","decisions","checkpoints","artifacts","history"].forEach(function(k){
+    if(data[k]!==undefined)req(Array.isArray(data[k]),"backup."+k+" must be an array");});
+  var secrets=findSecretFields(data);
+  req(secrets.length===0,"backup contains secret-like fields, refused: "+secrets.join(", "));
+  var seenPaths={};
+  (data.artifacts||[]).forEach(function(a,i){
+    req(a&&typeof a==="object","artifact "+i+" invalid");
+    validateArtifactPath(a.path);
+    req(!seenPaths[a.path],"duplicate artifact path "+a.path);seenPaths[a.path]=1;
+    req(typeof a.content==="string","artifact "+a.path+" content must be string");
+    req(a.content.length<=512*1024,"artifact "+a.path+" too large");
+    if(a.type!==undefined)req(typeof a.type==="string"&&a.type.length<=80,
+      "artifact "+a.path+" type invalid");
+  });
+  var seenTasks={};
+  (data.tasks||[]).forEach(function(t,i){
+    req(t&&isStr(t.id)&&isStr(t.title),"task "+i+" id/title required");
+    req(!seenTasks[t.id],"duplicate task id "+t.id);seenTasks[t.id]=1;
+    if(t.status!==undefined)req(TASK_STATUS.indexOf(t.status)>=0,"task status invalid "+t.status);
+    if(t.status==="Completed")
+      req(Array.isArray(t.evidence)&&t.evidence.length>0,
+          "completed task "+t.id+" has no evidence in backup");
+  });
+  return true;
+}
+function parseBackupJson(text){
+  req(typeof text==="string"&&text.length>0,"backup file empty");
+  req(text.length<=BACKUP_MAX_BYTES,"backup file too large (max 4MB)");
+  var data;
+  try{data=JSON.parse(text);}catch(e){
+    throw new Error("DOMA_ENG validation: malformed JSON backup");}
+  validateBackup(data);
+  return data;
+}
+function importProject(ws,data,opts){
+  ensureBuilderFields(ws);opts=opts||{};
+  if(typeof data==="string")data=parseBackupJson(data);
+  else validateBackup(data);
+  var existing=ws.projects.filter(function(p){return p.id===data.project.id;})[0];
+  var nameClash=ws.projects.filter(function(p){
+    return p.name===data.project.name&&p.id!==data.project.id;})[0];
+  var mode=opts.mode||"new";
+  req(["new","replace"].indexOf(mode)>=0,"import mode must be new or replace");
+  if(mode==="replace"){
+    req(existing,"replace target project not found");
+    req(opts.confirmReplace===true,
+        "explicit confirmation required before replacing an existing project");
+    /* remove old project data only after full validation above */
+    ws.projects=ws.projects.filter(function(p){return p.id!==existing.id;});
+    ws.tasks=ws.tasks.filter(function(t){return t.project_id!==existing.id;});
+    ws.milestones=ws.milestones.filter(function(m){return m.project_id!==existing.id;});
+    ws.decisions=ws.decisions.filter(function(d){return d.project_id!==existing.id;});
+    ws.checkpoints=ws.checkpoints.filter(function(c){return c.project_id!==existing.id;});
+    ws.artifacts=ws.artifacts.filter(function(a){return a.project_id!==existing.id;});
+    delete ws.specs[existing.id];delete ws.stages[existing.id];
+    delete ws.test_results[existing.id];
+  }
+  var project=JSON.parse(JSON.stringify(data.project));
+  var renamed=false;
+  if(mode==="new"&&(existing||nameClash)){
+    /* duplicate import becomes a distinct copy, never a silent overwrite */
+    var oldId=project.id,origName=project.name,newId=uid("proj");
+    renamed=true;
+    data=JSON.parse(JSON.stringify(data).split(oldId).join(newId));
+    project=data.project;project.id=newId;
+    project.name=origName+" (نسخة مستوردة)";
+  }
+  project.updated_at=nowIso();
+  ws.projects.push(project);
+  if(data.spec)ws.specs[project.id]=data.spec;
+  if(data.stages)ws.stages[project.id]=data.stages;
+  (data.tasks||[]).forEach(function(t){t.project_id=project.id;ws.tasks.push(t);});
+  (data.milestones||[]).forEach(function(m){m.project_id=project.id;ws.milestones.push(m);});
+  (data.decisions||[]).forEach(function(d){d.project_id=project.id;ws.decisions.push(d);});
+  (data.checkpoints||[]).forEach(function(c){c.project_id=project.id;ws.checkpoints.push(c);});
+  (data.artifacts||[]).forEach(function(a){
+    a.project_id=project.id;
+    ws.artifacts.push(createArtifact(a));});
+  if(data.testResults)ws.test_results[project.id]=data.testResults;
+  (data.history||[]).forEach(function(h){h.project_id=project.id;ws.logs.push(h);});
+  logEvent(ws,project.id,"project imported from JSON backup v"+data.formatVersion);
+  return{project:project,renamed:renamed,mode:mode,
+    artifacts:(data.artifacts||[]).length,tasks:(data.tasks||[]).length};
 }
 function executionProviders(){
   return[
@@ -6016,7 +6364,15 @@ return{STORE_KEY:STORE_KEY,PROJECT_TYPES:PROJECT_TYPES,TASK_STATUS:TASK_STATUS,
   approveSpec:approveSpec,builderCheckpoint:builderCheckpoint,
   executionProviders:executionProviders,runWithCancellation:runWithCancellation,
   detectTemplateFamily:detectTemplateFamily,validateProducts:validateProducts,
-  generatedBusinessFiles:generatedBusinessFiles};
+  generatedBusinessFiles:generatedBusinessFiles,
+  EVIDENCE_TYPES:EVIDENCE_TYPES,validateEvidence:validateEvidence,
+  addTask:addTask,updateTask:updateTask,setTaskStatus:setTaskStatus,
+  reopenTask:reopenTask,blockedTasks:blockedTasks,findTask:findTask,
+  BACKUP_FORMAT_VERSION:BACKUP_FORMAT_VERSION,
+  exportProject:exportProject,exportProjectJson:exportProjectJson,
+  validateBackup:validateBackup,parseBackupJson:parseBackupJson,
+  importProject:importProject,findSecretFields:findSecretFields,
+  validWhatsApp:validWhatsApp};
 })();
 if(typeof window!=="undefined")window.DOMA_ENG=DOMA_ENG;
 </script>
@@ -6059,9 +6415,13 @@ function render(){
     +'<option value="business-catalog">Business Landing / Catalog — صفحة بيزنس وكتالوج</option></select></div>'
     +'<div class="f-row"><label>'+(a?"منتجاتك (اختياري، سطر لكل منتج: الاسم|السعر|العملة|وصف)":"Your products (optional, one per line: name|price|currency|desc)")+'</label>'
     +'<textarea id="pbProducts" dir="auto" rows="2" style="width:100%" placeholder=""></textarea></div>'
+    +'<div class="f-row"><label>'+(a?"بيانات البيزنس للكتالوج (اختياري): الاسم|الصناعة|الجمهور|الغرض|اللغة|لون #RRGGBB|تواصل|واتساب|نص زر":"Business intake (optional): name|industry|audience|purpose|language|color #RRGGBB|contact|whatsapp|CTA")+'</label>'
+    +'<input type="text" id="pbBusiness" dir="auto" placeholder=""></div>'
     +'<div class="btn-row"><button type="button" class="btn primary" id="pbCreate">'
     +(a?"أنشئ وحلّل":"Create & analyze")+"</button>"
     +'<button type="button" class="btn" id="pbClose">'+(a?"إغلاق":"Close")+"</button></div>";
+  h+='<div class="f-row"><label>'+(a?"استيراد نسخة مشروع JSON":"Import project JSON backup")+'</label>'
+    +'<input type="file" id="pbImport" accept=".json,application/json"></div>';
   if(projects.length){
     h+="<h3>"+(a?"مشاريعي":"My projects")+"</h3><div class=\"btn-row\">"
       +projects.map(function(p){
@@ -6097,14 +6457,27 @@ function render(){
       +'<button type="button" class="btn" id="pbPreview">'
       +(a?"معاينة آمنة":"Safe preview")+"</button>"
       +'<button type="button" class="btn" id="pbZip">ZIP</button>'
-      +'<button type="button" class="btn" id="pbCheckpoint">Checkpoint</button></div>';
+      +'<button type="button" class="btn" id="pbCheckpoint">Checkpoint</button>'
+      +'<button type="button" class="btn" id="pbExport">JSON Backup</button></div>';
     if(cur.tasks.length){
       h+="<h3>"+(a?"المهام":"Tasks")+"</h3><ul>"+cur.tasks.map(function(t){
         return "<li dir=\"auto\"><b>"+escH(t.title)+"</b> — "+escH(t.status)
           +" · "+escH(t.priority)
           +(t.dependencies.length?" · deps:"+t.dependencies.length:"")
+          +(t.files&&t.files.length?" · "+escH(t.files.join(", ")):"")
+          +"<br>"+escH(t.description||"")
           +"<br>"+escH((t.acceptance_criteria||[]).join("؛ "))
-          +(t.result?"<br>"+escH(t.result.summary):"")+"</li>";}).join("")+"</ul>";
+          +(t.required_tests&&t.required_tests.length?"<br>Tests: "+escH(t.required_tests.join("؛ ")):"")
+          +(t.status==="Blocked"?"<br>⛔ "+escH(t.blocked_reason||""):"")
+          +(t.evidence&&t.evidence.length?"<br>Evidence: "+escH(t.evidence.map(function(e){return e.type+": "+e.reference;}).join("؛ ")):"")
+          +(t.completed_at?"<br>"+escH(t.completed_at):"")
+          +(t.result?"<br>"+escH(t.result.summary):"")
+          +'<br><button type="button" class="btn" data-pb-complete="'+escH(t.id)+'">'
+          +(a?"إكمال بدليل اختبار":"Complete with test evidence")+"</button>"
+          +'<button type="button" class="btn" data-pb-block="'+escH(t.id)+'">Block</button>'
+          +(t.status==="Completed"?'<button type="button" class="btn" data-pb-reopen="'+escH(t.id)+'">'
+            +(a?"إعادة فتح":"Reopen")+"</button>":"")
+          +"</li>";}).join("")+"</ul>";
     }
     if(cur.milestones.length)h+="<p><b>Milestones:</b> "
       +escH(cur.milestones.map(function(m){return m.title+" ("+m.status+")";}).join("، "))+"</p>";
@@ -6130,10 +6503,26 @@ function render(){
         description:el("pbDesc").value,
         category:el("pbCat").value||null,platforms:["web"],
         template_family:el("pbTemplate").value||null,
+        business:(function(){var f=el("pbBusiness").value.split("|");
+          return f.join("").trim()?{name:(f[0]||"").trim(),industry:(f[1]||"").trim(),
+            audience:(f[2]||"").trim(),purpose:(f[3]||"").trim(),
+            language:(f[4]||"").trim(),brand_color:(f[5]||"").trim(),
+            contact:(f[6]||"").trim(),whatsapp:(f[7]||"").trim(),
+            cta_label:(f[8]||"").trim()}:null;})(),
         products:prods.length?prods:null});
       currentId=r.project.id;save();render();
       toast(a?"اتعمل المشروع والمواصفات ✓":"Project and spec created ✓");
     }catch(e){toast(String(e.message||e));}});
+  el("pbImport").addEventListener("change",function(){
+    var f=el("pbImport").files&&el("pbImport").files[0];if(!f)return;
+    if(f.size>4*1024*1024){toast(a?"الملف كبير (الحد 4MB)":"File too large (4MB max)");return;}
+    var rd=new FileReader();
+    rd.onload=function(){try{
+      var r=E.importProject(ws,String(rd.result||""),{mode:"new"});
+      currentId=r.project.id;save();render();
+      toast((a?"استورد المشروع ✓ ":"Imported ✓ ")+r.project.name);
+    }catch(e){toast(String(e.message||e));}};
+    rd.readAsText(f);});
   Array.prototype.forEach.call(box.querySelectorAll("[data-pb-open]"),function(b){
     b.addEventListener("click",function(){currentId=b.getAttribute("data-pb-open");render();});});
   if(!cur)return;
@@ -6169,6 +6558,41 @@ function render(){
       link.href=url;link.download="doma-project.zip";link.click();
       setTimeout(function(){URL.revokeObjectURL(url);},4000);
     }catch(e){toast(String(e.message||e));}});
+  el("pbExport").addEventListener("click",function(){
+    try{
+      var blob=new Blob([E.exportProjectJson(ws,currentId)],{type:"application/json"});
+      var url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download="doma-project-backup.json";link.click();
+      setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    }catch(e){toast(String(e.message||e));}});
+  Array.prototype.forEach.call(box.querySelectorAll("[data-pb-complete]"),function(b){
+    b.addEventListener("click",function(){try{
+      var tid=b.getAttribute("data-pb-complete");
+      var t=E.findTask(ws,tid);
+      var tests=ws.test_results[currentId];
+      if(!tests||tests.passed!==tests.total)
+        throw new Error(a?"شغّل الاختبارات المحلية ونجّحها الأول، الدليل لازم يكون حقيقي"
+          :"Run and pass local tests first; evidence must be real");
+      E.setTaskStatus(ws,tid,"Completed",{evidence:{type:"passing-test",
+        summary:tests.passed+"/"+tests.total+" local tests passed",
+        reference:"runGeneratedTests "+tests.ran_at,
+        criteria_met:(t.acceptance_criteria&&t.acceptance_criteria.length)
+          ?t.acceptance_criteria:["local tests passed"],
+        tests:tests.results.map(function(x){return x.name;})}});
+      save();render();toast(a?"اكتملت بدليل ✓":"Completed with evidence ✓");
+    }catch(e){toast(String(e.message||e));}});});
+  Array.prototype.forEach.call(box.querySelectorAll("[data-pb-block]"),function(b){
+    b.addEventListener("click",function(){try{
+      var reason=prompt(a?"سبب التعطيل؟":"Blocker reason?");
+      if(reason===null)return;
+      E.setTaskStatus(ws,b.getAttribute("data-pb-block"),"Blocked",{blocked_reason:reason});
+      save();render();
+    }catch(e){toast(String(e.message||e));}});});
+  Array.prototype.forEach.call(box.querySelectorAll("[data-pb-reopen]"),function(b){
+    b.addEventListener("click",function(){try{
+      E.reopenTask(ws,b.getAttribute("data-pb-reopen"),"user reopened");
+      save();render();
+    }catch(e){toast(String(e.message||e));}});});
   el("pbCheckpoint").addEventListener("click",function(){
     try{E.builderCheckpoint(ws,currentId,"manual");save();render();
       toast("Checkpoint ✓");}catch(e){toast(String(e.message||e));}});
@@ -6197,7 +6621,16 @@ var FIELDS=[
  ["taxPct","ضريبة/VAT % (اتركها فاضية لو مش متأكد)","Tax/VAT % (leave empty if unsure)"],
  ["returnsPct","مرتجعات %","Returns %"],["orders","طلبات","Orders"],
  ["advertisingSpend","إعلان","Advertising"],["cac","CAC (بديل الإعلان)","CAC (alt to ads)"],
- ["fixedExpenses","مصاريف ثابتة","Fixed expenses"]];
+ ["fixedExpenses","مصاريف ثابتة","Fixed expenses"],
+ ["manufacturingCost","تصنيع","Manufacturing"],["packagingCost","تغليف","Packaging"],
+ ["customsCost","جمارك/استيراد","Customs/import"],
+ ["vatPct","VAT % منفصلة (فاضية لو مش متأكد)","VAT % separate (empty if unsure)"],
+ ["otherVariablePerOrder","رسوم متغيرة أخرى للطلب","Other variable fees/order"],
+ ["initialInventory","مخزون أولي","Initial inventory"],
+ ["setupCosts","تكاليف إعداد","Setup costs"],
+ ["availableCapital","رأس مال متاح","Available capital"],
+ ["customOrders","سيناريو مخصص: طلبات","Custom scenario orders"],
+ ["customAds","سيناريو مخصص: إعلان","Custom scenario ads"]];
 function render(){
  var a=ar(),box=el("finModal");if(!box)return;
  var h="<h2>"+(a?"الحاسبة المالية — Financial Calculator":"Financial Calculator")+"</h2>"
@@ -6222,6 +6655,9 @@ function render(){
   var v={currency:el("fin_currency").value||"USD",
     fxTo:el("fin_fxTo").value||null,fxRate:el("fin_fxRate").value};
   FIELDS.forEach(function(f){v[f[0]]=el("fin_"+f[0]).value;});
+  if(v.customOrders!==""&&v.customOrders!==undefined)
+    v.customScenarios=[{name:"custom",orders:Number(v.customOrders),
+      advertisingSpend:Number(v.customAds||0)}];
   var m=DOMA_FIN.uiModel(v),r=m.result,out=el("finOut");
   if(!r.ok){out.innerHTML="<p>"+esc(DOMA_FIN.format(r,a))+"</p>";return;}
   function money(x){return x===null?"—":Number(x).toFixed(2)+" "+r.currency;}
@@ -6236,6 +6672,12 @@ function render(){
    +money(m.operatingResult)+"<br>"
    +(a?"حد إعلان التعادل: ":"Break-even ad limit: ")+money(m.breakEvenAdLimit)+"<br>"
    +(a?"تدفق نقدي صافي: ":"Net cash flow: ")+money(r.cashFlow.net)+"<br>"
+   +(a?"تكلفة متغيرة كلية للطلب: ":"Total variable/order: ")+money(r.totalVariableCostPerOrder)+"<br>"
+   +(a?"إيراد التعادل: ":"Break-even revenue: ")+money(r.breakEvenRevenue)+"<br>"
+   +(a?"رأس مال متبقي: ":"Remaining capital: ")+money(r.remainingCapital)+"<br>"
+   +"ROI: "+(r.roi===null?"—":r.roi.toFixed(2)+"%")+"<br>"
+   +((r.warnings&&r.warnings.length)?esc(r.warnings.join("؛ "))+"<br>":"")
+   +((m.warnings&&m.warnings.length)?esc(m.warnings.join("؛ "))+"<br>":"")
    +(a?"مدخلات ناقصة: ":"Missing inputs: ")
    +esc(m.missingInputs.join(", ")||"—")+"<br>"
    +(a?"تكاليف مستبعدة: ":"Excluded costs: ")

@@ -938,6 +938,202 @@ details.resp{background:var(--surface);border:1px solid var(--border);border-rad
  .card-btn:hover,#runBtn:hover:not(:disabled),.btn:hover{transform:none}
 }
 
+/* ================= DOMA Studio =================
+   Modern AI-chat interface: calm neutrals, one gold accent,
+   clean sans type, pill composer, flat cards. */
+:root,:root[data-theme="light"]{color-scheme:light;
+ --bg:#ffffff;--bg2:#f7f7f5;--surface:#ffffff;--surface2:#f4f4f2;--surface3:#e9e9e6;
+ --text:#1c1c1a;--dim:#5f5f5a;--dim2:#8a8a84;--border:#e6e6e2;--border2:#d6d6d0;
+ --accent:#c08a1e;--accent2:#9a6d12;--on-accent:#ffffff;--ok:#1f7a4d;--err:#c0392b;--warn:#9a6206;--link:#9a6d12;
+ --topbar-bg:rgba(255,255,255,.9);--dock0:rgba(255,255,255,0);--selected-bg:#fbf3df;
+ --warn-bg:#fdf6e3;--warn-border:#ecd9a8;--err-bg:#fdf0ef;--err-border:#efc4c0;--err-text:#8c2b21;
+ --license-bg:#f4f4f2;--license-text:#4a4a46;--glow:rgba(192,138,30,.10);
+ --shadow:0 8px 30px rgba(0,0,0,.07),0 1px 4px rgba(0,0,0,.05);
+ --gold-grad:linear-gradient(135deg,#a8791a,#d9a94a);
+ --side-bg:#f7f7f5;--side-text:#1c1c1a;--side-dim:#6b6b66;--side-hover:#ececea;--side-active:#e7e7e3;
+ --serif:"IBM Plex Sans Arabic",system-ui,sans-serif}
+:root[data-theme="dark"]{color-scheme:dark;
+ --bg:#212120;--bg2:#1a1a19;--surface:#2a2a29;--surface2:#333332;--surface3:#3d3d3b;
+ --text:#f2f1ec;--dim:#b8b6ae;--dim2:#8f8d85;--border:#383836;--border2:#4a4a47;
+ --accent:#e0aa4e;--accent2:#eec27a;--on-accent:#241a05;--ok:#6fce93;--err:#f08a7d;--warn:#eec27a;--link:#eec27a;
+ --topbar-bg:rgba(33,33,32,.9);--dock0:rgba(33,33,32,0);--selected-bg:#3d3524;
+ --warn-bg:#38311f;--warn-border:#5c4f2c;--err-bg:#3d2724;--err-border:#633a35;--err-text:#f3c1b8;
+ --license-bg:#262625;--license-text:#d8d6cc;--glow:rgba(224,170,78,.10);
+ --shadow:0 10px 34px rgba(0,0,0,.4),0 1px 4px rgba(0,0,0,.3);
+ --gold-grad:linear-gradient(135deg,#c9972f,#ecca7d);
+ --side-bg:#171716;--side-text:#f2f1ec;--side-dim:#a3a198;--side-hover:#262625;--side-active:#30302e}
+body{background:var(--bg);font-size:15.5px;letter-spacing:0}
+::selection{background:rgba(217,169,74,.35);color:inherit}
+/* Sidebar */
+#sidebar{background:var(--side-bg);border-inline-end:1px solid var(--border);color:var(--side-text);box-shadow:none;width:272px;flex-basis:272px}
+.side-head{padding:18px 16px 8px}
+.brand-mark{width:38px;height:38px;flex-basis:38px;border-radius:11px;background:#1c1c1a;border:0;box-shadow:none}
+.brand-name{font-family:inherit;font-size:17px;font-weight:700;letter-spacing:0;color:var(--side-text)}
+.brand-name span{font-family:inherit;letter-spacing:2px;color:var(--accent);font-size:14px}
+.brand-sub{color:var(--side-dim);font-size:11.5px}
+#newBtn{margin-top:16px;background:var(--text);color:var(--bg);border:0;border-radius:999px;
+ font-weight:600;font-size:14.5px;padding:11px 16px;box-shadow:none}
+#newBtn svg{color:var(--accent)}
+#newBtn:hover{filter:none;opacity:.88;transform:none;color:var(--bg)}
+.side-search{padding:10px 16px 4px}
+.side-search input{background:transparent;border:1px solid transparent;border-radius:10px;color:var(--side-text);padding:9px 12px;min-height:40px}
+.side-search input::placeholder{color:var(--side-dim)}
+.side-search input:focus{background:var(--surface);border-color:var(--border);outline:none}
+.side-label{padding:14px 18px 5px;color:var(--side-dim);font-size:11.5px;letter-spacing:.4px;font-weight:600}
+#historyList{padding:2px 10px 10px}
+.hist-item{border-radius:10px;padding:10px 12px;color:var(--side-text);border:0}
+.hist-item:hover{background:var(--side-hover)}
+.hist-item.active{background:var(--side-active);border:0}
+.hist-meta{color:var(--side-dim)}
+.hist-empty{color:var(--side-dim)}
+.side-foot{border-top:1px solid var(--border);padding:10px}
+.side-nav button{border-radius:10px;padding:10px 12px;color:var(--side-dim);font-size:14px}
+.side-nav button:hover{background:var(--side-hover);color:var(--side-text)}
+.side-nav button.active{background:var(--side-active);color:var(--side-text)}
+.side-nav svg{color:var(--side-dim)}
+.side-nav button.active svg,.side-nav button:hover svg{color:var(--accent)}
+/* Topbar */
+.topbar{background:var(--topbar-bg);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:10px 20px;min-height:58px}
+.top-brand{font-family:inherit;font-size:16px;font-weight:700;letter-spacing:0}
+.top-brand .gold{font-family:inherit;letter-spacing:2px;background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--accent)}
+.ghost-btn{border-radius:999px;padding:8px 15px}
+.wrap{width:min(800px,100%);padding:28px 22px 44px}
+/* Hero: calm greeting, like a modern chat app */
+.home-hero{padding:9dvh 0 26px;text-align:center}
+.home-icon{width:64px;height:64px;border-radius:19px;margin:0 auto 16px;background:#1c1c1a;border:0;box-shadow:var(--shadow)}
+.home-icon svg{width:40px;height:40px}
+.home-name{display:none}
+.gold-rule{display:none}
+.home-hero h1{font-family:inherit;font-size:clamp(26px,4.4vw,34px);font-weight:600;line-height:1.55;margin-top:0;letter-spacing:-.2px}
+.home-hero p{font-size:15px;line-height:1.9;max-width:540px;margin-top:10px;color:var(--dim)}
+/* Composer */
+.composer-wrap{width:min(800px,100%)}
+.composer{background:var(--surface);border:1px solid var(--border2);border-radius:26px;
+ padding:12px 14px 9px;box-shadow:var(--shadow)}
+.composer::before{display:none}
+.composer:focus-within{border-color:var(--dim2);box-shadow:var(--shadow)}
+#question{font-size:16.5px;line-height:1.7;min-height:48px;padding:8px 6px 4px}
+.plus-btn,.icon-tool,.mic-btn{width:40px;height:40px;min-height:40px;flex-basis:40px;color:var(--dim);border-radius:50%}
+.plus-btn:hover,.icon-tool:hover,.mic-btn:hover{background:var(--surface2);color:var(--text)}
+.plus-btn[aria-expanded="true"],.icon-tool[aria-pressed="true"]{background:var(--selected-bg);color:var(--accent2)}
+#runBtn{width:40px;height:40px;min-height:40px;flex-basis:40px;background:var(--text);color:var(--bg);
+ border-radius:50%;box-shadow:none}
+#runBtn:hover:not(:disabled){filter:none;opacity:.85;transform:none}
+#runBtn:disabled{opacity:.35}
+.mic-btn.listening{background:var(--err);color:#fff;box-shadow:0 0 0 6px rgba(192,57,43,.16)}
+.composer-hint{margin-top:10px;font-size:12px;color:var(--dim2)}
+.panel{border-bottom:1px solid var(--border);padding-bottom:14px}
+.field-label{font-size:12px;letter-spacing:.2px;color:var(--dim);font-weight:600}
+.chip{border-radius:999px;padding:8px 16px;background:var(--surface);border:1px solid var(--border2)}
+.chip:hover{border-color:var(--dim2);color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--text);border-color:transparent;color:var(--bg);box-shadow:none}
+.seg{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:3px}
+.seg button{border-radius:9px;padding:7px 15px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.prov-card{border-radius:14px;background:var(--surface)}
+.prov-card:hover{border-color:var(--dim2)}
+.prov-card[aria-pressed="true"]{background:var(--selected-bg);border-color:var(--accent)}
+#customInstr{border-radius:12px;background:var(--surface2);border:1px solid var(--border)}
+#customInstr:focus{border-color:var(--dim2);box-shadow:none}
+.tpl-chip{background:var(--surface);border:1px solid var(--border)}
+.tpl-chip:hover{border-color:var(--dim2)}
+/* Voice bar */
+.voice-bar{background:var(--surface);border:1px solid var(--border2);border-radius:18px;
+ padding:12px 16px;box-shadow:var(--shadow);margin-bottom:10px}
+.voice-bar button{background:var(--text);color:var(--bg);border:0;border-radius:999px;
+ padding:9px 18px;font-weight:600;box-shadow:none}
+.voice-bar button:hover{filter:none;opacity:.88}
+#voiceCancelBtn{background:var(--surface2);color:var(--text)}
+/* Home cards: flat, quiet */
+.cards{grid-template-columns:repeat(3,1fr);gap:11px;margin-top:24px}
+.card-btn{flex-direction:column;align-items:flex-start;gap:8px;min-height:118px;padding:17px 16px;
+ border-radius:18px;background:var(--surface);border:1px solid var(--border)}
+.card-btn::after{display:none}
+.card-btn:hover{border-color:var(--border2);background:var(--surface2);transform:none;box-shadow:none}
+.card-btn .cico{width:40px;height:40px;flex-basis:40px;border-radius:12px;
+ background:var(--surface2);color:var(--accent2);border:0;box-shadow:none}
+.card-btn b{font-size:15px;font-weight:600}
+.card-btn .ctext span{font-size:12.5px;color:var(--dim)}
+.home-tiny-links{margin-top:24px}
+.home-tiny-links button{color:var(--dim)}
+.home-tiny-links button:hover{color:var(--text)}
+/* Messages */
+.msg-user .bubble{background:var(--surface2);border:0;border-radius:22px;border-end-end-radius:8px;
+ padding:12px 18px;box-shadow:none}
+.avatar{background:#1c1c1a;border:0;border-radius:10px}
+.report h2{font-family:inherit;font-size:23px;font-weight:700;line-height:1.6}
+.report-meta{color:var(--dim2);font-weight:500;letter-spacing:0}
+.md{font-size:15.5px;line-height:2}
+.md h3{font-family:inherit;font-size:19px;font-weight:700;border-bottom:0;margin:26px 0 6px;padding-bottom:0}
+.md h4{color:var(--text);font-size:16px}
+.md-table th{background:var(--surface2);color:var(--text)}
+.report-actions button{background:var(--surface);border:1px solid var(--border2);border-radius:999px;padding:9px 17px;font-weight:600}
+.report-actions button:hover{border-color:var(--dim2);color:var(--text);transform:none;background:var(--surface2)}
+details.resp{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.stages,.rs-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:none}
+.notice{border-radius:16px;background:var(--surface)}
+.followup input{background:var(--surface);border:1px solid var(--border2);border-radius:999px;padding:11px 18px}
+.followup input:focus{border-color:var(--dim2);box-shadow:none}
+.followup button{background:var(--text);color:var(--bg);border-radius:999px;padding:11px 22px;font-weight:600}
+/* Pages */
+.page h1{font-family:inherit;font-size:30px;font-weight:700}
+.card,.panel-box,.scene-card,.platform-card,.source-card,.entry-card,.subject-card{
+ background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:none}
+.card h2,.panel-box h2{font-family:inherit;font-size:19px;font-weight:700}
+.btn{background:var(--surface);border:1px solid var(--border2);border-radius:999px;padding:10px 19px;font-weight:600}
+.btn:hover{border-color:var(--dim2);color:var(--text);transform:none;background:var(--surface2)}
+.btn.primary,.link-row .primary,.big-dl button{background:var(--text);color:var(--bg);border:0;box-shadow:none}
+.btn.primary:hover,.link-row .primary:hover,.big-dl button:hover{filter:none;opacity:.88;color:var(--bg)}
+.link-row a,.link-row button,.engine-row a{background:var(--surface);border:1px solid var(--border2);border-radius:999px;padding:10px 17px}
+.link-row a:hover,.link-row button:hover,.engine-row a:hover{border-color:var(--dim2);color:var(--text);background:var(--surface2)}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.stat .num{font-family:inherit;font-size:26px;color:var(--text)}
+.txt-input,.select-input,.form-grid input,.form-grid select,.form-grid textarea,
+.big-search input,.editor-area{background:var(--surface);border:1px solid var(--border2);border-radius:12px}
+.txt-input:focus,.select-input:focus,.form-grid input:focus,.form-grid select:focus,
+.form-grid textarea:focus,.big-search input:focus,.editor-area:focus{border-color:var(--dim2);box-shadow:none}
+.big-search input{border-radius:999px;padding:14px 20px;box-shadow:var(--shadow)}
+.prov-set{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.switch input:checked + .track{background:var(--accent)}
+.steps li::before{background:#1c1c1a;color:#ecca7d;border:0;font-family:inherit}
+.lib-item{background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.lib-item:hover{border-color:var(--border2);transform:none;background:var(--surface2)}
+.lib-cat h3{font-family:inherit;font-size:16px;color:var(--text)}
+.aspect-btn{background:var(--surface);border:1px solid var(--border2);border-radius:14px}
+.aspect-btn:hover{border-color:var(--dim2)}
+.aspect-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--selected-bg);color:var(--accent2)}
+#vidCanvas{border-radius:18px;border:1px solid var(--border2);box-shadow:var(--shadow)}
+.install-banner{border-radius:18px;border:1px solid var(--border2);background:var(--surface)}
+.device-tabs button{background:var(--surface);border:1px solid var(--border2);border-radius:999px}
+.device-tabs button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:transparent}
+.vs-table th{background:var(--surface2);color:var(--text)}
+.app-identity b{font-family:inherit;font-size:23px}
+#splash{background:#171716}
+#splash .splash-icon{border:0;border-radius:28px;background:#232322;box-shadow:0 30px 70px rgba(0,0,0,.55)}
+#splash .splash-name{font-family:inherit;font-size:22px;letter-spacing:0;color:#f2f1ec}
+#splash .splash-name span{font-family:inherit;letter-spacing:4px;color:#e0aa4e}
+.empty h1{font-family:inherit;font-size:30px;font-weight:600}
+.suggestions button{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.suggestions button:hover{border-color:var(--border2);color:var(--text);transform:none;background:var(--surface2)}
+@media (max-width:860px){
+ .wrap{padding:20px 16px 36px}
+ .home-hero{padding:5dvh 0 22px}
+ .home-icon{width:58px;height:58px;border-radius:17px}
+ .home-icon svg{width:36px;height:36px}
+ .home-hero h1{font-size:27px}
+ .composer{border-radius:24px;padding:11px 12px 8px}
+ #question{font-size:16px;min-height:46px}
+ .cards{grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+ .card-btn{min-height:106px;padding:15px 14px;border-radius:16px}
+ .card-btn .cico{width:36px;height:36px;flex-basis:36px;border-radius:11px}
+ .card-btn b{font-size:14px}
+ .report h2{font-size:21px}
+ .page h1{font-size:26px}
+ .card,.panel-box,.scene-card,.platform-card{padding:18px;border-radius:16px}
+}
+@media (prefers-reduced-motion:reduce){
+ .home-hero{animation:none}
+}
 </style>
 </head>
 <body>
@@ -1023,8 +1219,8 @@ var MODES=[
 var PROVIDERS=[
  {id:"pollinations",name:"دومة المدمج",kind:"free",open:true,noKey:true,defModel:"builtin",keyUrl:"",
   tagAr:"مدمج — بدون مفتاح",tagEn:"Built-in — no key",
-  noteAr:"المحرك المدمج في دومة بيشتغل فوراً من غير حساب: نص وصور وصوت. النص بيجرّب أكتر من خدمة مجانية (OVH وKilo وPollinations وLLM7 وKeylessAI) وبياخد أول رد يوصل، فلو واحدة مشغولة أو واقعة بيبدّل لغيرها تلقائياً. الصور من Pollinations وحدّها المجاني الحقيقي (اتقاس 19 ديسمبر 2026): صورة واحدة كل 45 ثانية لكل شبكة، فلو طلبت صورتين ورا بعض دومة هيستنى ويحاول تاني لوحده. وصف الصورة بالعربي بيترجم تلقائياً لوصف إنجليزي قصير قبل التوليد عشان النتيجة تطابق طلبك. بعض الخدمات المجانية ممكن تسجّل الأسئلة لتحسين منتجاتها، فمتكتبش بيانات حساسة. المفاتيح اختيارية تماماً ومش شرط لاستخدام دومة.",
-  noteEn:"DOMA's built-in engine works immediately with no account: text, images and voice. Text tries several free services (OVH, Kilo, Pollinations, LLM7, KeylessAI) and takes the first reply, switching automatically if one is busy or down. Images come from Pollinations; its real free limit (measured 19 Dec 2026) is one image every 45 seconds per network, so back-to-back image requests wait and retry automatically. Arabic image descriptions are translated to a short English prompt before generation so the result matches your request. Some free services may log prompts to improve their products, so do not enter sensitive data. Keys are entirely optional."},
+  noteAr:"المحرك المدمج في دومة بيشتغل فوراً من غير حساب: نص وصور وصوت. النص بيجرّب أكتر من خدمة مجانية (OVH وKilo وLLM7) وبياخد أول رد سليم يوصل، فلو واحدة مشغولة أو واقعة بيبدّل لغيرها تلقائياً. الصور من Pollinations وحدّها المجاني الحقيقي (اتقاس 19 ديسمبر 2026): صورة واحدة كل 45 ثانية لكل شبكة، فلو طلبت صورتين ورا بعض دومة هيستنى ويحاول تاني لوحده. وصف الصورة بالعربي بيترجم تلقائياً لوصف إنجليزي قصير قبل التوليد عشان النتيجة تطابق طلبك. بعض الخدمات المجانية ممكن تسجّل الأسئلة لتحسين منتجاتها، فمتكتبش بيانات حساسة. المفاتيح اختيارية تماماً ومش شرط لاستخدام دومة.",
+  noteEn:"DOMA's built-in engine works immediately with no account: text, images and voice. Text tries several free services (OVH, Kilo, LLM7) and takes the first valid reply, switching automatically if one is busy or down. Images come from Pollinations; its real free limit (measured 19 Dec 2026) is one image every 45 seconds per network, so back-to-back image requests wait and retry automatically. Arabic image descriptions are translated to a short English prompt before generation so the result matches your request. Some free services may log prompts to improve their products, so do not enter sensitive data. Keys are entirely optional."},
  {id:"gemini",name:"Google Gemini",kind:"free",defModel:"gemini-2.5-flash",keyUrl:"https://aistudio.google.com/apikey",
   noteAr:"مجاني بمفتاح من Google AI Studio، بحدود يومية على النماذج القوية وحدود أكبر على Flash-Lite.",
   noteEn:"Free key from Google AI Studio, with daily limits (larger on Flash-Lite models)."},
@@ -1063,7 +1259,7 @@ var T={
 ar:{
  newResearch:"بحث جديد",history:"السجل",searchHistory:"ابحث في أبحاثك…",noHistory:"لسه مفيش أبحاث محفوظة هنا. أول بحث تعمله هيتحفظ في القائمة دي ويفضل موجود بعد ما تقفل وتفتح.",
  settings:"الإعدادات والمزوّدون",openSource:"مفتوح المصدر",install:"ثبّت دومة على جهازك",
- freeAll:"كل وظائف التطبيق مجانية",zeroSpend:"الإنفاق المدفوع: صفر",openTag:"مفتوح المصدر",autoFree:"اختيار تلقائي: أفضل المتاح مجاناً",autoNote:"دومة بيجرّب أكتر من خدمة مجانية في نفس الوقت وبياخد أول رد يوصل، فلو واحدة مشغولة بيبدّل لغيرها تلقائياً. من غير أي رد مخترع.",fallbackFor:"بديل تلقائي عن ",strengths:["كل النماذج في مكان واحد","مقارنة ومناظرة حقيقية","عربي RTL من الأساس","مساحة قناة مصطفى وهدان","مجاني ومفتوح المصدر","توليد صور فوتوغرافية"],museName:"Muse (المدمج في نسخة مصطفى داخل Muse فقط)",museState:"بصراحة: نموذج Muse المدمج متاح فقط في نسخة مصطفى داخل Muse لأنه شغال على سيرفرات Muse. النسخة المستقلة دي مفيهاش سيرفر ومش بتقدر توصله، فبتشتغل بالمحرك المدمج فوراً من غير مفتاح، وبمفاتيح اختيارية لو ضفتها بنفسك.",taskResearch:"بحث نصي",taskImage:"توليد صورة فوتوغرافية",
+ freeAll:"كل وظائف التطبيق مجانية",zeroSpend:"الإنفاق المدفوع: صفر",openTag:"مفتوح المصدر",autoFree:"اختيار تلقائي: أفضل المتاح مجاناً",autoNote:"دومة بيجرّب أكتر من خدمة مجانية وبياخد أول رد سليم يوصل، فلو واحدة مشغولة بيبدّل لغيرها تلقائياً. من غير أي رد مخترع.",fallbackFor:"بديل تلقائي عن ",strengths:["كل النماذج في مكان واحد","مقارنة ومناظرة حقيقية","عربي RTL من الأساس","مساحة قناة مصطفى وهدان","مجاني ومفتوح المصدر","توليد صور فوتوغرافية"],museName:"Muse (المدمج في نسخة مصطفى داخل Muse فقط)",museState:"بصراحة: نموذج Muse المدمج متاح فقط في نسخة مصطفى داخل Muse لأنه شغال على سيرفرات Muse. النسخة المستقلة دي مفيهاش سيرفر ومش بتقدر توصله، فبتشتغل بالمحرك المدمج فوراً من غير مفتاح، وبمفاتيح اختيارية لو ضفتها بنفسك.",taskResearch:"بحث نصي",taskImage:"توليد صورة فوتوغرافية",
  execAuto:"تلقائي: أسرع متاح + بدائل",execCompare:"كل المختارين: مقارنة ومناظرة",
  routerTitle:"محرك التوجيه التلقائي (Auto Router)",
  routerBody:"المحرك المدمج بيشتغل من غير مفتاح وبيجرّب أكتر من خدمة مجانية في نفس الوقت وبياخد أول رد. والمزوّدات الاختيارية اللي ضفتها بتترتب تحت بالأولوية: لو واحد خلص حدّه أو وقع، دومة بينتقل للي بعده تلقائياً. المزوّد المدفوع مش بيدخل السلسلة أبداً إلا لو فعّلته وحددت حد إنفاق بنفسك.",
@@ -1178,10 +1374,10 @@ ar:{
 en:{
  newResearch:"New research",history:"History",searchHistory:"Search your research…",noHistory:"No saved research yet. Your first research will appear here and stay after you close and reopen the file.",
  settings:"Settings & providers",openSource:"Open source",install:"Install DOMA",
- freeAll:"Every feature is free",zeroSpend:"Paid spend: zero",openTag:"Open source",autoFree:"Auto: best available free",autoNote:"DOMA tries several free services at once and takes the first reply, switching automatically if one is busy. Never an invented answer.",fallbackFor:"Automatic fallback for ",strengths:["Every model in one place","Real comparison & debate","Arabic RTL first","Mostafa Wahdan TV workspace","Free & open source","Photographic images"],museName:"Muse (built into Mostafa's Muse version only)",museState:"Honestly: the built-in Muse model is available only in Mostafa's version inside Muse, because it runs on Muse servers. This standalone version has no server and cannot reach it, so it runs on the built-in engine immediately with no key, plus optional keys if you add them yourself.",taskResearch:"Text research",taskImage:"Photographic image",
+ freeAll:"Every feature is free",zeroSpend:"Paid spend: zero",openTag:"Open source",autoFree:"Auto: best available free",autoNote:"DOMA tries several free services and takes the first valid reply, switching automatically if one is busy. Never an invented answer.",fallbackFor:"Automatic fallback for ",strengths:["Every model in one place","Real comparison & debate","Arabic RTL first","Mostafa Wahdan TV workspace","Free & open source","Photographic images"],museName:"Muse (built into Mostafa's Muse version only)",museState:"Honestly: the built-in Muse model is available only in Mostafa's version inside Muse, because it runs on Muse servers. This standalone version has no server and cannot reach it, so it runs on the built-in engine immediately with no key, plus optional keys if you add them yourself.",taskResearch:"Text research",taskImage:"Photographic image",
  execAuto:"Auto: fastest available + fallbacks",execCompare:"All selected: compare & debate",
  routerTitle:"Auto Router",
- routerBody:"The built-in engine needs no key and tries several free services at once, taking the first reply. Optional providers you added are ordered below by priority: if one hits its limit or fails, DOMA moves to the next automatically. Paid providers never enter the chain unless you enable them with a spending limit yourself.",
+ routerBody:"The built-in engine needs no key and tries several free services, taking the first valid reply. Optional providers you added are ordered below by priority: if one hits its limit or fails, DOMA moves to the next automatically. Paid providers never enter the chain unless you enable them with a spending limit yourself.",
  routerFastest:"Prefer the actually fastest (last measured on your device)",
  routerFastestSub:"Among free providers, whoever replied fastest last time goes first. Your manual order remains the base on ties or no measurement.",
  cooldown:"Cooling down after a limit error",clearCooldowns:"Clear all cooldowns",
@@ -1444,10 +1640,17 @@ async function fetchJson(url,opts){
  return j;
 }
 
-/* Built-in engine: several free no-account services raced in parallel;
-   first real reply wins, the rest are aborted. Tested live 2026-12-19:
-   Pollinations POST+GET, LLM7 (Bearer unused), KeylessAI. */
-async function callBuiltinText(system,user){
+/* Built-in engine: several free no-account services; the strongest
+   Arabic engine gets a head start, backups launch on a stagger or
+   immediately when an earlier engine fails, and a reply is accepted
+   only if it passes validation (no think-tags, no refusal to make
+   images, right language) — a fast garbage reply never wins.
+   Live-tested 2026-12-19: OVH Qwen (fast, sometimes rate-limited),
+   Kilo Nemotron Ultra free (strong Arabic), Kilo auto/free, Kilo
+   Solar (fast backup), LLM7 (quota-limited). Pollinations text and
+   KeylessAI were broken/dead and were removed from the chain. */
+async function callBuiltinText(system,user,opts){
+ opts=opts||{};
  var ctrls=[],timers=[];
  function mkSignal(ms){
   if(!window.AbortController)return undefined;
@@ -1459,6 +1662,20 @@ async function callBuiltinText(system,user){
   timers.forEach(function(t){clearTimeout(t);});
   ctrls.forEach(function(c){try{c.abort();}catch(e){}});
  }
+ function validReply(text){
+  var t=String(text||"").replace(/<think>[\s\S]*?<\/think>/gi,"").trim();
+  if(t.length<2)return "";
+  /* The app CAN make images; a text engine claiming otherwise is a
+     wrong reply, not an answer. */
+  if(/(صوره|صور|image|picture)/i.test(user)&&
+     /(مش بقدر|مش قادر|لا استطيع|لا أستطيع|معنديش القدره|ما اقدرش)[^.\n]{0,40}(صور|صوره)|can'?t (create|generate|make) images|unable to (create|generate) images/i.test(t))
+   return "";
+  var arLetters=(t.match(/[\u0600-\u06FF]/g)||[]).length;
+  var enLetters=(t.match(/[A-Za-z]/g)||[]).length;
+  if(opts.expect==="en"&&(arLetters>0||enLetters<8))return "";
+  if(opts.expect==="ar"&&t.length>200&&arLetters/Math.max(1,arLetters+enLetters)<0.15)return "";
+  return t;
+ }
  async function postChat(url,headers,body,ms){
   var r=await fetch(url,{method:"POST",headers:headers,body:JSON.stringify(body),signal:mkSignal(ms)});
   var txt=await r.text(),j=null;
@@ -1466,40 +1683,32 @@ async function callBuiltinText(system,user){
   if(!r.ok)throw new Error("HTTP "+r.status);
   var ch=j&&j.choices&&j.choices[0];
   var text=ch&&ch.message?ch.message.content||"":"";
-  if(!String(text).trim())throw new Error("empty");
-  return String(text).trim();
+  var ok=validReply(text);
+  if(!ok)throw new Error("invalid reply");
+  return ok;
  }
  var msgs=[{role:"system",content:system},{role:"user",content:user}];
- /* Order by live test 2026-12-19: OVH anonymous answered Arabic in ~1s,
-    Kilo Gateway free in ~9s; Pollinations/LLM7/KeylessAI are backups. */
- /* Strongest first: OVH Qwen gets a head start; the fast Kilo Solar
-    model is a backup (it answers quickly but is weaker on facts),
-    then Kilo auto and the other free services. A fast failure
-    launches the next engine immediately. Measured 2026-12-19:
-    Pollinations text POST was returning an upstream alias error,
-    LLM7/KeylessAI were quota-limited, Kilo auto routed to a
-    reasoning model that can burn its whole budget thinking. */
+ var kilo="https://api.kilo.ai/api/gateway/chat/completions";
  var engines=[
   {delay:0,run:function(){return postChat("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-    {"Content-Type":"application/json"},{model:"Qwen3.8-27B",messages:msgs,max_tokens:4096,temperature:0.5},45000);}},
-  {delay:9000,run:function(){return postChat("https://api.kilo.ai/api/gateway/chat/completions",
-    {"Content-Type":"application/json"},{model:"upstage/solar-mini-4-5-free",messages:msgs,temperature:0.5,max_tokens:4000},40000);}},
-  {delay:15000,run:function(){return postChat("https://api.kilo.ai/api/gateway/chat/completions",
-    {"Content-Type":"application/json"},{model:"kilo-auto/free",messages:msgs,temperature:0.5,max_tokens:6000},45000);}},
-  {delay:20000,run:function(){return postChat("https://text.pollinations.ai/openai",
-    {"Content-Type":"application/json"},{model:"openai-fast",messages:msgs,temperature:0.5},40000);}},
-  {delay:24000,run:function(){return postChat("https://api.llm7.io/v1/chat/completions",
+    {"Content-Type":"application/json"},{model:"Qwen3.8-27B",messages:msgs,max_tokens:4096,temperature:0.5},30000);}},
+  {delay:3000,run:function(){return postChat(kilo,
+    {"Content-Type":"application/json"},{model:"nvidia/nemotron-3-ultra-550b-a55b:free",messages:msgs,temperature:0.5,max_tokens:6000},55000);}},
+  {delay:15000,run:function(){return postChat(kilo,
+    {"Content-Type":"application/json"},{model:"kilo-auto/free",messages:msgs,temperature:0.5,max_tokens:6000},55000);}},
+  {delay:24000,run:function(){return postChat(kilo,
+    {"Content-Type":"application/json"},{model:"upstage/solar-mini-4-5-free",messages:msgs,temperature:0.5,max_tokens:4000},35000);}},
+  {delay:30000,run:function(){return postChat("https://api.llm7.io/v1/chat/completions",
     {"Content-Type":"application/json","Authorization":"Bearer unused"},
-    {model:"default",messages:msgs},25000);}},
-  {delay:28000,run:function(){return postChat("https://keylessai.thryx.workers.dev/v1/chat/completions",
-    {"Content-Type":"application/json"},{model:"gpt-4o-mini",messages:msgs},20000);}}
+    {model:"default",messages:msgs},25000);}}
  ];
  return await new Promise(function(resolve,reject){
-  var settled=false,launched=0,failed=0;
-  function launchNext(){
-   if(settled||launched>=engines.length)return;
-   var eng=engines[launched++];
-   eng.run().then(function(text){
+  var settled=false,launched={},failed=0,nextIdx=0;
+  function launch(i){
+   if(settled||launched[i]||i>=engines.length)return;
+   launched[i]=true;
+   if(i>=nextIdx)nextIdx=i+1;
+   engines[i].run().then(function(text){
     if(settled)return;settled=true;cleanup();resolve(text);
    },function(){
     failed++;
@@ -1507,15 +1716,13 @@ async function callBuiltinText(system,user){
     if(failed>=engines.length){settled=true;cleanup();
      reject(new Error(L("الخدمة مشغولة دلوقتي. استنى ثواني وحاول تاني.",
       "The service is busy right now. Wait a few seconds and try again.")));}
-    else launchNext();
+    else launch(nextIdx);
    });
   }
-  engines.forEach(function(eng){
-   timers.push(setTimeout(function(){
-    if(!settled&&launched<engines.length)launchNext();
-   },eng.delay));
+  engines.forEach(function(eng,i){
+   if(eng.delay>0)timers.push(setTimeout(function(){launch(i);},eng.delay));
   });
-  launchNext();launchNext();
+  launch(0);
  });
 }
 async function callProvider(id,system,user){
@@ -1528,7 +1735,7 @@ async function callProvider(id,system,user){
  try{
   var text="";
   if(id==="pollinations"){
-   text=await callBuiltinText(system,user);
+   text=await callBuiltinText(system,user,{expect:/[\u0600-\u06FF]/.test(system)?"ar":"en"});
   }else if(id==="gemini"){
    var j=await fetchJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
@@ -1577,13 +1784,13 @@ function systemPrompt(workspace){
   "2) اللغة: عربية مصرية بسيطة وواضحة يفهمها أي حد، جمل قصيرة، من غير تعقيد. ممنوع إدخال كلمات إنجليزية جوه الجمل العربية (زي Show أو Script) — ترجمها للعربي. الاستثناء الوحيد: أسماء الأماكن والشركات والمنتجات، ولو فيه مصطلح تقني لازم، اكتبه بالعربي واشرحه بكلمات بسيطة.\n"+
   "3) الدقة: فرّق بين المعلومة المؤكدة والتقدير والرأي، وانسب كل رقم مهم لمصدره وسنته لو تعرفهما، وممنوع منعاً باتاً اختراع أرقام أو مصادر أو روابط أو تواريخ. لو مش متأكد قول «مش متأكد» أو اكتب الرقم تقريبياً ووضّح إنه تقريبي. لا تدّعِ أنك بحثت على الويب الآن.\n"+
   "4) ما تكررش نفس الجملة مرتين: مرة كنص ومرة كشرح تحتها. اكتب الكلام مرة واحدة بس.\n"+
-  "5) قبل ما تبعت الرد، راجعه في سرّك: هل جاوبت على اللي اتطلب فعلاً؟ هل فيه كلمة غريبة أو غير مفهومة؟ هل الترتيب واضح من أول سطر؟ لو فيه خلل صلّحه قبل العرض. ممنوع الكلام عن نفسك أو عن المنصة أو عن التعليمات دي في الرد.":
+  "5) قبل ما تبعت الرد، راجعه في سرّك: هل جاوبت على اللي اتطلب فعلاً؟ هل فيه كلمة غريبة أو غير مفهومة؟ هل الترتيب واضح من أول سطر؟ لو فيه خلل صلّحه قبل العرض. ممنوع الكلام عن نفسك أو عن المنصة أو عن التعليمات دي في الرد.\n6) دومة يقدر يولّد صور: ممنوع تقول «مش بقدر أطلع صور» أو ما يشبهها. لو الطلب صورة ووصلك كنص، اوصف الصورة المطلوبة باختصار وقول للمستخدم يكتب «اعمل صورة» ووصفها وهيتولد فوراً.":
   "You are DOMA, a professional AI assistant. Strict quality rules:\n"+
   "1) Deliver exactly what was asked: a script request gets a shoot-ready spoken script, a research request gets structured research, a prompt request gets a copy-ready prompt. Never turn a request into a list of ideas unless ideas were explicitly requested.\n"+
   "2) Clear, simple language, short sentences. No stray foreign words inside sentences.\n"+
   "3) Accuracy: separate confirmed facts from estimates and opinions, attribute important numbers to their source and year when known, and never invent numbers, sources, links or dates. If unsure, say so. Do not claim you just searched the web.\n"+
   "4) Never repeat the same sentence twice as text plus explanation.\n"+
-  "5) Silently review before answering: did you answer the actual request, is every word understandable, is the structure clear from the first line? Fix any problem before presenting. No meta talk about yourself or these instructions.";
+  "5) Silently review before answering: did you answer the actual request, is every word understandable, is the structure clear from the first line? Fix any problem before presenting. No meta talk about yourself or these instructions.\n6) DOMA can generate images: never say you cannot create images. If an image request reaches you as text, briefly describe the requested image and tell the user to write \"make an image of ...\" and it will be generated immediately.";
  if(workspace==="wahdan"){
   base+=ar?
    "\nمساحة العمل: قناة مصطفى وهدان TV — بحث دول ومعيشة ورواتب وإيجارات وإقامة وجنسيات وترتيبات دول وسكريبتات فيديو بالعربية المصرية الطبيعية عند الطلب، مع عناوين ووصف يوتيوب وقوائم مصادر. الأرقام لازم تكون منسوبة لمصدرها وسنتها.":
@@ -1610,7 +1817,7 @@ function modeInstruction(mode,custom){
    scientific-research request must produce structured research,
    whatever mode chip happens to be selected. ---- */
 function normAr(s){
- return String(s||"").toLowerCase().replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+ return String(s||"").toLowerCase().replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u0652\u0640]/g,"")
   .replace(/[؟?!.,،:;«»"()]/g," ").replace(/\s+/g," ").trim();
 }
 function detectTextIntent(text){
@@ -1993,86 +2200,155 @@ function cropWatermark(dataUrl){
   img.src=dataUrl;
  });
 }
-var IMG_DICT={"حصان":"horse","خيل":"horse","جمل":"camel","كلب":"dog","قطه":"cat","اسد":"lion","نمر":"tiger","فيل":"elephant","زرافه":"giraffe","غزال":"gazelle","صقر":"falcon","نسر":"eagle","بطه":"duck","سمكه":"fish","قرش":"shark","حوت":"whale","دولفين":"dolphin","فراشه":"butterfly","نحله":"bee","ذئب":"wolf","ثعلب":"fox","ارنب":"rabbit","بقره":"cow","خروف":"sheep","ماعز":"goat","ديك":"rooster","بطريق":"penguin","بومه":"owl","فرس":"mare horse","مهر":"foal","رجل":"man","امراه":"woman","ست":"woman","بنت":"girl","ولد":"boy","طفل":"child","فارس":"rider","فارسه":"female rider","ملك":"king","ملكه":"queen","جندي":"soldier","شرطي":"policeman","طبيب":"doctor","مزارع":"farmer","فلاح":"farmer","صياد":"fisherman","بحار":"sailor","راعي":"shepherd","عروس":"bride","عريس":"groom","شيخ":"old man","شاب":"young man","بائع":"seller","طباخ":"chef","رسام":"painter","مغني":"singer","لاعب":"player","بطل":"hero","محارب":"warrior","امير":"prince","اميره":"princess","صحراء":"desert","بحر":"sea","شاطئ":"beach","نهر":"river","جبل":"mountain","وادي":"valley","غابه":"forest","قريه":"village","مدينه":"city","سوق":"market","شارع":"street","بيت":"house","قصر":"palace","مسجد":"mosque","كنيسه":"church","هرم":"pyramid","اهرامات":"pyramids","برج":"tower","قلعه":"castle","مزرعه":"farm","حديقه":"garden","جزيره":"island","ميناء":"port","مطار":"airport","محطه":"station","مقهي":"cafe","مطعم":"restaurant","خيمه":"tent","كوبري":"bridge","ميدان":"square","مكتبه":"library","مدرسه":"school","جامعه":"university","مستشفي":"hospital","فندق":"hotel","واحه":"oasis","شلال":"waterfall","بحيره":"lake","ثلج":"snow","رمل":"sand","سماء":"sky","قمر":"moon","شمس":"sun","نجوم":"stars","سياره":"car","قطار":"train","طائره":"airplane","مركب":"boat","سفينه":"ship","دراجه":"bicycle","موتوسيكل":"motorcycle","كتاب":"book","قلم":"pen","كاميرا":"camera","هاتف":"phone","موبايل":"phone","كمبيوتر":"computer","ساعه":"watch","نظاره":"glasses","قبعه":"hat","فستان":"dress","بدله":"suit","سيف":"sword","درع":"shield","علم":"flag","ورده":"flower","شجره":"tree","نخله":"palm tree","تفاحه":"apple","برتقاله":"orange","عنب":"grapes","قهوه":"coffee","شاي":"tea","خبز":"bread","كعكه":"cake","هديه":"gift","كره":"ball","جيتار":"guitar","عود":"oud instrument","بيانو":"piano","مصباح":"lamp","كرسي":"chair","طاوله":"table","باب":"door","شباك":"window","يركب":"riding","راكب":"riding","يجري":"running","بيجري":"running","يمشي":"walking","يقف":"standing","واقف":"standing","يجلس":"sitting","قاعد":"sitting","ينام":"sleeping","يطير":"flying","يسبح":"swimming","يلعب":"playing","يبتسم":"smiling","بيضحك":"laughing","ياكل":"eating","يشرب":"drinking","يحمل":"holding","ماسك":"holding","ينظر":"looking","يقرا":"reading","يكتب":"writing","يغني":"singing","يرقص":"dancing","يقفز":"jumping","على":"on","فوق":"on top of","تحت":"under","جنب":"beside","امام":"in front of","ورا":"behind","داخل":"inside","خارج":"outside","ظهر":"back","ضهر":"back","بين":"between","حول":"around","كبير":"big","صغير":"small","جميل":"beautiful","حلو":"beautiful","قديم":"old","جديد":"new","ابيض":"white","اسود":"black","احمر":"red","ازرق":"blue","اخضر":"green","اصفر":"yellow","بني":"brown","ذهبي":"golden","فضي":"silver","طويل":"tall","قصير":"short","سريع":"fast","قوي":"strong","سعيد":"happy","حزين":"sad","مشهور":"famous","عربي":"Arab","مصري":"Egyptian","تقليدي":"traditional","حديث":"modern","طبيعي":"natural","ملون":"colorful","غروب":"sunset","شروق":"sunrise","ليل":"night","نهار":"daytime","صباح":"morning","مساء":"evening","مطر":"rain","ضباب":"fog","نور":"light","ظل":"shadow","القاهره":"Cairo","مصر":"Egypt","الكويت":"Kuwait","دبي":"Dubai","لندن":"London","باريس":"Paris","وقت":"at","في":"in","من":"from","الي":"to","مع":"with","موجود":"","عايز":"","عاوز":"","عيز":"","صوره":"","صور":"","اعمل":"","ارسم":""};
-function dictImagePrompt(text){
+var IMG_DICT={"حصان":"horse","خيل":"horse","جمل":"camel","كلب":"dog","قطه":"cat","اسد":"lion","نمر":"tiger","فيل":"elephant","زرافه":"giraffe","غزال":"gazelle","صقر":"falcon","نسر":"eagle","بطه":"duck","سمكه":"fish","قرش":"shark","حوت":"whale","دولفين":"dolphin","فراشه":"butterfly","نحله":"bee","ذئب":"wolf","ثعلب":"fox","ارنب":"rabbit","بقره":"cow","خروف":"sheep","ماعز":"goat","ديك":"rooster","بطريق":"penguin","بومه":"owl","فرس":"mare horse","مهر":"foal","رجل":"man","امراه":"woman","ست":"woman","بنت":"girl","ولد":"boy","طفل":"child","فارس":"rider","فارسه":"female rider","ملك":"king","ملكه":"queen","جندي":"soldier","شرطي":"policeman","طبيب":"doctor","مزارع":"farmer","فلاح":"farmer","صياد":"fisherman","بحار":"sailor","راعي":"shepherd","عروس":"bride","عريس":"groom","شيخ":"old man","شاب":"young man","بائع":"seller","طباخ":"chef","رسام":"painter","مغني":"singer","لاعب":"player","بطل":"hero","محارب":"warrior","امير":"prince","اميره":"princess","صحراء":"desert","بحر":"sea","شاطئ":"beach","نهر":"river","جبل":"mountain","وادي":"valley","غابه":"forest","قريه":"village","مدينه":"city","سوق":"market","شارع":"street","بيت":"house","قصر":"palace","مسجد":"mosque","كنيسه":"church","هرم":"pyramid","اهرامات":"pyramids","برج":"tower","قلعه":"castle","مزرعه":"farm","حديقه":"garden","جزيره":"island","ميناء":"port","مطار":"airport","محطه":"station","مقهي":"cafe","مطعم":"restaurant","خيمه":"tent","كوبري":"bridge","ميدان":"square","مكتبه":"library","مدرسه":"school","جامعه":"university","مستشفي":"hospital","فندق":"hotel","واحه":"oasis","شلال":"waterfall","بحيره":"lake","ثلج":"snow","رمل":"sand","سماء":"sky","قمر":"moon","شمس":"sun","نجوم":"stars","سياره":"car","قطار":"train","طائره":"airplane","مركب":"boat","سفينه":"ship","دراجه":"bicycle","موتوسيكل":"motorcycle","كتاب":"book","قلم":"pen","كاميرا":"camera","هاتف":"phone","موبايل":"phone","كمبيوتر":"computer","ساعه":"watch","نظاره":"glasses","قبعه":"hat","فستان":"dress","بدله":"suit","سيف":"sword","درع":"shield","علم":"flag","ورده":"flower","شجره":"tree","نخله":"palm tree","تفاحه":"apple","برتقاله":"orange","عنب":"grapes","قهوه":"coffee","شاي":"tea","خبز":"bread","كعكه":"cake","هديه":"gift","كره":"ball","جيتار":"guitar","عود":"oud instrument","بيانو":"piano","مصباح":"lamp","كرسي":"chair","طاوله":"table","باب":"door","شباك":"window","يركب":"riding","راكب":"riding","يجري":"running","بيجري":"running","يمشي":"walking","يقف":"standing","واقف":"standing","يجلس":"sitting","قاعد":"sitting","ينام":"sleeping","يطير":"flying","يسبح":"swimming","يلعب":"playing","يبتسم":"smiling","بيضحك":"laughing","ياكل":"eating","يشرب":"drinking","يحمل":"holding","ماسك":"holding","ينظر":"looking","يقرا":"reading","يكتب":"writing","يغني":"singing","يرقص":"dancing","يقفز":"jumping","على":"on","فوق":"on top of","تحت":"under","جنب":"beside","امام":"in front of","ورا":"behind","داخل":"inside","خارج":"outside","ظهر":"back","ضهر":"back","بين":"between","حول":"around","كبير":"big","صغير":"small","جميل":"beautiful","حلو":"beautiful","قديم":"old","جديد":"new","ابيض":"white","اسود":"black","احمر":"red","ازرق":"blue","اخضر":"green","اصفر":"yellow","بني":"brown","ذهبي":"golden","فضي":"silver","طويل":"tall","قصير":"short","سريع":"fast","قوي":"strong","سعيد":"happy","حزين":"sad","مشهور":"famous","عربي":"Arab","مصري":"Egyptian","تقليدي":"traditional","حديث":"modern","طبيعي":"natural","ملون":"colorful","غروب":"sunset","شروق":"sunrise","ليل":"night","نهار":"daytime","صباح":"morning","مساء":"evening","مطر":"rain","ضباب":"fog","نور":"light","ظل":"shadow","القاهره":"Cairo","مصر":"Egypt","الكويت":"Kuwait","دبي":"Dubai","لندن":"London","باريس":"Paris","وقت":"at","في":"in","من":"from","الي":"to","مع":"with","موجود":"","عايز":"","عاوز":"","عيز":"","صوره":"","صور":"","اعمل":"","ارسم":"","بلاك":"black","هول":"hole","بلهول":"a supermassive black hole in deep space with a glowing accretion disk","بلاكهول":"a supermassive black hole in deep space with a glowing accretion disk","ثقب":"hole","فضاء":"outer space","كوكب":"planet","مجره":"galaxy","نجم":"star","نجمه":"star","صاروخ":"rocket","رائد":"astronaut","الارض":"planet Earth","المريخ":"planet Mars","زحل":"planet Saturn","المشتري":"planet Jupiter","الشمس":"the sun","سديم":"nebula","كويكب":"asteroid","مذنب":"comet","بركان":"volcano","اعصار":"hurricane","زلزال":"earthquake","غروب الشمس":"sunset","ابو":"father","الهول":"the Great Sphinx","بوستر":"poster","خلفيه":"background wallpaper","شعار":"logo emblem","تنين":"dragon","وحش":"monster","روبوت":"robot","فضائي":"alien","ساحر":"wizard","اميره":"princess","قلعه":"castle","سفينه فضائيه":"spaceship","غواصه":"submarine","منطاد":"hot air balloon","طياره":"airplane","عربيه":"car","موتوسيكل":"motorcycle","عجله":"bicycle","حصان عربي":"Arabian horse","اسد":"lion","نمر":"tiger","ذئب":"wolf","بطريق":"penguin","باندا":"panda","كوالا":"koala","زرافه":"giraffe","فيل":"elephant","حوت":"whale","قرش":"shark","اخطبوط":"octopus","سلحفاه":"turtle","ثعبان":"snake","عقرب":"scorpion","عنكبوت":"spider","نحله":"bee","فراشه":"butterfly","ورد":"roses","زهره":"flower","شجره":"tree","نخله":"palm tree","تفاح":"apples","برتقال":"oranges","موز":"bananas","فراوله":"strawberries","كيك":"cake","بيتزا":"pizza","برجر":"burger","قهوه":"coffee","شاي":"tea","عصير":"juice","مدينه مستقبليه":"futuristic city","ناطحات":"skyscrapers","جسر":"bridge","مناره":"lighthouse","ساعه":"clock tower","مكتبه":"library","متحف":"museum","مسرح":"theatre","سوق":"market","شارع":"street","حاره":"alley","قريه":"village","جزيره":"island","شاطئ":"beach","صحراء":"desert","واحه":"oasis","غابه":"forest","جبال":"mountains","شلال":"waterfall","بحيره":"lake","نهر":"river","بحر":"sea","محيط":"ocean","ثلج":"snow","مطر":"rain","برق":"lightning","قوس قزح":"rainbow","ليل":"night","نهار":"daytime","صباح":"morning","مساء":"evening","شتاء":"winter","صيف":"summer","ربيع":"spring","خريف":"autumn"};
+/* Multi-word subjects whose word-by-word translation would be wrong
+   (ثقب أسود -> "black" alone produced unrelated pictures). */
+var IMG_PHRASES=[
+ ["ثقب اسود","a supermassive black hole in deep space with a glowing accretion disk and event horizon"],
+ ["الثقب الاسود","a supermassive black hole in deep space with a glowing accretion disk and event horizon"],
+ ["بلاك هول","a supermassive black hole in deep space with a glowing accretion disk and event horizon"],
+ ["درب التبانه","the Milky Way galaxy across a starry night sky"],
+ ["شفق قطبي","aurora borealis over a snowy landscape at night"],
+ ["رائد فضاء","an astronaut in a white spacesuit floating in space"],
+ ["سفينه فضائيه","a spaceship flying through deep space"],
+ ["كوكب الارض","planet Earth seen from space"],
+ ["ابو الهول","the Great Sphinx of Giza with the pyramids behind it"],
+ ["اهرامات الجيزه","the Pyramids of Giza in the desert"],
+ ["برج ايفل","the Eiffel Tower in Paris"],
+ ["سور الصين العظيم","the Great Wall of China winding over green mountains"],
+ ["حصان عربي","a majestic Arabian horse"],
+ ["قوس قزح","a bright rainbow over green hills"],
+ ["غروب الشمس","a golden sunset over the sea"],
+ ["كسوف الشمس","a total solar eclipse with a glowing corona"],
+ ["خسوف القمر","a lunar eclipse, a red moon in a dark sky"],
+ ["فارس علي حصان","a man riding a horse outdoors, full body side view"],
+ ["رجل علي حصان","a man riding a horse outdoors, full body side view"]
+];
+function dictTranslate(text){
  var norm=String(text||"").toLowerCase().replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+  .replace(/[\u064B-\u0652\u0640]/g,"")
   .replace(/راكب حصان/g,"riding a horse").replace(/راكب جمل/g,"riding a camel")
   .replace(/علي ظهره|على ظهره|علي ضهره|على ضهره/g,"on its back")
   .replace(/علي ظهر|على ظهر|علي ضهر|على ضهر/g,"on the back of");
+ var phraseEn=[];
+ IMG_PHRASES.forEach(function(p){
+  if(norm.indexOf(p[0])>=0){phraseEn.push(p[1]);norm=norm.split(p[0]).join(" ");}
+ });
  var toks=norm.replace(/[؟?!.,،:;"]/g," ").split(/\s+/).filter(Boolean);
  if((toks.indexOf("حصان")>=0||toks.indexOf("خيل")>=0)&&toks.indexOf("فارس")>=0&&
     (toks.indexOf("ظهر")>=0||toks.indexOf("ضهر")>=0||norm.indexOf("on its back")>=0||norm.indexOf("on the back of")>=0))
-  return "A man riding a horse outdoors, sitting on its back holding the reins, full body side view, photorealistic photo, natural light, sharp detail";
- var out=toks.map(function(w){
+  return {prompt:"A man riding a horse outdoors, sitting on its back holding the reins, full body side view, photorealistic photo, natural light, sharp detail",unknown:[]};
+ var unknown=[];
+ var FILLER=["ل","لي","ليا","لنا","في","من","علي","الي","مع","و","يا","ده","دي","دا","هو","هي","ان","ما","مش","كده","كدا","بس","اوي","جدا","خالص","please","me","of","a","an","the","for"];
+ toks=toks.filter(function(w){return FILLER.indexOf(w)<0;});
+ function lookup(w){
   if(IMG_DICT.hasOwnProperty(w))return IMG_DICT[w];
+  if(w.indexOf("ال")===0&&IMG_DICT.hasOwnProperty(w.slice(2)))return IMG_DICT[w.slice(2)];
+  if(w.charAt(0)==="ل"&&w.length>3&&IMG_DICT.hasOwnProperty(w.slice(1)))return IMG_DICT[w.slice(1)];
+  if(w.charAt(0)==="و"&&w.length>3&&IMG_DICT.hasOwnProperty(w.slice(1)))return IMG_DICT[w.slice(1)];
+  return null;
+ }
+ var out=toks.map(function(w){
+  var v=lookup(w);
+  if(v!==null)return v;
   if(/^[a-z0-9-]+$/.test(w))return w;
+  if(/[\u0600-\u06FF]/.test(w))unknown.push(w);
   return "";
  }).filter(Boolean);
- if(out.length<1)return "";
- return "A "+out.join(" ")+", full view, photorealistic photo, natural light, sharp detail";
+ var parts=phraseEn.concat(out.length?[out.join(" ")] : []);
+ if(!parts.length)return {prompt:"",unknown:unknown};
+ var body=parts.join(", ");
+ if(!/^(a|an|the)\b/i.test(body))body="A "+body;
+ return {prompt:body+", full view, photorealistic photo, natural light, sharp detail",unknown:unknown};
 }
+function dictImagePrompt(text){return dictTranslate(text).prompt;}
 async function translateImagePrompt(prompt,improve){
  var raw=String(prompt||"").trim();
  if(!/[\u0600-\u06FF]/.test(raw)){
   return improve?raw+", main subject large and centered, full view, photorealistic photo, natural light, sharp detail":raw;
  }
+ /* Known subjects translate instantly and exactly from the built-in
+    dictionary — no text engine, no surprises (بلاك هول always works). */
+ var dict=dictTranslate(raw);
+ if(dict.prompt&&!dict.unknown.length&&!improve)return dict.prompt;
  var sys="You rewrite an image request (often Egyptian Arabic) as ONE short English prompt for a photorealistic image model. "+
   "Rules: output ONLY the prompt, one sentence, maximum 40 words. Start with the main subject and the exact action or relation requested, "+
   "for example: A man riding a brown horse outdoors. Keep every requested element; add nothing that was not requested: no extra people, "+
-  "animals, objects, or scenery beyond a simple setting. Use no negations. Interpret dialect and incomplete phrases sensibly. "+
+  "animals, objects, or scenery beyond a simple setting. Use no negations. Interpret dialect, voice-transcription errors and incomplete phrases sensibly "+
+  "(for example بلهول or بلاك هول means a black hole in space, ثقب أسود means a black hole). "+
   (improve?"The previous image missed the requested subject, so make the main subject and its action unmistakable and dominant in the frame. ":"")+
   "End with: full view, photorealistic photo, natural light, sharp detail.";
  try{
   var text=await Promise.race([
-   callBuiltinText(sys,raw),
+   callBuiltinText(sys,raw,{expect:"en"}),
    new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout"));},35000);})
   ]);
-  var clean=String(text||"").replace(/```[a-z]*/gi,"").split(/\n/).map(function(x){return x.trim();})
-   .filter(Boolean)[0]||"";
+  var lines=String(text||"").replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/```[a-z]*/gi,"")
+   .split(/\n/).map(function(x){return x.trim();}).filter(Boolean)
+   .map(function(x){return x.replace(/^(here(?:'s| is)[^:]*:|prompt\s*:)\s*/i,"").trim();})
+   .filter(function(x){return x&&!/[\u0600-\u06FF]/.test(x)&&!/^(sorry|i can|i cannot|as an ai)/i.test(x);});
+  var clean=lines.filter(function(x){return /^(a|an|the)\b/i.test(x);})[0]||lines[0]||"";
   clean=clean.replace(/^["'“”]+|["'“”]+$/g,"").trim();
-  if(clean&&!/[\u0600-\u06FF]/.test(clean)&&clean.length>=8)
-   return clean.slice(0,500);
+  if(clean&&clean.length>=8)return clean.slice(0,500);
  }catch(e){}
- return dictImagePrompt(raw)||raw;
+ return dict.prompt||raw;
 }
 
-/* Image intent: "انا عيز صور حصان" / "make me an image of a horse" must
-   generate an image whatever mode is selected. */
+/* Image intent: any natural phrasing of "make me a picture of X" —
+   طالب صورة، ممكن صورة، ابعتلي صورة، عايزك تعمل صورة، صورة لبلاك هول،
+   black hole picture — must generate an image whatever mode is
+   selected, never fall through to a text reply. Questions about how
+   to make images, and script/prompt/video requests, stay text. */
 function detectImageIntent(text){
  var raw=String(text||"").trim();
- if(!raw||raw.length>300)return null;
- var norm=raw.toLowerCase().replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
-  .replace(/[؟?!.,،:;"]/g," ");
+ if(!raw||raw.length>400)return null;
+ var norm=normAr(raw);
  var toks=norm.split(/\s+/).filter(Boolean);
- var arVerb=["اعمل","اعملي","اعمللي","اصنع","ولد","ارسم","صمم","انشئ","انشا","هات","هاتلي","جيب","وريني","ورينى","عايز","عاوز","عيز","ابغي","بدي","محتاج","نفسي"];
- var arNoun=["صوره","صور","رسمه","رسم","لوحه"];
- var enVerb=["make","generate","create","draw","design","paint","show","give","want","need"];
- var enNoun=["image","picture","photo","drawing","illustration","pic"];
- function find(verbs,nouns){
-  for(var i=0;i<toks.length;i++){
-   if(verbs.indexOf(toks[i])>=0){
-    for(var j=i+1;j<Math.min(toks.length,i+5);j++)
-     if(nouns.indexOf(toks[j])>=0)return j;
-   }
-  }
-  return -1;
+ if(!toks.length)return null;
+ var QUESTION=["ازاي","ازاى","كيف","ليه","لماذا","how","why"];
+ if(QUESTION.indexOf(toks[0])>=0)return null;
+ if(toks.slice(0,3).join(" ").indexOf("يعني ايه")>=0)return null;
+ var HARD_TEXT=["سكربت","سكريبت","برومبت","script","prompt","مقال"];
+ if(toks.some(function(w){return HARD_TEXT.indexOf(w)>=0;}))return null;
+ var NOUNS=["صوره","صور","رسمه","لوحه","بوستر","خلفيه","image","picture","photo","pic","drawing","illustration","artwork","poster","wallpaper"];
+ var DRAW=["ارسم","ارسملي","رسملي","draw","paint","sketch"];
+ var VERBS=["اعمل","اعملي","اعمللي","اعملها","اصنع","ولد","صمم","انشئ","انشا","هات","هاتلي","جيب","جيبلي",
+  "وريني","ورينى","فرجني","طلع","طلعلي","ابعت","ابعتلي","عايز","عاوز","عيز","عايزك","عاوزك","ابغي","بدي",
+  "محتاج","نفسي","طالب","طلبت","بطلب","ممكن","اشوف","شوف","تعمل","تعمللي","تعملي","make","generate",
+  "create","design","show","give","want","need","please"];
+ function isVerb(w){
+  if(VERBS.indexOf(w)>=0)return true;
+  return /^(عايز|عاوز|اعمل|ابعت|هات|جيب|طلع|وريني|فرجني)/.test(w);
  }
- if(toks.slice(0,4).some(function(w){return ["ازاي","ازاى","كيف","how","ليه","لماذا","why"].indexOf(w)>=0;}))return null;
- if(toks.some(function(w){return ["سكربت","سكريبت","فيديو","برومبت","script","video","prompt"].indexOf(w)>=0;}))return null;
- var nounIdx=find(arVerb,arNoun);
- if(nounIdx<0)nounIdx=find(enVerb,enNoun);
- if(nounIdx<0&&(enNoun.indexOf(toks[0])>=0||arNoun.indexOf(toks[0])>=0))nounIdx=0;
- if(nounIdx<0){
-  var drawVerbs=["ارسم","draw","paint"];
-  for(var d=0;d<toks.length;d++)if(drawVerbs.indexOf(toks[d])>=0){nounIdx=d;break;}
+ var nounIdx=-1,drawIdx=-1,hasVerb=false;
+ toks.forEach(function(w,i){
+  if(nounIdx<0&&NOUNS.indexOf(w)>=0)nounIdx=i;
+  if(drawIdx<0&&DRAW.indexOf(w)>=0)drawIdx=i;
+  if(isVerb(w))hasVerb=true;
+ });
+ var vidIdx=toks.findIndex(function(w){return w==="فيديو"||w==="video";});
+ if(vidIdx>=0&&(nounIdx<0||vidIdx<nounIdx))return null;
+ var FILLER=["لي","ليا","لنا","من","فضلك","لو","سمحت","of","a","an","the","me","please","يا","دومه","doma"];
+ function cleanSubject(list){
+  var out=list.filter(function(w){return FILLER.indexOf(w)<0&&!isVerb(w)&&NOUNS.indexOf(w)<0&&DRAW.indexOf(w)<0;});
+  return out.map(function(w){
+   /* لبلاك -> بلاك, لحصان -> حصان (attached preposition), but keep لندن */
+   if(w.charAt(0)==="ل"&&w.length>3&&(IMG_DICT.hasOwnProperty(w.slice(1))||
+      IMG_PHRASES.some(function(p){return p[0].indexOf(w.slice(1))===0;})))return w.slice(1);
+   if(w.indexOf("لل")===0&&w.length>4)return w.slice(2);
+   return w;
+  }).join(" ").trim();
  }
- if(nounIdx<0)return null;
- var filler=["لي","لنا","من","فضلك","لو","سمحت","of","a","an","the","me","please","ليا"];
- var rest=toks.slice(nounIdx+1);
- while(rest.length&&filler.indexOf(rest[0])>=0)rest.shift();
- var subject=rest.join(" ").trim();
- if(subject.length<2)subject=raw;
- return {subject:subject};
+ if(nounIdx>=0&&(hasVerb||nounIdx<=2||toks.length<=6)){
+  var subject=cleanSubject(toks.slice(nounIdx+1));
+  if(subject.length<2)subject=cleanSubject(toks.slice(0,nounIdx));
+  return {subject:subject};
+ }
+ if(drawIdx>=0&&toks.length>drawIdx+1){
+  var dSubject=cleanSubject(toks.slice(drawIdx+1));
+  if(dSubject.length>=2)return {subject:dSubject};
+ }
+ return null;
 }
 async function runImage(prompt,original,opts){
  opts=opts||{};
@@ -2155,7 +2431,25 @@ async function runResearch(question,opts){
  opts=opts||{};
  if(!opts.noImageIntent){
   var imgIntent=detectImageIntent(question);
-  if(imgIntent){ui.task="image";runImage(imgIntent.subject,String(question).trim());return;}
+  if(imgIntent){
+   ui.task="image";
+   if(!imgIntent.subject){
+    ui.notice=L("تمام، اعمل صورة لإيه؟ اوصفها لي في خانة الكتابة تحت ودوس إرسال، وهتتولد على طول.",
+     "Sure — a picture of what? Describe it in the box below and tap send, and it will be generated right away.");
+    ui.noticeKind="warn";ui.panel="panelMode";render();
+    var nq=document.getElementById("question");if(nq)nq.focus();
+    return;
+   }
+   var imgPromise=runImage(imgIntent.subject,String(question).trim());
+   if(ui.voiceConv&&imgPromise&&imgPromise.then){
+    imgPromise.then(function(){
+     if(!ui.voiceConv)return;
+     voiceAfterReply(L("الصورة جاهزة، شوفها على الشاشة. عايز صورة تانية ولا تسأل عن حاجة؟",
+      "Your image is ready on screen. Want another image, or ask something else?"));
+    });
+   }
+   return;
+  }
  }
  var mode=opts.mode||ui.mode,workspace=opts.workspace||ui.workspace,custom=opts.custom||"";
  var autoMode=ui.exec==="auto"&&!opts.forceCompare;
@@ -2290,16 +2584,7 @@ async function runResearch(question,opts){
  if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
  if(ui.voiceConv){
   if(responses.length){
-   ui.voiceStatus=L("دومة بيرد عليك بالصوت…","DOMA is speaking…");updateVoiceUi();
-   speakText(report||responses.map(function(r){return r.text;}).join(". "),function(){
-    if(!ui.voiceConv)return;
-    ui.voiceStatus=L("دورك، اتكلم براحتك… ولما تخلص دوس «أوقف وابعت»","Your turn — speak freely, then tap Stop & send");updateVoiceUi();
-    var q2=document.getElementById("question");if(q2)q2.value="";
-    startDictation(function(text){
-     var q3=document.getElementById("question");if(q3)q3.value=text;
-     runResearch(text,{});
-    },{conv:true});
-   });
+   voiceAfterReply(report||responses.map(function(r){return r.text;}).join(". "));
   }else{
    ui.voiceConv=false;
    ui.voiceStatus=L("الخدمة مشغولة دلوقتي، فوقفنا المحادثة الصوتية. استنى ثواني ودوس الميكروفون تاني.",
@@ -2819,11 +3104,19 @@ function voiceTickText(){
  var d=ui._dict,secs=d?Math.max(0,Math.floor((Date.now()-d.startedAt)/1000)):0;
  var mm=Math.floor(secs/60),ss=("0"+(secs%60)).slice(-2);
  return L("● بسمعك دلوقتي ","● Listening now ")+mm+":"+ss+
-  (d&&d.conv?
-   L(" — اتكلم براحتك، التسجيل مش هيقف لوحده. لما تخلص دوس «أوقف وابعت».",
-     " — speak freely; recording will not stop on its own. Tap Stop & send when done."):
-   L(" — اتكلم براحتك، التسجيل مش هيقف لوحده. لما تخلص دوس الميكروفون تاني.",
-     " — speak freely; recording will not stop on its own. Tap the mic again when done."));
+  L(" — اتكلم براحتك. لما تخلص دوس «أوقف وابعت» وهتتبعت على طول.",
+    " — speak freely. Tap Stop & send when done and it sends immediately.");
+}
+function setVoiceStatus(msg,autoClearMs){
+ ui.voiceStatus=msg||"";
+ updateVoiceUi();
+ if(msg&&autoClearMs){
+  setTimeout(function(){
+   if(ui.voiceStatus===msg&&!ui.listening&&!ui.speaking&&!ui.voiceConv){
+    ui.voiceStatus="";updateVoiceUi();
+   }
+  },autoClearMs);
+ }
 }
 function updateVoiceUi(){
  var bar=document.getElementById("voiceBar");
@@ -2836,14 +3129,21 @@ function updateVoiceUi(){
   var stop=document.getElementById("voiceStopBtn");
   if(stop){
    stop.hidden=!(ui.listening||ui.speaking||ui.voiceConv);
-   stop.textContent=ui.listening?(ui._dict&&ui._dict.conv?
-     L("أوقف وابعت","Stop & send"):L("خلصت — أوقف التسجيل","Done — stop recording")):
-     L("أوقف الصوت","Stop voice");
+   stop.textContent=ui.listening?L("أوقف وابعت","Stop & send"):
+    ui.speaking?L("أوقف الصوت","Stop voice"):
+    L("إنهاء المحادثة","End conversation");
+  }
+  var cancel=document.getElementById("voiceCancelBtn");
+  if(cancel){
+   cancel.hidden=!ui.listening;
+   cancel.textContent=(ui._dict&&ui._dict.conv)?
+    L("إنهاء المحادثة","End conversation"):L("إلغاء","Cancel");
   }
  }
  var mic=document.getElementById("micBtn");
  if(mic){mic.classList.toggle("listening",!!ui.listening);mic.setAttribute("aria-pressed",String(!!ui.listening));
-  mic.setAttribute("aria-label",ui.listening?L("أوقف التسجيل","Stop recording"):L("اتكلم بالصوت","Talk by voice"));}
+  mic.setAttribute("aria-label",ui.listening?L("أوقف وابعت","Stop & send"):L("اتكلم بالصوت","Talk by voice"));
+  mic.title=mic.getAttribute("aria-label");}
  var retry=document.getElementById("voiceRetryBtn");
  if(retry)retry.hidden=!(ui.voiceError&&!ui.listening);
 }
@@ -2852,6 +3152,7 @@ function updateVoiceUi(){
    text already heard is never lost, interim words show live, and
    nothing is sent until the user presses stop/send themselves. */
 function paintDictation(d){
+ if(d.finished||d!==ui._dict)return;
  var q=document.getElementById("question");if(!q)return;
  var parts=[d.base,d.committed,d.sessionFinal,d.interim]
   .map(function(x){return String(x||"").trim();}).filter(Boolean);
@@ -2874,7 +3175,7 @@ function launchRec(d){
   paintDictation(d);
  };
  rec.onerror=function(ev){
-  if(!d.wantOn)return;
+  if(d.finished||!d.wantOn)return;
   /* Silence and self-aborts are normal: onend restarts us. */
   if(ev.error==="no-speech"||ev.error==="aborted")return;
   d.wantOn=false;
@@ -2896,6 +3197,7 @@ function launchRec(d){
   updateVoiceUi();
  };
  rec.onend=function(){
+  if(d.finished||d!==ui._dict)return;
   if(d.sessionFinal){
    d.committed=(d.committed+" "+d.sessionFinal).trim();
    d.sessionFinal="";d.interim="";paintDictation(d);
@@ -2943,46 +3245,54 @@ function startDictation(onFinal,opts){
  updateVoiceUi();
  return true;
 }
+/* Stop means send, like a professional voice app: the mic turns off
+   immediately, the message is sent, the composer clears, and the
+   voice bar disappears. Cancel discards the dictated words instead.
+   Nothing the recognizer delivers afterwards may repaint the box. */
 function finishDictation(silent){
  var d=ui._dict;
  if(!d){ui.listening=false;updateVoiceUi();return;}
  var wasConv=d.conv,cb=d.onFinal;
  d.wantOn=false;d.finished=true;
- /* Keep even the not-yet-final words the user just said. */
- d.committed=[d.committed,d.sessionFinal,d.interim]
-  .map(function(x){return String(x||"").trim();}).filter(Boolean).join(" ");
- d.sessionFinal="";d.interim="";paintDictation(d);
  if(d.timer)clearInterval(d.timer);
- try{if(d.rec)d.rec.stop();}catch(e){}
+ try{if(d.rec)d.rec.abort();}catch(e){}
  ui.listening=false;
- if(silent){if(ui._dict===d)ui._dict=null;updateVoiceUi();return;}
+ if(ui._dict===d)ui._dict=null;
+ var q=document.getElementById("question");
+ if(silent){
+  /* Discard dictated words, keep anything typed before recording. */
+  if(q){q.value=d.base||"";q.style.height="auto";
+   q.style.height=Math.min(q.scrollHeight,180)+"px";}
+  if(!ui.voiceConv)ui.voiceStatus="";
+  updateVoiceUi();
+  return;
+ }
+ var text=[d.base,d.committed,d.sessionFinal,d.interim]
+  .map(function(x){return String(x||"").trim();}).filter(Boolean).join(" ");
+ if(q){q.value="";q.style.height="auto";}
+ ui.voiceError=false;
+ if(!text){
+  if(wasConv){
+   ui.voiceConv=false;ui.voiceError=true;ui._voiceRetryConv=true;
+   setVoiceStatus(L("ما سمعتش حاجة، فوقفنا المحادثة. دوس «حاول تاني» واتكلم، ولما تخلص دوس «أوقف وابعت».",
+    "I did not hear anything, so the conversation stopped. Tap Try again, speak, then tap Stop & send."));
+  }else{
+   setVoiceStatus(L("ما سمعتش حاجة. دوس الميكروفون وحاول تاني.",
+    "I did not hear anything. Tap the mic and try again."),3500);
+  }
+  updateVoiceUi();
+  return;
+ }
  if(wasConv&&cb){
   ui.voiceStatus=L("سمعتك، وبدوّر لك على الرد…","Heard you — working on the reply…");
   updateVoiceUi();
-  /* Give trailing final words a moment to land before sending. */
-  setTimeout(function(){
-   var q=document.getElementById("question");
-   var text=q?q.value.trim():"";
-   if(ui._dict===d)ui._dict=null;
-   if(text){cb(text);}
-   else{
-    ui.voiceConv=false;ui.voiceError=true;ui._voiceRetryConv=true;
-    ui.voiceStatus=L("ما سمعتش حاجة. دوس «حاول تاني» واتكلم، ولما تخلص دوس «أوقف وابعت».",
-     "I did not hear anything. Tap Try again, speak, then tap Stop & send.");
-    updateVoiceUi();
-   }
-  },450);
+  cb(text);
   return;
  }
- var q2=document.getElementById("question");
- var hasText=q2&&q2.value.trim();
- ui.voiceStatus=hasText?
-  L("تمام، كلامك مكتوب تحت. راجعه وعدّل لو حابب، وبعدين دوس زر الإرسال الذهبي — مش هيتبعت لوحده.",
-    "Done — your words are written below. Review or edit them, then tap the gold send button. Nothing sends on its own."):
-  L("وقفنا التسجيل. دوس الميكروفون لما تبقى جاهز تتكلم.",
-    "Recording stopped. Tap the mic when you are ready to speak.");
- setTimeout(function(){if(ui._dict===d)ui._dict=null;},700);
+ ui.voiceStatus="";
  updateVoiceUi();
+ if(ui.task==="image")runImage(text);
+ else runResearch(text,{});
 }
 function stopDictation(){finishDictation(false);}
 function startVoiceConversation(){
@@ -2990,8 +3300,6 @@ function startVoiceConversation(){
  render();
  var q=document.getElementById("question");if(q)q.value="";
  var ok=startDictation(function(text){
-  var q2=document.getElementById("question");if(q2)q2.value=text;
-  ui.voiceStatus=L("سمعتك، وبدوّر لك على الرد…","Heard you — working on the reply…");updateVoiceUi();
   runResearch(text,{});
  },{conv:true});
  if(!ok)ui.voiceConv=false;
@@ -3001,7 +3309,20 @@ function stopVoiceConversation(){
  ui.voiceConv=false;
  if(ui.listening)finishDictation(true);
  stopSpeak(true);
- ui.voiceStatus="";updateVoiceUi();
+ ui.voiceStatus="";ui.voiceError=false;updateVoiceUi();
+}
+/* After a spoken reply in conversation mode, listen again — only if
+   the conversation is still on. The composer starts empty. */
+function voiceAfterReply(spokenText){
+ if(!ui.voiceConv)return;
+ ui.voiceStatus=L("دومة بيرد عليك بالصوت…","DOMA is speaking…");updateVoiceUi();
+ speakText(spokenText,function(){
+  if(!ui.voiceConv)return;
+  var q=document.getElementById("question");if(q){q.value="";q.style.height="auto";}
+  ui.voiceStatus=L("دورك، اتكلم براحتك… ولما تخلص دوس «أوقف وابعت»",
+   "Your turn — speak freely, then tap Stop & send");updateVoiceUi();
+  startDictation(function(text){runResearch(text,{});},{conv:true});
+ });
 }
 
 /* ================= Command library & built-in templates =================
@@ -3823,6 +4144,7 @@ function composerHtml(){
  var readyCount=allProviders().filter(function(p){return provState(p.id)==="ready";}).length;
  var selCount=allProviders().filter(function(p){return ui.selected[p.id]&&provState(p.id)==="ready";}).length;
  var html='<div class="composer-wrap">'+'<div class="voice-bar" id="voiceBar" hidden><span>'+ICO.mic+'</span><span class="grow" id="voiceStatusText"></span>'+'<button type="button" id="voiceRetryBtn" hidden>'+esc(L("حاول تاني","Try again"))+'</button>'+
+  '<button type="button" id="voiceCancelBtn" hidden>'+esc(L("إلغاء","Cancel"))+'</button>'+
   '<button type="button" id="voiceStopBtn">'+esc(L("أوقف الصوت","Stop voice"))+'</button></div>'+'<div class="composer" id="composerBox">';
  /* options panel */
  html+='<div class="panel" id="panelMode"'+(ui.panel==="panelMode"?"":" hidden")+'>';
@@ -3953,9 +4275,13 @@ function bindResearch(){
  var runBtn=document.getElementById("runBtn");
  function doRun(){
   if(ui.running)return;
-  if(ui.task==="image"){runImage(q.value);return;}
+  if(ui.listening){finishDictation(false);return;}
+  var text=q.value;
+  if(!text.trim()){ui.notice=t().needQ;ui.noticeKind="warn";render();return;}
+  q.value="";q.style.height="auto";
+  if(ui.task==="image"){runImage(text);return;}
   var ci=document.getElementById("customInstr");
-  runResearch(q.value,{custom:ci?ci.value:""});}
+  runResearch(text,{custom:ci?ci.value:""});}
  if(runBtn)runBtn.onclick=doRun;
  if(q){
   q.addEventListener("input",autogrow);
@@ -4010,11 +4336,16 @@ function bindResearch(){
  if(vStop)vStop.onclick=function(){
   if(ui.listening)finishDictation(false);
   else stopVoiceConversation();};
+ var vCancel=document.getElementById("voiceCancelBtn");
+ if(vCancel)vCancel.onclick=function(){
+  if(ui._dict&&ui._dict.conv)stopVoiceConversation();
+  else finishDictation(true);};
  var vRetry=document.getElementById("voiceRetryBtn");
  if(vRetry)vRetry.onclick=function(){
   ui.voiceError=false;
   if(ui._voiceRetryConv)startVoiceConversation();
   else startDictation(null);};
+ if(ui.listening&&ui._dict)paintDictation(ui._dict);
  updateVoiceUi();
  bindWelcome();
  bindReport(currentItem());

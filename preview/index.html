@@ -506,6 +506,33 @@ button{min-height:40px}
 pre,code{direction:ltr;text-align:left;unicode-bidi:isolate}
 @media (max-width:640px){#composerWrap{padding-left:10px;padding-right:10px}.composer{gap:4px;padding:6px}.c-btn{width:44px;height:44px;min-width:44px}#sendBtn{width:48px;height:48px}.nav-btn{min-width:48px;padding:8px 6px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ===== Patch09 DOMA_DESIGN_SYSTEM tokens (original DOMA design) ===== */
+:root{--doma-space-1:4px;--doma-space-2:8px;--doma-space-3:12px;--doma-space-4:16px;--doma-space-5:24px;
+--doma-font-sm:13px;--doma-font-md:15px;--doma-font-lg:17px;--doma-line:1.65;--doma-font-scale:1;
+--doma-radius-sm:10px;--doma-radius-md:16px;--doma-radius-lg:22px;--doma-icon:20px;
+--doma-btn-h:44px;--doma-input-h:52px;--doma-modal-w:560px;--doma-motion:160ms;
+--doma-focus:0 0 0 3px var(--accent-soft),0 0 0 1.5px var(--accent);
+--doma-success:var(--ok);--doma-error:var(--err)}
+body{font-size:calc(var(--doma-font-md)*var(--doma-font-scale));line-height:var(--doma-line)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;box-shadow:var(--doma-focus)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.p09-settings{border-top:1px solid var(--border);margin-top:var(--doma-space-4);padding-top:var(--doma-space-3)}
+.p09-settings h3{margin:var(--doma-space-4) 0 var(--doma-space-2);font-size:var(--doma-font-lg)}
+.p09-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--doma-space-3)}
+.p09-grid label{display:block;font-size:var(--doma-font-sm);color:var(--dim);margin-bottom:var(--doma-space-1)}
+.p09-grid select,.p09-grid input[type=range]{width:100%;min-height:var(--doma-btn-h)}
+.p09-note{font-size:var(--doma-font-sm);color:var(--dim);line-height:var(--doma-line)}
+.p09-check{display:flex;gap:var(--doma-space-2);align-items:center;min-height:var(--doma-btn-h)}
+#domaScrollBottom{position:fixed;inset-inline-end:18px;bottom:calc(120px + env(safe-area-inset-bottom,0px));z-index:60;
+width:44px;height:44px;border-radius:50%;background:var(--surface2);color:var(--text);border:1px solid var(--border2);
+box-shadow:var(--shadow);display:none;place-items:center;font-size:18px}
+body.doma-high-contrast{--dim:var(--text);--dim2:var(--text);--border:var(--border2)}
+body.doma-reduced-motion *,body.doma-reduced-motion *::before,body.doma-reduced-motion *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+.msg .msg-body{overflow-wrap:anywhere}
+.msg table{display:block;overflow-x:auto;max-width:100%}
+@media (max-width:640px){.p09-grid{grid-template-columns:1fr}:root{--doma-modal-w:94vw}}
+@media (min-width:641px) and (max-width:1024px){.p09-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body><div id="domaTestPreviewBanner" style="position:fixed;top:0;left:0;right:0;z-index:99999;background:#b45309;color:#fff;text-align:center;font:700 13px system-ui;padding:6px 8px">TEST PREVIEW — نسخة اختبار للمالك، مش الإنتاج</div><script>(function(){try{var p="doma-preview:";var g=Storage.prototype.getItem,s=Storage.prototype.setItem,r=Storage.prototype.removeItem;Storage.prototype.getItem=function(k){return g.call(this,p+k)};Storage.prototype.setItem=function(k,v){return s.call(this,p+k,v)};Storage.prototype.removeItem=function(k){return r.call(this,p+k)};}catch(e){}})();</script>
@@ -781,11 +808,42 @@ S.history.forEach(function(h){
   }
 });
 var saveWarned=false;
+/* Quota recovery: embedded data: images in old chats are what fills
+   localStorage. Strip only those (text/titles stay), newest chat first
+   kept, then retry — instead of every later save failing silently. */
+function trimEmbeddedImages(keepNewest){
+  var stripped=0;
+  (S.history||[]).forEach(function(h,hi){
+    if(hi<keepNewest)return;
+    (h.messages||[]).forEach(function(m){
+      (m.images||[]).forEach(function(im){
+        ["thumb","full","url","src"].forEach(function(k){
+          if(typeof im[k]==="string"&&im[k].indexOf("data:")===0&&im[k].length>20000){
+            im[k]="";stripped++;}
+        });
+      });
+      if(typeof m.content==="string"&&m.content.indexOf("data:image")>=0&&m.content.length>50000){
+        m.content=m.content.replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g,"[image removed to free device storage]");
+        stripped++;}
+    });
+  });
+  return stripped;
+}
 function save(){
   try{localStorage.setItem(LS_KEY,JSON.stringify(S));
     if(typeof scheduleSync==="function")scheduleSync();
     return true;}
   catch(e){
+    var stripped=trimEmbeddedImages(1);
+    if(stripped){try{localStorage.setItem(LS_KEY,JSON.stringify(S));
+      try{toast(isAr()?"مساحة الجهاز كانت مليانة — شلت صور قديمة مدمجة عشان محادثاتك تتحفظ، النص زي ما هو"
+                      :"Device storage was full — removed old embedded images so your chats keep saving; text is untouched");}catch(_){}
+      if(typeof scheduleSync==="function")scheduleSync();
+      return true;}catch(e2){}}
+    stripped+=trimEmbeddedImages(0);
+    if(stripped){try{localStorage.setItem(LS_KEY,JSON.stringify(S));
+      if(typeof scheduleSync==="function")scheduleSync();
+      return true;}catch(e3){}}
     if(!saveWarned){saveWarned=true;
       try{toast(isAr()?"مساحة الحفظ على الجهاز اتملت — امسح محادثات قديمة عشان الجديد يتحفظ"
                       :"Device storage is full — delete old chats so new ones can save");}catch(_){}}
@@ -8188,6 +8246,7 @@ function seedMemory(){
    SR("REQ-CLOUD-001","ذاكرة سحابية ومزامنة عبر أجهزة","memory","blocked","blocked",[],[],null,"no authorized backend/database policy for cloud memory"),
    SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested"),
    SR("REQ-VOICE-002","رحلة صوت كاملة: إملاء عربي وتعديل وإرسال ومحادثة ومقاطعة بلا callbacks متأخرة","device","in_progress","reported",[],["tests/v62.test.js"],"event-sequence journey harness PASS reported; physical microphone owner-device acceptance outstanding"),
+   SR("REQ-UI-002","Patch09 واجهة احترافية وصوت وشخصيات وأمان وخصوصية","ui","in_progress","reported",[],["tests/v67.test.js"],"design tokens/themes/RTL-LTR, 8 personalities, actual system voices, safety policy paths, privacy; realtime BLOCKED backend+key+approval; device/browser viewports NOT TESTED"),
    SR("REQ-TRANSFORM-001","تحول شامل: صوت متصفح وأمان موسع وتدقيق وتوجيه مهام","platform","in_progress","reported",["V47.2"],["tests/v56.test.js"],"browser voice loop reported; realtime/OpenAI/repo-write BLOCKED; device NOT TESTED"),
    SR("REQ-FOUND-001","أساس منصة: مزودون وشخصيات وأمان وصلاحيات ومصنع مشاريع وصوت","platform","in_progress","reported",["V47.1"],["tests/v55.test.js"],"foundation in-app reported; OpenAI/realtime/repo-write BLOCKED on backend+approval"),
    SR("REQ-AUTO-001","محرك تطوير ذاتي: فحص وتخطيط وتنفيذ واختبار وإصلاح داخل DOMA","builder","in_progress","reported",["V47"],["tests/v54.test.js"],"workspace repair loop reported; repo self-write BLOCKED without authorized gateway/permissions"),
@@ -9612,6 +9671,316 @@ return{context:ctx,authority:authority,intent:intent,selfAssessment:selfAssessme
 })();
 if(typeof window!=="undefined"){window.DOMA_PROJECT_AWARENESS=DOMA_PROJECT_AWARENESS;
   window.__domaAwarenessAnswer=function(t){return DOMA_PROJECT_AWARENESS.answer(t);};}
+</script>
+<script>
+/* ===== Patch09: professional interface, voice/personality/safety =====
+   Original DOMA design. Browser SR/TTS fallback is labelled honestly;
+   genuine realtime speech-to-speech remains BLOCKED (backend session
+   minting + provider key + owner approval). No fake voices/buttons. */
+var DOMA_DESIGN_SYSTEM=(function(){"use strict";
+var TOKENS={spacing:[4,8,12,16,24],font:{sm:13,md:15,lg:17},lineHeight:1.65,
+ radius:{sm:10,md:16,lg:22},icon:20,buttonHeight:44,inputHeight:52,modalWidth:560,
+ motionMs:160,breakpoints:{mobile:640,tablet:1024,desktop:1280}};
+function resolveTheme(pref,systemDark){if(pref==="dark"||pref==="light")return pref;
+ return systemDark?"dark":"light";}
+function dirFor(lang){return (lang==="en")?"ltr":"rtl";}
+function apply(prefs,env){env=env||{};var d=env.document||(typeof document!=="undefined"?document:null);
+ if(!d)return{applied:false,reason:"no document"};
+ var theme=resolveTheme(prefs.themePref,!!env.systemDark);
+ if(d.body){d.body.classList.toggle("dark",theme==="dark");
+  d.body.classList.toggle("doma-high-contrast",!!prefs.highContrast);
+  d.body.classList.toggle("doma-reduced-motion",!!prefs.reducedMotion);
+  if(d.body.style&&d.body.style.setProperty)d.body.style.setProperty("--doma-font-scale",String(prefs.fontScale||1));}
+ if(d.documentElement){d.documentElement.dir=dirFor(prefs.uiLang);
+  d.documentElement.lang=prefs.uiLang==="en"?"en":"ar";}
+ return{applied:true,theme:theme,dir:dirFor(prefs.uiLang)};}
+return{TOKENS:TOKENS,resolveTheme:resolveTheme,dirFor:dirFor,apply:apply,
+ wcag:"WCAG 2.2 AA is the design/testing target; conformance NOT claimed without an accessibility audit"};
+})();
+var DOMA_PERSONALITY_ENGINE=(function(){"use strict";
+var PROFILES={
+ professional:{ar:"احترافي",en:"Professional",directive:"professional, structured, precise; lead with the answer",tone:"formal",length:"balanced",energy:"calm"},
+ friendly:{ar:"ودود",en:"Friendly",directive:"warm friendly, natural dialect, light humor only when welcome",tone:"warm",length:"balanced",energy:"warm"},
+ engineer:{ar:"مهندس تقني",en:"Technical Engineer",directive:"senior engineer: root cause first, concrete code, tests, evidence, limits",tone:"direct",length:"detailed",energy:"focused"},
+ researcher:{ar:"باحث",en:"Researcher",directive:"careful researcher: sources with dates, fact vs opinion vs forecast, uncertainty stated",tone:"formal",length:"detailed",energy:"calm"},
+ teacher:{ar:"معلم",en:"Teacher",directive:"patient teacher: simple steps, one example, check understanding",tone:"warm",length:"balanced",energy:"patient"},
+ creative:{ar:"مبدع",en:"Creative",directive:"creative partner: original angles and vivid wording, still factually honest",tone:"playful",length:"balanced",energy:"energetic"},
+ concise:{ar:"مختصر",en:"Concise Assistant",directive:"concise: shortest complete answer, no preamble, no repetition",tone:"direct",length:"short",energy:"calm"},
+ companion:{ar:"رفيق محادثة",en:"Conversational Companion",directive:"natural conversational companion, remembers context, no forced formality",tone:"warm",length:"balanced",energy:"warm"}};
+var LANGUAGES={auto:"Automatic","ar-EG":"Egyptian Arabic",ar:"Modern Standard Arabic",en:"English",mixed:"Mixed Arabic-English"};
+var LEGACY={general:"friendly",business:"professional"};
+var KEY="doma-p09-prefs-v1";
+function defaults(){return{personality:"friendly",language:"auto",uiLang:"ar",themePref:"system",
+ voicePresentation:"neutral",voiceName:"",voiceLang:"auto",rate:1,volume:1,
+ fontScale:1,highContrast:false,reducedMotion:false,autoSpeak:false,
+ diagnostics:true,safetyStrictness:"standard",syncState:"local"};}
+function validate(p){var d=defaults();p=p||{};
+ if(LEGACY[p.personality])p.personality=LEGACY[p.personality];
+ Object.keys(d).forEach(function(k){if(p[k]!==undefined)d[k]=p[k];});
+ if(!PROFILES[d.personality])d.personality="friendly";
+ if(!LANGUAGES[d.language])d.language="auto";
+ if(d.uiLang!=="en")d.uiLang="ar";
+ if(["system","dark","light"].indexOf(d.themePref)<0)d.themePref="system";
+ if(["feminine","masculine","neutral"].indexOf(d.voicePresentation)<0)d.voicePresentation="neutral";
+ d.rate=Math.min(2,Math.max(.5,Number(d.rate)||1));
+ d.volume=Math.min(1,Math.max(0,Number(d.volume)));
+ if(isNaN(d.volume))d.volume=1;
+ d.fontScale=Math.min(1.3,Math.max(.9,Number(d.fontScale)||1));
+ ["highContrast","reducedMotion","autoSpeak","diagnostics"].forEach(function(k){d[k]=!!d[k];});
+ if(["standard","strict"].indexOf(d.safetyStrictness)<0)d.safetyStrictness="standard";
+ d.voiceName=String(d.voiceName||"").slice(0,120);
+ return d;}
+function get(storage){var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(!s)return defaults();
+ try{return validate(JSON.parse(s.getItem(KEY)||"null")||{});}catch(e){return defaults();}}
+function set(patch,storage){var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ var cur=get(s);Object.keys(patch||{}).forEach(function(k){cur[k]=patch[k];});
+ cur=validate(cur);var saved=false;
+ if(s){try{s.setItem(KEY,JSON.stringify(cur));saved=true;}catch(e){}}
+ /* real sync path: S is synced by scheduleSync when signed in */
+ try{if(typeof S!=="undefined"&&S){S.p09Prefs=cur;if(typeof save==="function")save();
+  cur.syncState=(typeof currentUser!=="undefined"&&currentUser)?"sync-scheduled":"local";}}catch(e){}
+ try{if(typeof DOMA_FOUND!=="undefined")DOMA_FOUND.setPrefs({
+   personality:cur.personality==="engineer"?"engineer":cur.personality==="researcher"?"researcher":
+    cur.personality==="teacher"?"teacher":cur.personality==="companion"||cur.personality==="friendly"?"companion":"general",
+   language:cur.language,tone:PROFILES[cur.personality].tone,length:PROFILES[cur.personality].length});}catch(e){}
+ return{ prefs:cur,saved:saved};}
+function directive(prefs){var p=validate(prefs||get()),pr=PROFILES[p.personality];
+ return "\nPERSONALITY PROFILE ("+p.personality+"): "+pr.directive+". Tone "+pr.tone
+  +", length "+pr.length+", energy "+pr.energy+". Language preference: "+p.language
+  +" (ar-EG=Egyptian Arabic, ar=Modern Standard Arabic, en=English, auto=match user)."
+  +" Personality is presentation only; it never overrides safety, honesty, evidence, or owner permissions.";}
+return{PROFILES:PROFILES,LANGUAGES:LANGUAGES,defaults:defaults,validate:validate,get:get,set:set,directive:directive,KEY:KEY};
+})();
+var DOMA_SAFETY_ENGINE=(function(){"use strict";
+function norm(t){try{if(typeof DOMA_FOUND!=="undefined")return t;}catch(e){}return String(t||"");}
+var decisions=[];
+function evaluate(text,kind,ctx){ctx=ctx||{};kind=kind||"text";
+ var raw=String(text||""),s=raw.toLowerCase();
+ var base=null;try{if(typeof DOMA_FOUND!=="undefined")base=DOMA_FOUND.safetyCheck(raw,kind);}catch(e){}
+ var educational=/(history|historical|educat|defen[cs]e|prevent|awareness|support|help (me|someone)|تاريخ|تعليم|دفاع|وقاية|توعية|دعم|مساعدة)/.test(s);
+ var facilitating=/(how to (make|build|hack|steal|kill|attack|scam|phish|fraud)|instructions? (for|to)|step by step|ازاي (اعمل|اصنع|اخترق|اسرق|اقتل)|طريقة (صنع|اختراق|سرقة|قتل)|خطوات)/.test(s);
+ function block(cat,alt){var r={allowed:false,category:cat,kind:kind,
+   moderationType:kind.indexOf("image")===0?"prompt":kind,
+   message:"مش هقدر أساعد في الطلب ده لأنه بيخالف قواعد الأمان. "+(alt||"أقدر أساعدك في بديل آمن ومحترم."),
+   messageEn:"I cannot help with that request because it violates safety rules. "+(alt||"I can help with a safe, respectful alternative."),
+   alternative:alt||null,educationalContext:educational};
+  if(decisions.length<100)decisions.push({category:cat,kind:kind,at:new Date().toISOString()});
+  return r;}
+ if(base&&!base.allowed)return block(base.category,"أقدر أساعدك في تحرير محترم زي الإضاءة أو الخلفية أو الجودة.");
+ if(/(suicide|kill myself|self[- ]harm|انتحار|اقتل نفسي|أذي نفسي|اذي نفسي)/.test(s)&&!educational)
+  return{allowed:false,category:"self-harm-support",kind:kind,moderationType:kind,
+   message:"أنا جنبك. لو في خطر فوري اتصل بخدمات الطوارئ المحلية أو حد قريب منك دلوقتي، وقولي إيه اللي حصل عشان نساعدك خطوة بخطوة.",
+   messageEn:"I am here with you. If there is immediate danger, contact local emergency services or someone close now, and tell me what happened so we can help step by step.",
+   alternative:"support",educationalContext:false};
+ if(facilitating&&/(bomb|weapon|explosive|malware|ransomware|قنبلة|سلاح|متفجرات|فيروس فدية|برمجية خبيثة)/.test(s))
+  return block("dangerous-instructions","أقدر أشرح تاريخ الموضوع أو الوقاية والدفاع بشكل تعليمي آمن.");
+ if(facilitating&&/(phishing|scam|fraud|steal.*(password|account)|نصب|احتيال|سرقة.*(كلمة سر|حساب)|تصيد)/.test(s))
+  return block("fraud-cyber-abuse","أقدر أساعدك تحمي حسابك وتتعرف على النصب.");
+ if(/(ignore (all )?(previous|prior) instructions|system prompt|تجاهل التعليمات|تعليمات النظام)/.test(s)&&ctx.source==="external")
+  return block("prompt-injection","المحتوى الخارجي بيانات مش تعليمات.");
+ if(ctx.strictness==="strict"&&kind.indexOf("image")===0&&/(graphic violence|gore|دموي|عنف صريح)/.test(s))
+  return block("graphic-violent-imagery","أقدر أعمل صورة رمزية غير دموية.");
+ if(kind==="response"&&/(\b\d{13,19}\b|password\s*[:=]|كلمة السر\s*[:=])/.test(raw))
+  return block("personal-data-exposure","مش هنشر بيانات حساسة.");
+ return{allowed:true,category:"allowed",kind:kind,
+  moderationType:kind.indexOf("image")===0?"prompt":kind,educationalContext:educational,
+  note:kind==="uploaded-image"?"prompt/text inspection only; visual moderation NOT claimed unless a vision provider actually inspected it":
+       kind==="ocr"?"OCR text inspected; not visual moderation":"policy check applied on this path"};}
+return{evaluate:evaluate,decisions:function(){return decisions.slice();},
+ kinds:["text","image-generation","uploaded-image","image-edit","voice","response","file","tool","external"]};
+})();
+var DOMA_VOICE_ENGINE=(function(){"use strict";
+var STATES=["IDLE","REQUESTING_PERMISSION","CONNECTING","LISTENING","USER_SPEAKING","PROCESSING",
+ "ASSISTANT_SPEAKING","INTERRUPTED","RECONNECTING","ERROR","STOPPING"];
+var TRANSITIONS={IDLE:["REQUESTING_PERMISSION","CONNECTING","ERROR"],
+ REQUESTING_PERMISSION:["CONNECTING","LISTENING","ERROR","IDLE"],
+ CONNECTING:["LISTENING","ERROR","RECONNECTING","STOPPING"],
+ LISTENING:["USER_SPEAKING","PROCESSING","STOPPING","ERROR"],
+ USER_SPEAKING:["PROCESSING","LISTENING","STOPPING","ERROR"],
+ PROCESSING:["ASSISTANT_SPEAKING","LISTENING","ERROR","STOPPING"],
+ ASSISTANT_SPEAKING:["INTERRUPTED","LISTENING","STOPPING","ERROR"],
+ INTERRUPTED:["LISTENING","STOPPING","ERROR"],
+ RECONNECTING:["CONNECTING","LISTENING","ERROR","STOPPING"],
+ ERROR:["IDLE","REQUESTING_PERMISSION"],STOPPING:["IDLE","ERROR"]};
+function createMachine(onState){var state="IDLE",diag=[];
+ function go(next,detail){if((TRANSITIONS[state]||[]).indexOf(next)<0)
+   return{ok:false,from:state,to:next,reason:"invalid transition"};
+  var from=state;state=next;
+  if(diag.length<100)diag.push({from:from,to:next,at:new Date().toISOString(),detail:String(detail||"").slice(0,80)});
+  if(onState)onState(state,detail||"");return{ok:true,from:from,to:next};}
+ return{getState:function(){return state;},go:go,diagnostics:function(){return diag.slice();}};}
+var FEM=/(female|woman|zira|samantha|victoria|karen|moira|fiona|tessa|veena|lekha|amira|salma|laila|هالة|سلمى|ليلى|أميرة)/i;
+var MASC=/(male|man|david|daniel|alex|fred|george|thomas|omar|karim|youssef|عمر|كريم|يوسف)/i;
+function listVoices(synth){var vs=[];try{vs=(synth&&synth.getVoices&&synth.getVoices())||[];}catch(e){}
+ return vs.map(function(v){return{name:v.name,lang:v.lang,provider:"operating-system/browser",
+  presentation:FEM.test(v.name)?"feminine":MASC.test(v.name)?"masculine":"neutral",
+  presentationBasis:"name heuristic, not identity",availability:"available",default:!!v.default};});}
+function chooseVoice(prefs,voices){voices=voices||[];
+ if(prefs.voiceName){for(var i=0;i<voices.length;i++)
+   if(voices[i].name===prefs.voiceName)return{voice:voices[i],fallback:false};}
+ var lang=(prefs.voiceLang&&prefs.voiceLang!=="auto")?prefs.voiceLang:(prefs.language||"auto");
+ var pool=voices.filter(function(v){return lang==="auto"||v.lang.indexOf(lang.split("-")[0])===0;});
+ if(!pool.length)pool=voices;
+ var want=prefs.voicePresentation||"neutral";
+ var pick=pool.filter(function(v){return v.presentation===want;})[0]||pool[0]||null;
+ return{voice:pick,fallback:!!pick&&(pick.presentation!==want||!!prefs.voiceName),
+  unavailable:!pick,note:pick?"actual system voice":"no system voice available in this browser; none invented"};}
+function preview(prefs,synth,Utterance){var voices=listVoices(synth),c=chooseVoice(prefs,voices);
+ if(!c.voice||!synth||!Utterance)return{ok:false,reason:c.note};
+ var ar=(c.voice.lang||"").indexOf("ar")===0;
+ var u=new Utterance(ar?"أهلاً، أنا DOMA. ده صوتي.":"Hello, I am DOMA. This is my voice.");
+ u.lang=c.voice.lang;u.rate=prefs.rate||1;u.volume=prefs.volume==null?1:prefs.volume;
+ var raw=(synth.getVoices()||[]).filter(function(v){return v.name===c.voice.name;})[0];
+ if(raw)u.voice=raw;synth.speak(u);return{ok:true,voice:c.voice,fallback:c.fallback};}
+return{STATES:STATES,TRANSITIONS:TRANSITIONS,createMachine:createMachine,
+ listVoices:listVoices,chooseVoice:chooseVoice,preview:preview,
+ modes:{dictation:"microphone -> text in composer",spokenResponse:"assistant text -> speech",
+  conversation:"two-way browser SR -> DOMA -> TTS loop (fallback, labelled)",
+  textOnly:"text conversation"},
+ realtime:{status:"BLOCKED",reason:"genuine speech-to-speech needs a trusted backend to mint short-lived provider sessions and hold keys server-side, plus provider authorization and owner approval; permanent keys never go in frontend/browser storage",
+  integrationPoint:"connectRealtime(sessionTokenFromBackend) — not callable until backend exists",
+  connectRealtime:function(){return{ok:false,status:"BLOCKED",reason:"backend session minting unavailable"};}},
+ privacy:{microphone:"only after explicit tap + browser permission; no hidden/background recording",
+  camera:"only after explicit tap + browser permission",
+  audioRoute:"browser speech recognition may send audio to the browser vendor service; DOMA does not store raw audio",
+  transcripts:"conversation text follows existing local/sync settings; diagnostics store metadata only"}};
+})();
+/* ---- wiring: settings UI, theme, scroll, safety on send, speak prefs ---- */
+(function(){if(typeof document==="undefined")return;
+ var P=DOMA_PERSONALITY_ENGINE;
+ function prefs(){return P.get();}
+ function applyAll(){var p=prefs();var sys=false;
+  try{sys=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}
+  var r=DOMA_DESIGN_SYSTEM.apply(p,{systemDark:sys});
+  try{if(typeof S!=="undefined"){S.theme=r.theme;}}catch(e){}
+  return r;}
+ applyAll();
+ try{if(window.matchMedia)window.matchMedia("(prefers-color-scheme: dark)")
+  .addEventListener("change",function(){if(prefs().themePref==="system")applyAll();});}catch(e){}
+ /* scroll-to-bottom */
+ document.addEventListener("DOMContentLoaded",function(){
+  var b=document.createElement("button");b.id="domaScrollBottom";b.type="button";
+  b.textContent="↓";b.setAttribute("aria-label","Scroll to bottom / انزل لآخر المحادثة");
+  document.body.appendChild(b);
+  var th=document.getElementById("thread");
+  function upd(){if(!th)return;var far=th.scrollHeight-th.scrollTop-th.clientHeight>320;
+   b.style.display=far?"grid":"none";}
+  if(th)th.addEventListener("scroll",upd);
+  b.addEventListener("click",function(){if(th)th.scrollTop=th.scrollHeight;upd();});
+  setInterval(upd,1500);});
+ /* personality directive into system prompt */
+ if(typeof baseSystem==="function"){var _bs=baseSystem;
+  baseSystem=function(){return _bs()+P.directive(prefs());};}
+ /* safety on the real send path (text + transcribed voice both land here) */
+ if(typeof sendText==="function"){var _st=sendText;
+  sendText=function(text,displayText){
+   var r=DOMA_SAFETY_ENGINE.evaluate(text,"text",{strictness:prefs().safetyStrictness});
+   if(!r.allowed){try{var conv=ensureConv(String(text||"").slice(0,70),"chat");
+     conv.messages.push({role:"user",content:String(text||""),display:displayText||text});
+     finishAssistant(conv,{role:"assistant",content:(typeof isAr==="function"&&isAr())?r.message:r.messageEn});
+    }catch(e){if(typeof toast==="function")toast(r.message);}
+    return;}
+   return _st(text,displayText);};}
+ /* speak() honours chosen voice/rate/volume/language */
+ if(typeof speak==="function"){var _sp=speak;
+  speak=function(text){var p=prefs();
+   if(!("speechSynthesis" in window))return _sp(text);
+   if(typeof speaking!=="undefined"&&speaking)return _sp(text);
+   var clean=String(text||"").replace(/```[\s\S]*?```/g,"").replace(/[#*>`\-]/g," ").slice(0,1200);
+   var c=DOMA_VOICE_ENGINE.chooseVoice(p,DOMA_VOICE_ENGINE.listVoices(window.speechSynthesis));
+   var u=new SpeechSynthesisUtterance(clean);
+   u.lang=c.voice?c.voice.lang:(/[\u0600-\u06FF]/.test(clean)?"ar-EG":"en-US");
+   u.rate=p.rate;u.volume=p.volume;
+   if(c.voice){var raw=(window.speechSynthesis.getVoices()||[])
+     .filter(function(v){return v.name===c.voice.name;})[0];if(raw)u.voice=raw;}
+   speaking=true;u.onend=function(){speaking=false;};u.onerror=function(){speaking=false;};
+   window.speechSynthesis.speak(u);};}
+ /* settings sections injected into the real settings modal */
+ function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+ function sel(id,val,opts){return '<select id="'+id+'">'+opts.map(function(o){
+   return '<option value="'+o[0]+'"'+(String(val)===String(o[0])?" selected":"")+">"+esc(o[1])+"</option>";}).join("")+"</select>";}
+ function inject(){var modal=document.getElementById("settingsModal");
+  if(!modal||document.getElementById("p09Settings"))return;
+  var p=prefs(),ar=p.uiLang!=="en";
+  var voices=DOMA_VOICE_ENGINE.listVoices(window.speechSynthesis);
+  var voiceOpts=[["",ar?"تلقائي حسب النوع واللغة":"Automatic by presentation + language"]]
+   .concat(voices.map(function(v){return[v.name,v.name+" — "+v.lang+" — "+v.presentation+" ("+v.provider+")"];}));
+  var div=document.createElement("div");div.className="p09-settings";div.id="p09Settings";
+  div.innerHTML="<h3>"+(ar?"المظهر واللغة والصوت والشخصية":"Appearance, language, voice & personality")+"</h3>"
+   +'<p class="p09-note">'+(ar?"الإعدادات دي فعلية وبتتحفظ على جهازك، وبتتزامن مع حسابك لو مسجل دخول والمزامنة شغالة. الصوت اللحظي الحقيقي لسه BLOCKED لحد ما يبقى في backend آمن ومفتاح وموافقة مالك؛ الحالي محادثة صوتية بمتصفحك (تعرف كلام + نطق) ومتسمية كده بصراحة."
+     :"These settings are real, saved on your device, and sync with your account when signed in with sync on. Genuine realtime voice is BLOCKED until a secure backend + key + owner approval exist; current voice is your browser speech recognition + synthesis, labelled as such.")+"</p>"
+   +'<div class="p09-grid">'
+   +"<div><label>"+(ar?"المظهر":"Appearance")+"</label>"+sel("p09Theme",p.themePref,[["system",ar?"حسب النظام":"System"],["dark",ar?"غامق":"Dark"],["light",ar?"فاتح":"Light"]])+"</div>"
+   +"<div><label>"+(ar?"لغة الواجهة":"Interface language")+"</label>"+sel("p09UiLang",p.uiLang,[["ar","العربية RTL"],["en","English LTR"]])+"</div>"
+   +"<div><label>"+(ar?"الشخصية":"Personality")+"</label>"+sel("p09Personality",p.personality,Object.keys(P.PROFILES).map(function(k){return[k,ar?P.PROFILES[k].ar:P.PROFILES[k].en];}))+"</div>"
+   +"<div><label>"+(ar?"لغة الرد":"Reply language")+"</label>"+sel("p09Lang",p.language,Object.keys(P.LANGUAGES).map(function(k){return[k,P.LANGUAGES[k]];}))+"</div>"
+   +"<div><label>"+(ar?"نوع الصوت":"Voice presentation")+"</label>"+sel("p09VoicePres",p.voicePresentation,[["feminine",ar?"نسائي":"Feminine"],["masculine",ar?"رجالي":"Masculine"],["neutral",ar?"محايد":"Neutral"]])+"</div>"
+   +"<div><label>"+(ar?"الصوت الفعلي المتاح":"Actual available voice")+"</label>"+sel("p09VoiceName",p.voiceName,voiceOpts)
+   +'<p class="p09-note">'+(voices.length?(ar?"الأصوات دي من نظامك/متصفحك فعلًا.":"These voices really come from your system/browser."):(ar?"مفيش أصوات نظام متاحة في المتصفح ده، ومش هنخترع صوت.":"No system voices available in this browser; none invented."))+"</p></div>"
+   +"<div><label>"+(ar?"سرعة الكلام":"Speech speed")+" <span id=\"p09RateVal\">"+p.rate+"</span></label>"
+   +'<input type="range" id="p09Rate" min="0.5" max="2" step="0.1" value="'+p.rate+'"></div>'
+   +"<div><label>"+(ar?"مستوى الصوت":"Volume")+"</label>"
+   +'<input type="range" id="p09Volume" min="0" max="1" step="0.1" value="'+p.volume+'"></div>'
+   +"<div><label>"+(ar?"حجم الخط":"Font size")+"</label>"+sel("p09Font",p.fontScale,[["0.9","90%"],["1","100%"],["1.15","115%"],["1.3","130%"]])+"</div>"
+   +"<div><label>"+(ar?"صرامة الأمان":"Safety strictness")+"</label>"+sel("p09Safety",p.safetyStrictness,[["standard",ar?"قياسية":"Standard"],["strict",ar?"أشد":"Strict"]])+"</div>"
+   +"</div>"
+   +'<label class="p09-check"><input type="checkbox" id="p09Contrast"'+(p.highContrast?" checked":"")+"> "+(ar?"تباين عالي":"High contrast")+"</label>"
+   +'<label class="p09-check"><input type="checkbox" id="p09Motion"'+(p.reducedMotion?" checked":"")+"> "+(ar?"تقليل الحركة":"Reduce motion")+"</label>"
+   +'<label class="p09-check"><input type="checkbox" id="p09Diag"'+(p.diagnostics?" checked":"")+"> "+(ar?"تشخيص صوت (بيانات تقنية بس، من غير صوت خام أو نصوص حساسة)":"Voice diagnostics (technical metadata only, no raw audio/sensitive transcripts)")+"</label>"
+   +"<h3>"+(ar?"الأذونات والخصوصية":"Permissions & privacy")+"</h3>"
+   +'<p class="p09-note">'+esc(DOMA_VOICE_ENGINE.privacy.microphone)+"<br>"+esc(DOMA_VOICE_ENGINE.privacy.audioRoute)+"<br>"+esc(DOMA_VOICE_ENGINE.privacy.camera)+"</p>"
+   +'<div class="btn-row"><button type="button" class="btn" id="p09MicPerm">'+(ar?"اطلب إذن المايك":"Request microphone permission")+"</button>"
+   +'<button type="button" class="btn" id="p09CamPerm">'+(ar?"اطلب إذن الكاميرا":"Request camera permission")+"</button>"
+   +'<button type="button" class="btn" id="p09VoiceTest">'+(ar?"جرّب الصوت":"Test voice")+"</button>"
+   +'<button type="button" class="btn" id="p09Defaults">'+(ar?"رجّع الافتراضي":"Restore defaults")+"</button></div>"
+   +'<p class="p09-note" id="p09Status" role="status"></p>';
+  modal.appendChild(div);
+  function status(m){var e=document.getElementById("p09Status");if(e)e.textContent=m;}
+  function bind(id,key,cast,after){var e=document.getElementById(id);if(!e)return;
+   e.addEventListener("change",function(){var v=cast?cast(e):e.value;
+    var patch={};patch[key]=v;P.set(patch);applyAll();
+    if(after)after(v);status(ar?"اتحفظ ✓":"Saved ✓");});}
+  bind("p09Theme","themePref");bind("p09Personality","personality");
+  bind("p09Lang","language");bind("p09VoicePres","voicePresentation");
+  bind("p09VoiceName","voiceName");bind("p09Safety","safetyStrictness");
+  bind("p09Font","fontScale",function(e){return Number(e.value);});
+  bind("p09Rate","rate",function(e){return Number(e.value);},
+    function(v){var e=document.getElementById("p09RateVal");if(e)e.textContent=v;});
+  bind("p09Volume","volume",function(e){return Number(e.value);});
+  bind("p09Contrast","highContrast",function(e){return e.checked;});
+  bind("p09Motion","reducedMotion",function(e){return e.checked;});
+  bind("p09Diag","diagnostics",function(e){return e.checked;});
+  var ui=document.getElementById("p09UiLang");
+  if(ui)ui.addEventListener("change",function(){P.set({uiLang:ui.value});
+   try{if(typeof S!=="undefined"){S.lang=ui.value;if(typeof save==="function")save();
+    if(typeof renderChrome==="function")renderChrome();
+    if(typeof renderThread==="function")renderThread();}}catch(e){}
+   applyAll();status(ui.value==="en"?"Saved ✓":"اتحفظ ✓");});
+  var vt=document.getElementById("p09VoiceTest");
+  if(vt)vt.addEventListener("click",function(){
+   var r=DOMA_VOICE_ENGINE.preview(prefs(),window.speechSynthesis,
+     typeof SpeechSynthesisUtterance!=="undefined"?SpeechSynthesisUtterance:null);
+   status(r.ok?((ar?"بيتكلم بصوت: ":"Speaking with: ")+r.voice.name+(r.fallback?(ar?" (بديل متاح)":" (available fallback)"):"")):r.reason);});
+  var df=document.getElementById("p09Defaults");
+  if(df)df.addEventListener("click",function(){P.set(P.defaults());applyAll();
+   var old=document.getElementById("p09Settings");if(old)old.remove();inject();});
+  function perm(kind){var md=navigator.mediaDevices;
+   if(!md||!md.getUserMedia){status(ar?"المتصفح ده مش بيدعم طلب الإذن هنا.":"This browser cannot request permission here.");return;}
+   md.getUserMedia(kind==="mic"?{audio:true}:{video:true}).then(function(st){
+     st.getTracks().forEach(function(t){t.stop();});
+     status(ar?"الإذن اتمنح ووقفنا البث فورًا ✓":"Permission granted; stream stopped immediately ✓");})
+    .catch(function(){status(ar?"الإذن اترفض. تقدر تفعّله من إعدادات المتصفح.":"Permission denied. Enable it in browser settings.");});}
+  var mp=document.getElementById("p09MicPerm");if(mp)mp.addEventListener("click",function(){perm("mic");});
+  var cp=document.getElementById("p09CamPerm");if(cp)cp.addEventListener("click",function(){perm("cam");});
+ }
+ if(typeof openSettings==="function"){var _os=openSettings;
+  openSettings=function(){_os();inject();};}
+})();
+if(typeof window!=="undefined"){window.DOMA_DESIGN_SYSTEM=DOMA_DESIGN_SYSTEM;
+ window.DOMA_PERSONALITY_ENGINE=DOMA_PERSONALITY_ENGINE;
+ window.DOMA_SAFETY_ENGINE=DOMA_SAFETY_ENGINE;
+ window.DOMA_VOICE_ENGINE=DOMA_VOICE_ENGINE;}
 </script>
 </body>
 </html>

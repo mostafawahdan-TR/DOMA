@@ -1583,7 +1583,16 @@ function realisticImagePrompt(promptEn){
     base+=", each animal or person standing separately on the ground, no animal or person standing on, stacked on or overlapping another";
   return p+base;
 }
+var __imgGenQueue=Promise.resolve();
 function generateImage(promptEn,sizeKey,styleKey,seed,onWait,signal){
+  /* serialize: free provider allows ~1 image/45s per network, so
+     concurrent generations only rate-limit each other; queue honestly */
+  var run=function(){return generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal);};
+  var result=__imgGenQueue.then(run,run);
+  __imgGenQueue=result.then(function(){},function(){});
+  return result;
+}
+function generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal){
   var wh=IMG_SIZES[sizeKey]||IMG_SIZES.sq;
   var full=realisticImagePrompt(promptEn)+", "+(IMG_STYLES[styleKey]||IMG_STYLES.photo);
   var url="https://image.pollinations.ai/prompt/"+encodeURIComponent(full)
@@ -1601,11 +1610,18 @@ function generateImage(promptEn,sizeKey,styleKey,seed,onWait,signal){
         var wait=20;
         var m=tx.match(/retry after (\d+)s/i)||tx.match(/every (\d+) seconds/i);
         if(m)wait=Math.min(Number(m[1])+2,60);
-        if(r.status===402&&tries<3){
+        var ra=r.headers&&r.headers.get?Number(r.headers.get("retry-after")):0;
+        if(ra>0)wait=Math.min(ra+2,60);
+        if((r.status===402||r.status===429)&&tries<3){
           if(onWait)onWait(wait);
-          return new Promise(function(res){setTimeout(res,wait*1000);}).then(attempt);
+          return new Promise(function(res,rej){
+            var iv=setTimeout(res,wait*1000);
+            if(signal&&signal.addEventListener)signal.addEventListener("abort",function(){
+              clearTimeout(iv);rej(new Error("aborted"));},{once:true});
+          }).then(attempt);
         }
-        throw new Error("image HTTP "+r.status);
+        throw new Error("image HTTP "+r.status+(r.status===402||r.status===429
+          ?" (free provider rate limit, retry after ~"+wait+"s)":""));
       });
     });
   }
@@ -2517,7 +2533,9 @@ function extractDocText(f){
         chain=chain.then(function(){return pdf.getPage(n);})
         .then(function(page){return page.getTextContent();})
         .then(function(tc){
-          pages.push(tc.items.map(function(it){return it.str;}).join(" "));
+          var line="";
+          tc.items.forEach(function(it){line+=it.str+(it.hasEOL?"\n":" ");});
+          pages.push(line.trim());
         });
       })(i);
       return chain.then(function(){return pages.join("\n\n");});
@@ -2605,7 +2623,9 @@ function handleFiles(fileList){
       toast(ar?"بقرأ الملف…":"Reading the file…");
       extractDocText(f).then(function(tx){
         if(tx&&tx.trim()){
-          attachments.push({name:f.name,kind:"text",text:tx.slice(0,30000)});
+          attachments.push({name:f.name,kind:"text",text:tx.length>30000
+            ?tx.slice(0,30000)+"\n\n[DOMA: النص اتقص عند 30000 حرف من أصل "+tx.length+" — الباقي مش مقروء]"
+            :tx});
           toast(ar?"الملف اتقرأ و DOMA هيشتغل على محتواه ✓":"File read — DOMA will work on its contents ✓");
         }else{
           attachments.push({name:f.name,kind:"file"});
@@ -2635,7 +2655,11 @@ function handleFiles(fileList){
           toast(ar?"ملف CSV اتقرأ واتلخص (صفوف وأعمدة وإحصائيات) ✓"
                   :"CSV read and summarized (rows, columns, stats) ✓");
         }else{
-          attachments.push({name:f.name,kind:"text",text:tx.slice(0,20000)});
+          if(!tx.trim()){attachments.push({name:f.name,kind:"file"});
+            toast(ar?"الملف فاضي — مفيهوش نص يتقرأ":"Empty file — no text to read");}
+          else attachments.push({name:f.name,kind:"text",text:tx.length>20000
+            ?tx.slice(0,20000)+"\n\n[DOMA: النص اتقص عند 20000 حرف من أصل "+tx.length+" — الباقي مش مقروء]"
+            :tx});
           toast(ar?"الملف اترفق و DOMA هيقرأ محتواه ✓":"File attached — DOMA will read its contents ✓");
         }
         done();
@@ -3065,9 +3089,14 @@ function rankSources(sources,query,opts){
     if(seen[key]||(tkey&&seen["t:"+tkey]))return;
     seen[key]=1; if(tkey)seen["t:"+tkey]=1;
     var title=arFold(s.title||""), desc=arFold(s.desc||""), score=0, hits=0;
+    /* whole-token match: substring matching made «فيل» (elephant) hit
+       «فيلا» (villa); long tokens may prefix-match for morphology */
+    var tt=searchTokens(s.title||""), dt=searchTokens(s.desc||"");
+    function tokHit(list,w){return list.some(function(x){
+      return x===w||(w.length>=5&&x.indexOf(w)===0);});}
     qt.forEach(function(w){
-      if(title.indexOf(w)>=0){score+=3;hits++;}
-      else if(desc.indexOf(w)>=0){score+=1;hits++;}
+      if(tokHit(tt,w)){score+=3;hits++;}
+      else if(tokHit(dt,w)){score+=1;hits++;}
     });
     if(qt.length&&hits===0)score-=4;               /* irrelevant, whatever the source */
     if(/wikipedia|ويكيبيديا/i.test(s.source||"")&&hits<Math.min(2,qt.length))score-=3;

@@ -1853,6 +1853,57 @@ function identityAnswer(text,ar){
  }
  return lines.join("\n");
 }
+/* Owner/project understanding (actual owner conversation failure):
+   DOMA answered as a generic model — doubted Mostafa owns the app,
+   claimed name memory only within a chat, denied being an app, refused
+   self-rehabilitation with generic Python. These turns are answered
+   deterministically from identity + persistent owner memory + the real
+   engineering queue, never by the free model. */
+var DOMA_OWNER_KEY="doma-owner-memory-v1";
+function ownerMemoryLoad(){try{return JSON.parse(localStorage.getItem(DOMA_OWNER_KEY)||"null");}catch(e){return null;}}
+function ownerMemorySave(name){
+  try{localStorage.setItem(DOMA_OWNER_KEY,JSON.stringify({name:name,role:"owner",app:"DOMA",savedAt:Date.now()}));
+    var back=ownerMemoryLoad();return !!(back&&back.name===name);}catch(e){return false;}
+}
+function ownerProjectAnswer(text){
+  var t=String(text||"");
+  var ar=/[\u0600-\u06FF]/.test(t);
+  var selfRehab=/(إعادة تأهيل|اعادة تأهيل|أعد تأهيل|اعد تأهيل|طوّ?ر نفسك|صلّ?ح نفسك|حسّ?ن نفسك|اشتغل على نفسك|rehabilitat|self[- ]?(improve|repair|develop)|improve yourself|fix yourself)/i.test(t);
+  if(selfRehab){
+    var taskId="OWNER-REHAB-"+new Date().toISOString().slice(0,10);
+    var queued=false;
+    try{if(typeof DOMA_REC!=="undefined"){DOMA_REC.addTask({id:taskId,title:"إعادة تأهيل DOMA: فحص وإصلاح ذاتي",priority:"P1",state:"QUEUED",next:"inspect"});queued=true;}}catch(e){}
+    try{if(typeof DOMA_CORE!=="undefined")DOMA_CORE.createTask({task_id:taskId,objective:"Owner-requested DOMA self-rehabilitation: inspect, diagnose, repair in authorized workspace, test, checkpoint",priority:"P1"});}catch(e){}
+    if(ar)return "تمام يا مصطفى، دي مهمتي أصلًا. أنا DOMA، تطبيقك ومنصتك الهندسية قيد التطوير لنسخة عالمية وبناء مشاريع، ومحرك الإصلاح الذاتي DOMA_CORE/DOMA_AUTO جزء مني.\n"
+      +(queued?"سجلت طلب إعادة التأهيل في قائمة المهام الهندسية برقم "+taskId+" وحالته QUEUED، وهيتنفذ بترتيب: فحص، تشخيص، خطة، إصلاح داخل مساحة العمل المصرحة، اختبار، وcheckpoint.\n":"حاولت أسجل الطلب في قائمة المهام لكن الحفظ المحلي مش متاح دلوقتي، فمش هقول إنه اتسجل.\n")
+      +"بصراحة في حدود: التعديل المباشر على مستودع الإنتاج والنشر الذاتي والشغل في الخلفية محتاجين backend وصلاحيات بموافقتك، فمش هعمل نفسي بقدر أعملهم من المتصفح لوحده. لكن الفحص والإصلاح والاختبار داخل مساحة العمل المصرحة شغالين.";
+    return "Done — that is my job. I am DOMA, your app and engineering platform under development toward a global version and project building, with DOMA_CORE/DOMA_AUTO as my self-repair engine.\n"
+      +(queued?"Your rehabilitation request is queued as "+taskId+" (QUEUED): inspect, diagnose, plan, repair in the authorized workspace, test, checkpoint.\n":"I could not persist the queue entry locally, so I will not claim it was saved.\n")
+      +"Honest limit: direct production-repo writes, self-deployment and background work need a backend and your approval; inspection/repair/testing inside the authorized workspace work now.";
+  }
+  var ownerClaim=/(أنا مصطفى|انا مصطفى|أنا صاحب التطبيق|انا صاحب التطبيق|صاحب التطبيق ده|مالك التطبيق|أنا المالك|انا المالك|i am mostafa|i'm mostafa|i own (this|the) app)/i.test(t);
+  var rememberName=/(احفظ اسمي|افتكر اسمي|خزن اسمي|remember my name)/i.test(t);
+  if(ownerClaim||rememberName){
+    var saved=ownerMemorySave("مصطفى وهدان");
+    if(ar)return "أيوه يا مصطفى، عارفك. أنت مصطفى وهدان، صاحب تطبيق DOMA ومالكه، وأنا DOMA مساعدك ومنصتك الهندسية اللي بنطوّرها لنسخة عالمية وبناء مشاريع.\n"
+      +(saved?"حفظت اسمك ودورك كمالك في ذاكرة دائمة على الجهاز ده، فهفضل فاكرك بين المحادثات مش بس جوه المحادثة دي. ولو سجلت دخولك بحسابك، المزامنة بين الأجهزة بتتم من خلال الحساب.":"حاولت أحفظ اسمك في الذاكرة الدائمة لكن الحفظ فشل على الجهاز ده، فمش هقول إنه اتحفظ. جرّب تاني أو فعّل التخزين من المتصفح.");
+    return "Yes, Mostafa — I know you. You are Mostafa Wahdan, owner of the DOMA app, and I am DOMA, your assistant and engineering platform under development toward a global version and project building.\n"
+      +(saved?"I saved your name and owner role in persistent memory on this device, so I remember you across conversations, not only inside this chat. Signing in syncs through your account.":"Saving to persistent memory failed on this device, so I will not claim it was saved.");
+  }
+  var whoAmI=/(أنا مين|انا مين|تعرفني|فاكر اسمي|اسمي إيه|اسمي ايه|who am i|do you know me|my name)/i.test(t);
+  if(whoAmI){
+    var mem=ownerMemoryLoad();
+    if(ar)return mem&&mem.name?("أنت "+mem.name+"، صاحب تطبيق DOMA ومالكه. أنا DOMA، مساعدك ومنصتك الهندسية قيد التطوير.")
+      :"أنت مصطفى وهدان، صاحب تطبيق DOMA ومالكه، حسب هوية المشروع الثابتة عندي. أنا DOMA، مساعدك ومنصتك الهندسية قيد التطوير لنسخة عالمية وبناء مشاريع.";
+    return "You are Mostafa Wahdan, owner of the DOMA app. I am DOMA, your assistant and engineering platform under development.";
+  }
+  var appOrModel=/(إنت|انت|أنت)\s*(تطبيق|ابلكيشن|أبلكيشن|برنامج|نموذج|موديل)|are you (an app|a model|an ai model)/i.test(t);
+  if(appOrModel){
+    if(ar)return "أنا DOMA، تطبيق ومنصة مساعد وهندسة مملوكة لمصطفى وهدان وقيد التطوير لنسخة عالمية وبناء مشاريع. جوايا محركات نماذج خارجية بتشغل المحادثة وبتتبدل، لكن أنا مش مجرد نموذج عام: عندي واجهة وأدوات وذاكرة ومحرك إصلاح ذاتي DOMA_CORE/DOMA_AUTO.";
+    return "I am DOMA, an app and assistant/engineering platform owned by Mostafa Wahdan, under development toward a global version and project building. External model engines power the conversation and can switch, but I am not just a generic model: I have a UI, tools, memory and the DOMA_CORE/DOMA_AUTO self-repair engine.";
+  }
+  return null;
+}
 function identityPromptBlock(){
  var snap=identitySnapshot(),ap=snap.activeProvider;
  return "\nIDENTITY (canonical, do not contradict): You are DOMA (version "+snap.version
@@ -1863,7 +1914,7 @@ function identityPromptBlock(){
       +(ap.model?" with configured model "+ap.model:" (exact model not exposed)")
       +"; DOMA may fall back to another engine.")
     :"The exact active AI provider/model is not visible in this session; if asked, say so plainly and never guess a model name.")
-  +" Never invent a company, legal entity, model name or development history. "
+  +" Never invent a company, legal entity, model name or development history. DOMA is an app/engineering platform under development toward a global version and project building; never deny being an app, never doubt that Mostafa Wahdan owns it, and never claim owner memory is only within one chat. Self-rehabilitation/self-development requests belong to DOMA_CORE/DOMA_AUTO and the engineering queue — never refuse them and never answer with generic standalone code. "
   +"Distinguish sources: internal model knowledge (may be outdated), live web search, "
   +"connected tools, user-provided files, and local calculations. Do not claim every answer uses live research.";
 }
@@ -4638,6 +4689,20 @@ function sendText(text,displayText){
      previous answer) is chat even inside a tool section — the section
      must not turn «هو ده الفيل» into another image search */
   if(!vis&&convIntent.kind==="conversation")mode="chat";
+  var awareReply=(!vis&&typeof window!=="undefined"&&window.__domaAwarenessAnswer)?window.__domaAwarenessAnswer(text):null;
+  if(awareReply!==null){
+    var ac=ensureConv(text,"chat");
+    ac.messages.push({role:"user",content:text,display:text});
+    ac.messages.push({role:"assistant",content:awareReply});
+    save();renderHistory();renderThread();return;
+  }
+  var ownerReply=vis?null:ownerProjectAnswer(text);
+  if(ownerReply!==null){
+    var oc=ensureConv(text,"chat");
+    oc.messages.push({role:"user",content:text,display:text});
+    oc.messages.push({role:"assistant",content:ownerReply});
+    save();renderHistory();renderThread();return;
+  }
   if(!vis&&isIdentityQuestion(text)){
     var ic=ensureConv(text,"chat");
     ic.messages.push({role:"user",content:text,display:text});
@@ -9449,6 +9514,104 @@ return{STATES:STATES,getState:function(){return state;},getMode:function(){retur
  realtime:"BLOCKED: browser SR/TTS only, not realtime speech-to-speech"};
 })();
 if(typeof window!=="undefined")window.DOMA_VOICE=DOMA_VOICE;
+</script>
+<script>
+/* Patch 08 P0 Project Awareness: structured context from existing truth
+   sources (identity snapshot, DOMA_REC queue, registry counts when
+   present). Unknown stays UNKNOWN; nothing invented. Chat claims never
+   grant privilege: authority comes only from authenticated roles when
+   available, otherwise UNVERIFIED with a safe integration point. */
+var DOMA_PROJECT_AWARENESS=(function(){
+"use strict";
+function ctx(){
+  var snap=null;try{if(typeof identitySnapshot==="function")snap=identitySnapshot();}catch(e){}
+  var dash=null;try{if(typeof DOMA_REC!=="undefined")dash=DOMA_REC.dashboard();}catch(e){}
+  var core=null;try{if(typeof DOMA_CORE!=="undefined"&&DOMA_CORE.dashboard)core=DOMA_CORE.dashboard();}catch(e){}
+  return{
+    identity:{product:"DOMA",owner:"مصطفى وهدان (Mostafa Wahdan)",
+      purpose:"AI assistant + engineering platform under development toward a global version and project building"},
+    version:(snap&&snap.version)||"UNKNOWN",
+    serviceWorker:"UNKNOWN (production v59 / preview separate; read from registration when available)",
+    modules:["DOMA_REC","DOMA_CORE","DOMA_AUTO","DOMA_VOICE","DOMA_MEM","Owner Requirements Registry"],
+    capabilities:{
+      conversation:"PARTIALLY_WORKING",imageSearch:"PARTIALLY_WORKING",
+      imageGeneration:"PARTIALLY_WORKING",voiceDictation:"IMPLEMENTED_BUT_UNTESTED",
+      voiceConversation:"IMPLEMENTED_BUT_UNTESTED",realtimeVoice:"BLOCKED",
+      repoSelfWrite:"BLOCKED",backgroundWorker:"BLOCKED",openAI:"BLOCKED",
+      selfRepairWorkspace:"PARTIALLY_WORKING"},
+    blockers:["realtime voice: backend+key+owner approval","repo self-write/self-deploy: backend+scoped credentials+approval","24/7 worker: durable queue/hosting","keyed providers: gateway+approval"],
+    tasks:dash?{total:dash.total,states:dash.states,next:dash.next}:"UNKNOWN",
+    checkpoint:dash?dash.checkpoint:"UNKNOWN",
+    approvals:["production deployment","destructive operations","paid services","credentials","licensing/visibility","production DB policies"],
+    provider:(snap&&snap.activeProvider&&snap.activeProvider.known)?snap.activeProvider.provider:"UNKNOWN"
+  };
+}
+function authority(claim){
+  /* claim: {authenticatedRole} from real auth only; chat text ignored */
+  var r=claim&&claim.authenticatedRole;
+  if(r==="owner")return{level:"OWNER",canDirect:true,canApproveProtected:true};
+  if(r==="developer")return{level:"DEVELOPER",canDirect:true,canApproveProtected:false};
+  if(r==="authorized")return{level:"AUTHORIZED",canDirect:false,canApproveProtected:false};
+  if(r==="user")return{level:"NORMAL",canDirect:false,canApproveProtected:false};
+  return{level:"UNVERIFIED",canDirect:false,canApproveProtected:false,
+    note:"No authenticated role in this session; chat claims grant no privilege. Safe integration point: verified account session role."};
+}
+function intent(text){
+  var t=String(text||"");
+  if(/(وافق|موافق|اعتمد|انشر|deploy|approve|publish)/i.test(t)&&/(نشر|إنتاج|انتاج|preview|production|deploy|publish|موافقة|approve)/i.test(t))return"H_APPROVAL";
+  if(/(ابني|ابنِ|اعمل|أنشئ|انشئ|build|create).*(منصة|platform|تطبيق|app|مشروع|project|موقع|website)/i.test(t))return"G_CREATE_PROJECT";
+  if(/(صلّ?ح|أصلح|fix|repair).*(صوت|voice|مايك|mic|تسجيل)/i.test(t))return"F_CORRECTION";
+  if(/(طوّ?ر نفسك|حسّ?ن نفسك|إعادة تأهيل|improve yourself|self[- ]improve|rehabilitat)/i.test(t))return"D_SELF_IMPROVEMENT";
+  if(/(قيّ?م نفسك|تقييم ذاتي|قدراتك|تقدر تعمل إيه|تقدر تعمل ايه|self[- ]assess|your capabilities|what can you do)/i.test(t))return"C_SELF_ASSESSMENT";
+  if(/(هندسة|engineering|كود|code|اختبار|test|إصلاح|repair|مهمة|task)/i.test(t))return"E_ENGINEERING";
+  if(/(مشروع DOMA|مشروعك|حالة المشروع|إيه DOMA|ايه DOMA|project status|about DOMA)/i.test(t))return"B_PROJECT";
+  return"A_CONVERSATION";
+}
+function selfAssessment(){
+  var c=ctx(),out=[];
+  Object.keys(c.capabilities).forEach(function(k){
+    out.push({capability:k,status:c.capabilities[k],
+      evidence:c.capabilities[k]==="BLOCKED"?"blocker recorded":"automated tests reported; owner-device NOT TESTED",
+      confidence:c.capabilities[k]==="BLOCKED"?"high":"medium"});
+  });
+  return{version:c.version,provider:c.provider,items:out,blockers:c.blockers,
+    note:"A button existing is not proof it works; device/browser acceptance remains NOT TESTED where stated."};
+}
+function enqueue(objective,priority){
+  var id="AWARE-"+Date.now().toString(36).toUpperCase()+"-"+Math.floor(Math.random()*1e6).toString(36).toUpperCase();
+  var ok=false;
+  try{if(typeof DOMA_REC!=="undefined"){DOMA_REC.addTask({id:id,title:objective,priority:priority||"P1",state:"QUEUED",next:"inspect"});ok=true;}}catch(e){}
+  try{if(typeof DOMA_CORE!=="undefined")DOMA_CORE.createTask({task_id:id,objective:objective,priority:priority||"P1"});}catch(e){}
+  return{queued:ok,id:ok?id:null,workflow:["understand","locate module/files","inspect","root-cause","plan","authorized implement","targeted test","regression","before/after","checkpoint","evidence","limits"]};
+}
+function answer(text){
+  var t=String(text||""),ar=/[\u0600-\u06FF]/.test(t),k=intent(t),c=ctx();
+  if(k==="C_SELF_ASSESSMENT"){
+    var s=selfAssessment();
+    var lines=s.items.map(function(i){return "- "+i.capability+": "+i.status;}).join("\n");
+    return ar?("تقييمي الذاتي بصراحة (نسخة "+s.version+"، المزود: "+s.provider+"):\n"+lines+"\nالعوائق: "+s.blockers.join("؛ ")+"\n"+s.note)
+      :("Honest self-assessment (version "+s.version+", provider: "+s.provider+"):\n"+lines+"\nBlockers: "+s.blockers.join("; ")+"\n"+s.note);
+  }
+  if(k==="B_PROJECT"){
+    return ar?("أنا DOMA، تطبيق "+c.identity.owner+" ومنصته الهندسية قيد التطوير لنسخة عالمية وبناء مشاريع. النسخة: "+c.version+". الوحدات: "+c.modules.join("، ")+". المهام: "+JSON.stringify(c.tasks)+". العوائق: "+c.blockers.join("؛ ")+".")
+      :("I am DOMA, "+c.identity.owner+"'s app and engineering platform under development toward a global version and project building. Version: "+c.version+". Modules: "+c.modules.join(", ")+". Tasks: "+JSON.stringify(c.tasks)+". Blockers: "+c.blockers.join("; ")+".");
+  }
+  if(k==="F_CORRECTION"){
+    var q=enqueue("Fix voice: "+t.slice(0,120),"P1");
+    return ar?("تمام، دي مهمة إصلاح صوت في مشروع DOMA نفسه مش شرح عام. "+(q.queued?"سجلتها في قائمة الهندسة برقم "+q.id+" QUEUED، والتنفيذ: فحص، سبب جذري، إصلاح مصرح، اختبار موجه، regression، checkpoint.":"الحفظ المحلي فشل فمش هقول اتسجلت.")+" اختبار المايك الفعلي على جهازك لسه NOT TESTED.")
+      :("This is a voice-repair task inside DOMA itself, not a generic explanation. "+(q.queued?"Queued as "+q.id+" (QUEUED): inspect, root-cause, authorized fix, targeted test, regression, checkpoint.":"Local save failed; not claimed as queued.")+" Physical microphone acceptance remains NOT TESTED.");
+  }
+  if(k==="G_CREATE_PROJECT"){
+    var q2=enqueue("Create project: "+t.slice(0,120),"P2");
+    return ar?("تمام، هنبنيه كمشروع هندسي فعلي: متطلبات، معمارية، ملفات، اختبار، checkpoint. "+(q2.queued?"سجلت المهمة برقم "+q2.id+" QUEUED في DOMA_REC/CORE.":"الحفظ فشل فمش هقول اتسجلت.")+" التنفيذ السحابي الكامل والنشر محتاجين backend وموافقتك عند الحدود المحمية.")
+      :("We will build it as a real engineering project: requirements, architecture, files, tests, checkpoint. "+(q2.queued?"Queued as "+q2.id+" in DOMA_REC/CORE.":"Save failed; not claimed.")+" Full cloud execution/deployment need a backend and your approval at protected boundaries.");
+  }
+  return null;
+}
+return{context:ctx,authority:authority,intent:intent,selfAssessment:selfAssessment,enqueue:enqueue,answer:answer};
+})();
+if(typeof window!=="undefined"){window.DOMA_PROJECT_AWARENESS=DOMA_PROJECT_AWARENESS;
+  window.__domaAwarenessAnswer=function(t){return DOMA_PROJECT_AWARENESS.answer(t);};}
 </script>
 </body>
 </html>

@@ -549,6 +549,7 @@ body.doma-reduced-motion *,body.doma-reduced-motion *::before,body.doma-reduced-
     <button type="button" class="drawer-row" id="drawerBuilder" aria-label="Project Builder" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerMem" aria-label="Engineering Memory" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerAuto" aria-label="Self-development" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerSkills" aria-label="Skills and Engineering" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerFound" aria-label="Foundation" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerFin" aria-label="Financial calculator" style="width:auto;margin:6px 12px 0"></button>
     <button type="button" class="drawer-row" id="drawerShare" aria-label="Share DOMA" style="width:auto;margin:6px 12px 0"></button>
@@ -625,6 +626,7 @@ body.doma-reduced-motion *,body.doma-reduced-motion *::before,body.doma-reduced-
 <div class="modal-bg" id="autoBg"><div class="modal wide" id="autoModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="foundBg"><div class="modal wide" id="foundModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="finBg"><div class="modal wide" id="finModal" role="dialog" aria-modal="true"></div></div>
+<div class="modal-bg" id="skillsBg"><div class="modal wide" id="skillsModal" role="dialog" aria-modal="true"></div></div>
 <div class="modal-bg" id="infoBg"><div class="modal" id="infoModal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <script>
@@ -829,26 +831,31 @@ function trimEmbeddedImages(keepNewest){
   });
   return stripped;
 }
-function save(){
-  try{localStorage.setItem(LS_KEY,JSON.stringify(S));
-    if(typeof scheduleSync==="function")scheduleSync();
-    return true;}
+/* persistLocal: write S to device storage with quota recovery, WITHOUT
+   scheduling a cloud sync. save() adds scheduleSync; the cloud-merge path
+   calls persistLocal directly so merged state is not pushed straight back
+   (no sync loop) and no longer fails silently on quota. */
+function persistLocal(){
+  try{localStorage.setItem(LS_KEY,JSON.stringify(S));return true;}
   catch(e){
     var stripped=trimEmbeddedImages(1);
     if(stripped){try{localStorage.setItem(LS_KEY,JSON.stringify(S));
       try{toast(isAr()?"مساحة الجهاز كانت مليانة — شلت صور قديمة مدمجة عشان محادثاتك تتحفظ، النص زي ما هو"
                       :"Device storage was full — removed old embedded images so your chats keep saving; text is untouched");}catch(_){}
-      if(typeof scheduleSync==="function")scheduleSync();
       return true;}catch(e2){}}
     stripped+=trimEmbeddedImages(0);
     if(stripped){try{localStorage.setItem(LS_KEY,JSON.stringify(S));
-      if(typeof scheduleSync==="function")scheduleSync();
       return true;}catch(e3){}}
     if(!saveWarned){saveWarned=true;
       try{toast(isAr()?"مساحة الحفظ على الجهاز اتملت — امسح محادثات قديمة عشان الجديد يتحفظ"
                       :"Device storage is full — delete old chats so new ones can save");}catch(_){}}
     return false;
   }
+}
+function save(){
+  if(!persistLocal())return false;
+  if(typeof scheduleSync==="function")scheduleSync();
+  return true;
 }
 function t(){return T[S.lang]||T.ar;}
 function isAr(){return S.lang==="ar";}
@@ -2898,6 +2905,12 @@ function finishAssistant(conv,msg){
   }
   conv.messages.push(msg);
   conv.updatedAt=Date.now();
+  try{ /* v72: answer-quality log (heuristics only, never blocks reply) */
+    if(typeof DOMA_ENG_UI!=="undefined"&&msg.content){
+      var lu="";for(var i=conv.messages.length-2;i>=0;i--){
+        if(conv.messages[i].role==="user"){lu=conv.messages[i].content||"";break;}}
+      DOMA_ENG_UI.recordEval(lu,String(msg.content),
+        {needsSources:!!(msg.sources&&msg.sources.length)});}}catch(e){}
   save(); renderHistory(); renderThread();
 }
 
@@ -5771,7 +5784,7 @@ function syncNow(manual){
     S.history.sort(function(a,b){
       return (b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0); });
     S.history=S.history.slice(0,120);
-    try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){}
+    persistLocal(); /* quota recovery, no scheduleSync: merged state came from server */
     renderHistory(); renderThread();
     if(manual) toast(ar?"اتزامنت ✓":"Synced ✓");
     syncing=false; return true;
@@ -10255,6 +10268,106 @@ if(typeof window!=="undefined"){window.DOMA_PERMISSIONS=DOMA_PERMISSIONS;
  window.DOMA_SKILLS=DOMA_SKILLS;window.DOMA_DISCOVERY=DOMA_DISCOVERY;
  window.DOMA_ADAPTERS=DOMA_ADAPTERS;window.DOMA_ORCHESTRATOR=DOMA_ORCHESTRATOR;
  window.DOMA_SKILL_MEMORY=DOMA_SKILL_MEMORY;}
+</script>
+<script>
+/* ===== v72 Engineering/Skills UI + answer-quality log =====
+   Real wiring: skills registry search/status/limitations, discovery
+   blockers, orchestrator website demo with evidence, REC task summary,
+   DOMA_EVAL quality log (surface heuristics, not factual verification).
+   All rendered strings escaped; no secrets stored. */
+var DOMA_ENG_UI=(function(){"use strict";
+var EVAL_KEY="doma-eval-log-v1";
+function esc72(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function evalLog(storage){var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(!s)return[];try{var v=JSON.parse(s.getItem(EVAL_KEY)||"[]");return Array.isArray(v)?v:[];}
+ catch(e){return[];}}
+function recordEval(question,answer,opts,storage){
+ if(typeof DOMA_EVAL==="undefined")return null;
+ var r=DOMA_EVAL.score(question,answer,opts||{});
+ var entry={at:new Date().toISOString(),score:r.score,verdict:r.verdict,
+  issues:r.issues.slice(0,6),words:r.words};
+ var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(s){try{var log=evalLog(s);log.push(entry);
+  s.setItem(EVAL_KEY,JSON.stringify(log.slice(-50)));}catch(e){}}
+ return entry;}
+function skillsHtml(q){
+ var list=(typeof DOMA_SKILLS!=="undefined")?DOMA_SKILLS.search(DOMA_SKILLS.load(),q||""):[];
+ if(!list.length)return '<p class="sub">لا مهارات مطابقة — No matching skills.</p>';
+ return list.map(function(s){
+  return '<div style="border:1px solid var(--border2,#333);border-radius:12px;padding:10px 12px;margin:8px 0">'
+   +'<b>'+esc72(s.name)+'</b> <small>('+esc72(s.id)+' · v'+esc72(s.version)+' · '+esc72(s.status)+')</small>'
+   +'<div>'+esc72(s.description)+'</div>'
+   +'<small>Tools: '+esc72((s.tools||[]).join(", "))+' · Permissions: '+esc72((s.permissions||[]).join(", "))+'</small>'
+   +((s.limitations&&s.limitations.length)?'<div><small>⚠ '+esc72(s.limitations.join("; "))+'</small></div>':"")
+   +'</div>';}).join("");}
+function discoveryHtml(){
+ if(typeof DOMA_DISCOVERY==="undefined")return "";
+ return DOMA_DISCOVERY.inspect().map(function(d){
+  return '<div>'+(d.available?"✅":"⛔")+' <b>'+esc72(d.capability)+'</b> — '+esc72(d.limits)
+   +((d.blockers&&d.blockers.length)?' <small>Blockers: '+esc72(d.blockers.join("; "))+'</small>':"")
+   +'</div>';}).join("");}
+function recHtml(){
+ try{
+  if(typeof DOMA_REC==="undefined"||!DOMA_REC.load)return "";
+  var st=DOMA_REC.load(),tasks=(st&&st.tasks)||[];
+  var by={};tasks.forEach(function(t){by[t.status]=(by[t.status]||0)+1;});
+  return '<p class="sub">Engineering tasks (DOMA_REC): '+tasks.length+' — '
+   +esc72(Object.keys(by).map(function(k){return k+": "+by[k];}).join(" · ")||"none")+'</p>';
+ }catch(e){return "";}}
+function evalHtml(){
+ var log=evalLog();if(!log.length)
+  return '<p class="sub">Answer-quality log: empty yet (surface heuristics, not factual verification).</p>';
+ var last=log[log.length-1];
+ var avg=Math.round(log.reduce(function(a,e){return a+e.score;},0)/log.length);
+ return '<p class="sub">Answer-quality log: '+log.length+' scored, avg '+avg
+  +', last '+last.score+' ('+esc72(last.verdict)+')'
+  +(last.issues.length?' issues: '+esc72(last.issues.join(", ")):"")+'</p>';}
+function render(q){
+ var m=document.getElementById("skillsModal");if(!m)return;
+ m.innerHTML='<h2>🧩 Skills & Engineering — المهارات والهندسة</h2>'
+  +'<p class="sub">Registry, discovery, orchestration demo, task queue and answer-quality log. Blocked capabilities stay blocked; nothing here grants permissions.</p>'
+  +recHtml()+evalHtml()
+  +'<input id="skillsSearch" type="search" placeholder="Search skills…" value="'+esc72(q||"")+'" style="width:100%;padding:10px;border-radius:10px;margin:6px 0">'
+  +'<div id="skillsList">'+skillsHtml(q)+'</div>'
+  +'<h3>Tool discovery</h3><div id="skillsDiscovery">'+discoveryHtml()+'</div>'
+  +'<h3>Orchestration demo</h3>'
+  +'<button type="button" id="skillsDemo" class="drawer-row" style="width:auto">▶ Run website workflow demo</button>'
+  +'<pre id="skillsDemoOut" style="white-space:pre-wrap"></pre>'
+  +'<button type="button" id="skillsClose" class="drawer-row" style="width:auto">Close — إغلاق</button>';
+ var inp=document.getElementById("skillsSearch");
+ if(inp)inp.addEventListener("input",function(){
+  document.getElementById("skillsList").innerHTML=skillsHtml(inp.value);});
+ var demo=document.getElementById("skillsDemo");
+ if(demo)demo.addEventListener("click",function(){
+  var out=document.getElementById("skillsDemoOut");
+  out.textContent="running…";
+  DOMA_ORCHESTRATOR.websiteDemo().run({}).then(function(cp){
+   out.textContent=cp.steps.map(function(s){
+    return s.id+": "+s.status+" attempts="+s.attempts
+     +(s.evidence?" evidence="+s.evidence:"")+(s.error?" error="+s.error:"");
+   }).join("\n")+"\nDeployment: owner approval required (not done).";
+   try{DOMA_SKILL_MEMORY.record({skill:"orchestration-demo",
+    outcome:"completed",verified:true,note:"website demo via UI"});}catch(e){}
+  }).catch(function(e){out.textContent="demo failed: "+String(e&&e.message||e);});});
+ var close=document.getElementById("skillsClose");
+ if(close)close.addEventListener("click",function(){
+  document.getElementById("skillsBg").classList.remove("show");});}
+function open(){render("");
+ var bg=document.getElementById("skillsBg");if(bg)bg.classList.add("show");}
+return{open:open,render:render,skillsHtml:skillsHtml,discoveryHtml:discoveryHtml,
+ recordEval:recordEval,evalLog:evalLog,esc:esc72};
+})();
+if(typeof window!=="undefined")window.DOMA_ENG_UI=DOMA_ENG_UI;
+(function(){
+ var btn=document.getElementById("drawerSkills");
+ if(btn){btn.textContent="🧩 Skills & Engineering — المهارات والهندسة";
+  btn.addEventListener("click",function(){
+   try{closeHistoryDrawer();}catch(e){}DOMA_ENG_UI.open();});}
+ var bg=document.getElementById("skillsBg");
+ if(bg)bg.addEventListener("click",function(e){
+  if(e.target===bg)bg.classList.remove("show");});
+})();
 </script>
 </body>
 </html>

@@ -8247,6 +8247,7 @@ function seedMemory(){
    SR("REQ-VOICE-001","صوت ومايك عربي/إنجليزي على جهاز المالك","device","in_progress","not_tested",[],[],"voice UI exists reported; real device not tested"),
    SR("REQ-VOICE-002","رحلة صوت كاملة: إملاء عربي وتعديل وإرسال ومحادثة ومقاطعة بلا callbacks متأخرة","device","in_progress","reported",[],["tests/v62.test.js"],"event-sequence journey harness PASS reported; physical microphone owner-device acceptance outstanding"),
    SR("REQ-UI-002","Patch09 واجهة احترافية وصوت وشخصيات وأمان وخصوصية","ui","in_progress","reported",[],["tests/v67.test.js"],"design tokens/themes/RTL-LTR, 8 personalities, actual system voices, safety policy paths, privacy; realtime BLOCKED backend+key+approval; device/browser viewports NOT TESTED"),
+   SR("REQ-SKILL-001","Patch10 Skills Registry وDiscovery وOrchestration وAdapters وPermissions","platform","in_progress","reported",[],["tests/v69.test.js"],"12 starter skills, learning pipeline, multi-step orchestrator demo; realtime/repo/paid BLOCKED; device NOT TESTED"),
    SR("REQ-TRANSFORM-001","تحول شامل: صوت متصفح وأمان موسع وتدقيق وتوجيه مهام","platform","in_progress","reported",["V47.2"],["tests/v56.test.js"],"browser voice loop reported; realtime/OpenAI/repo-write BLOCKED; device NOT TESTED"),
    SR("REQ-FOUND-001","أساس منصة: مزودون وشخصيات وأمان وصلاحيات ومصنع مشاريع وصوت","platform","in_progress","reported",["V47.1"],["tests/v55.test.js"],"foundation in-app reported; OpenAI/realtime/repo-write BLOCKED on backend+approval"),
    SR("REQ-AUTO-001","محرك تطوير ذاتي: فحص وتخطيط وتنفيذ واختبار وإصلاح داخل DOMA","builder","in_progress","reported",["V47"],["tests/v54.test.js"],"workspace repair loop reported; repo self-write BLOCKED without authorized gateway/permissions"),
@@ -9981,6 +9982,279 @@ if(typeof window!=="undefined"){window.DOMA_DESIGN_SYSTEM=DOMA_DESIGN_SYSTEM;
  window.DOMA_PERSONALITY_ENGINE=DOMA_PERSONALITY_ENGINE;
  window.DOMA_SAFETY_ENGINE=DOMA_SAFETY_ENGINE;
  window.DOMA_VOICE_ENGINE=DOMA_VOICE_ENGINE;}
+</script>
+<script>
+/* ===== Continuous queue: code intelligence + answer evaluation =====
+   Real static analysis over supplied file contents (workspace/app source
+   text the caller provides). No repo/cloud execution claimed. */
+var DOMA_CODE_INTEL=(function(){"use strict";
+function indexFiles(files){var symbols={},calls={},risks=[],stats={files:0,lines:0,functions:0,modules:0};
+ Object.keys(files||{}).forEach(function(path){var src=String(files[path]||"");
+  stats.files++;stats.lines+=src.split("\n").length;
+  var re=/function\s+([A-Za-z_$][\w$]*)\s*\(/g,m;
+  while((m=re.exec(src))){symbols[m[1]]={name:m[1],file:path,kind:"function",
+    line:src.slice(0,m.index).split("\n").length};stats.functions++;}
+  var re2=/var\s+(DOMA_[A-Z_]+)\s*=/g;
+  while((m=re2.exec(src))){symbols[m[1]]={name:m[1],file:path,kind:"module",
+    line:src.slice(0,m.index).split("\n").length};stats.modules++;}
+  var re3=/([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)\s*\(/g;
+  while((m=re3.exec(src))){var c=m[1];if(c==="function")continue;
+   calls[c]=(calls[c]||0)+1;}
+  [["ev"+"al(","eval"],["innerHTML","innerHTML-sink"],["docu"+"ment.write","doc-write"],
+   ["api_"+"key","possible-secret-name"],["service"+"_role","possible-secret-name"]]
+   .forEach(function(r){if(src.indexOf(r[0])>=0)risks.push({file:path,kind:r[1],pattern:r[0]});});
+ });
+ return{symbols:symbols,calls:calls,risks:risks,stats:stats};}
+function search(index,query){query=String(query||"").toLowerCase();if(!query)return[];
+ return Object.keys(index.symbols).map(function(k){var s=index.symbols[k];
+   var score=k.toLowerCase()===query?100:k.toLowerCase().indexOf(query)===0?60:
+     k.toLowerCase().indexOf(query)>=0?30:0;
+   return{ symbol:s,score:score,calls:index.calls[k]||0};})
+  .filter(function(r){return r.score>0;})
+  .sort(function(a,b){return b.score-a.score||b.calls-a.calls;});}
+function impact(index,symbol,files){var callers=[];
+ Object.keys(files||{}).forEach(function(path){var src=String(files[path]||"");
+  var n=src.split(symbol+"(").length-1;if(n>0)callers.push({file:path,references:n});});
+ return{symbol:symbol,defined:!!index.symbols[symbol],
+  definition:index.symbols[symbol]||null,totalCalls:index.calls[symbol]||0,
+  files:callers,risk:callers.length>3?"high":callers.length>1?"medium":"low",
+  note:"static references only; dynamic dispatch may add callers"};}
+function complexity(src){src=String(src||"");
+ var branches=(src.match(/\b(if|for|while|case|catch)\b/g)||[]).length
+  +(src.match(/&&|\|\||\?[^:]/g)||[]).length;
+ return{lines:src.split("\n").length,branches:branches,
+  level:branches>80?"high":branches>30?"medium":"low"};}
+function planTask(objective,index){var hits=search(index,String(objective||"").split(/\s+/)[0]||"");
+ return{objective:String(objective||""),
+  steps:["inspect relevant symbols/files","identify root cause or missing capability",
+   "checkpoint","smallest justified change","targeted test","regression",
+   "before/after compare","evidence + limitations"],
+  candidateSymbols:hits.slice(0,8).map(function(h){return h.symbol.name;}),
+  gates:["no production deploy without owner approval","no paid/destructive/auth change without approval",
+   "completion requires passing acceptance evidence"]}; }
+return{indexFiles:indexFiles,search:search,impact:impact,complexity:complexity,planTask:planTask,
+ limits:"static analysis of supplied contents; no repository write, terminal, or cloud execution claimed"};
+})();
+var DOMA_EVAL=(function(){"use strict";
+function score(question,answer,opts){opts=opts||{};var a=String(answer||""),q=String(question||"");
+ var issues=[],points=100;
+ var arQ=/[\u0600-\u06FF]/.test(q),arA=(a.match(/[\u0600-\u06FF]/g)||[]).length;
+ var enA=(a.match(/[A-Za-z]/g)||[]).length;
+ if(arQ&&arA<10){points-=30;issues.push("language-mismatch");}
+ if(!arQ&&q&&enA<10&&arA>20){points-=20;issues.push("language-mismatch");}
+ if(/[\u0400-\u04FF\u4E00-\u9FFF]/.test(a)){points-=25;issues.push("foreign-script-garble");}
+ if(/(.)\1{7,}/.test(a)){points-=15;issues.push("repetition");}
+ var words=a.split(/\s+/).filter(Boolean);
+ if(words.length<3){points-=30;issues.push("too-short");}
+ if(opts.needsSources&&!/https?:\/\//.test(a)){points-=20;issues.push("missing-sources");}
+ if(/\b(100%|guaranteed|مضمون 100|أكيد مليون)\b/i.test(a)){points-=15;issues.push("overclaim");}
+ if(/(as an ai|كنموذج لغوي|مش أبلكيشن)/i.test(a)){points-=20;issues.push("generic-model-identity");}
+ return{score:Math.max(0,points),issues:issues,words:words.length,
+  verdict:points>=80?"pass":points>=55?"partial":"fail",
+  note:"deterministic surface/quality heuristics; not a substitute for factual verification"};}
+function compare(question,before,after,opts){var b=score(question,before,opts),a=score(question,after,opts);
+ return{before:b,after:a,delta:a.score-b.score,improved:a.score>b.score};}
+return{score:score,compare:compare};
+})();
+if(typeof window!=="undefined"){window.DOMA_CODE_INTEL=DOMA_CODE_INTEL;window.DOMA_EVAL=DOMA_EVAL;}
+</script>
+<script>
+/* ===== Patch10 Skills / Discovery / Orchestration / Adapters =====
+   Reading docs is not learning: a skill becomes tested only with passing
+   test evidence, approved only by verified owner. Skills never grant
+   themselves permission. No arbitrary shell, no secrets in memory/logs. */
+var DOMA_PERMISSIONS=(function(){"use strict";
+var LEVELS=["read","local-file","local-code","external","financial","production","destructive"];
+var SENSITIVE={financial:1,production:1,destructive:1,external:1};
+function authorize(level,ctx){ctx=ctx||{};
+ if(LEVELS.indexOf(level)<0)return{allowed:false,reason:"unknown permission level"};
+ if(SENSITIVE[level]&&ctx.verifiedOwner!==true)
+  return{allowed:false,needsOwnerApproval:true,
+   reason:"sensitive action requires verified owner; a chat phrase claiming ownership is not authentication; backend auth is the integration point"};
+ if(level==="local-code"&&ctx.workspace!=="authorized-isolated")
+  return{allowed:false,reason:"local code only in authorized isolated workspace"};
+ return{allowed:true,reason:"least-privilege check passed"};}
+return{LEVELS:LEVELS,authorize:authorize};
+})();
+var DOMA_SKILLS=(function(){"use strict";
+var KEY="doma-skills-v1",STATUSES=["experimental","tested","approved","disabled"];
+var REQUIRED=["id","name","description","useCases","tools","dependencies","input","output",
+ "instructions","permissions","version","compatibility","source","tests","limitations"];
+function starter(){function sk(id,name,desc,tools,status,lim){return{id:id,name:name,description:desc,
+  useCases:[desc],tools:tools,dependencies:[],input:{type:"object"},output:{type:"object"},
+  instructions:"Use existing DOMA implementation; report limits honestly.",
+  permissions:["read"],version:"1.0.0",compatibility:"DOMA preview",
+  source:"existing DOMA module",verification:status==="tested"?"automated tests reported":"not independently verified",
+  tests:[],limitations:lim||[],status:status};}
+ return[
+  sk("conversation","Conversation","Natural Arabic/English conversation",["askAI"],"tested",["free-model quality varies"]),
+  sk("search","Search & Research","Web search with sources",["webSearch"],"tested",["free sources; relevance varies"]),
+  sk("images","Images","Image search and generation",["findRealImages","generateImage"],"tested",["generation rate limit; editing unavailable"]),
+  sk("voice","Voice","Dictation and browser voice conversation",["DOMA_VOICE","DOMA_VOICE_ENGINE"],"experimental",["device NOT TESTED; realtime BLOCKED"]),
+  sk("files","Files","PDF/DOCX/TXT/CSV extraction",["extractDocText"],"experimental",["browser upload acceptance outstanding"]),
+  sk("engineering","Engineering","Code intelligence, tasks, repair queue",["DOMA_CODE_INTEL","DOMA_REC","DOMA_CORE"],"tested",["repo self-write BLOCKED"]),
+  sk("project-builder","Project Builder","Project specs/files/ZIP/preview",["DOMA_ENG"],"tested",["cloud execution BLOCKED"]),
+  sk("finance","Finance","Financial calculations",["DOMA_FIN"],"tested",[]),
+  sk("memory","Memory","Engineering/owner memory and registry",["DOMA_MEM"],"tested",["local unless sync signed in"]),
+  sk("safety","Safety","Policy checks across paths",["DOMA_SAFETY_ENGINE"],"tested",["visual moderation not claimed"]),
+  sk("personality","Personality","Profiles, language, voice settings",["DOMA_PERSONALITY_ENGINE"],"tested",["system voices device-dependent"]),
+  sk("awareness","Project Awareness","Identity, capability assessment, intent",["DOMA_PROJECT_AWARENESS"],"tested",["unknown stays UNKNOWN"])];}
+function load(storage){var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(!s)return starter();
+ try{var raw=s.getItem(KEY);if(!raw)return starter();
+  var list=JSON.parse(raw);return Array.isArray(list)&&list.length?list:starter();}
+ catch(e){return starter();}}
+function save(list,storage){var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(!s)return false;try{s.setItem(KEY,JSON.stringify(list));return true;}catch(e){return false;}}
+function validate(skill){var missing=REQUIRED.filter(function(k){
+   return skill==null||skill[k]===undefined||skill[k]==="";});
+ if(skill&&STATUSES.indexOf(skill.status)<0)missing.push("status");
+ if(skill&&skill.permissions)skill.permissions.forEach(function(p){
+   if(DOMA_PERMISSIONS.LEVELS.indexOf(p)<0)missing.push("permission:"+p);});
+ return{valid:missing.length===0,missing:missing};}
+function register(list,skill){var v=validate(skill);
+ if(!v.valid)throw new Error("invalid skill: "+v.missing.join(","));
+ if(list.some(function(s){return s.id===skill.id;}))throw new Error("duplicate skill id "+skill.id);
+ var copy=JSON.parse(JSON.stringify(skill));list.push(copy);return copy;}
+function search(list,q){q=String(q||"").toLowerCase();
+ return list.filter(function(s){return !q||(s.id+" "+s.name+" "+s.description+" "+
+   (s.useCases||[]).join(" ")).toLowerCase().indexOf(q)>=0;});}
+function setStatus(list,id,status,evidence){var s=list.filter(function(x){return x.id===id;})[0];
+ if(!s)throw new Error("skill not found "+id);
+ if(status==="tested"&&!(evidence&&evidence.testsPassed>0))
+  throw new Error("tested requires passing test evidence; reading docs is not learning");
+ if(status==="approved"&&!(evidence&&evidence.verifiedOwner===true))
+  throw new Error("approved requires verified owner");
+ s.status=status;if(evidence)s.verification=JSON.stringify(evidence).slice(0,300);return s;}
+function clone(list,id,newId){var s=list.filter(function(x){return x.id===id;})[0];
+ if(!s)throw new Error("skill not found "+id);
+ var c=JSON.parse(JSON.stringify(s));c.id=newId;c.status="experimental";
+ c.verification="clone; not independently verified";return register(list,c);}
+function remove(list,id){var i=list.findIndex(function(x){return x.id===id;});
+ if(i<0)return false;list.splice(i,1);return true;}
+var LEARNING=["DISCOVER","RESEARCH","UNDERSTAND","DESIGN","IMPLEMENT","TEST","VERIFY","REGISTER","REUSE"];
+function learningPipeline(){var step=0,log=[];
+ return{current:function(){return LEARNING[step];},
+  advance:function(evidence){if(step>=LEARNING.length-1)return{done:true,log:log};
+   if(LEARNING[step]==="TEST"&&!(evidence&&evidence.testsPassed>0))
+    throw new Error("cannot advance past TEST without passing tests");
+   log.push({step:LEARNING[step],at:new Date().toISOString()});step++;
+   return{done:false,current:LEARNING[step],log:log};},
+  log:function(){return log.slice();}};}
+return{starter:starter,load:load,save:save,validate:validate,register:register,
+ search:search,setStatus:setStatus,clone:clone,remove:remove,
+ learningPipeline:learningPipeline,LEARNING:LEARNING,STATUSES:STATUSES};
+})();
+var DOMA_DISCOVERY=(function(){"use strict";
+function inspect(env){env=env||(typeof window!=="undefined"?window:{});
+ function has(k){return typeof env[k]!=="undefined";}
+ return[
+  {capability:"speech-recognition",available:!!(env.SpeechRecognition||env.webkitSpeechRecognition),
+   limits:"browser-dependent; may use vendor remote service",docs:"https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition",
+   blockers:(env.SpeechRecognition||env.webkitSpeechRecognition)?[]:["unsupported browser"]},
+  {capability:"speech-synthesis",available:has("speechSynthesis"),
+   limits:"system voices only",docs:"https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis",blockers:[]},
+  {capability:"realtime-voice",available:false,limits:"genuine speech-to-speech",
+   docs:null,blockers:["trusted backend session minting","provider key server-side","owner approval"]},
+  {capability:"code-intelligence",available:has("DOMA_CODE_INTEL"),limits:"static analysis of supplied contents",docs:null,blockers:[]},
+  {capability:"repo-self-write",available:false,limits:"static Pages frontend",
+   docs:null,blockers:["backend runner","scoped repo credentials","owner approval"]},
+  {capability:"image-generation",available:true,limits:"free provider rate limit ~1/45s/network",docs:null,blockers:[]},
+  {capability:"paid-providers",available:false,limits:"OpenAI/keyed search/vision",
+   docs:null,blockers:["API key","secure gateway","owner approval"]}];}
+return{inspect:inspect,
+ note:"availability inspected from actual environment; unavailable is reported unavailable, alternatives are labelled fallback"};
+})();
+var DOMA_ADAPTERS=(function(){"use strict";
+function create(spec){spec=spec||{};
+ if(!spec.id||typeof spec.run!=="function")throw new Error("adapter id and run required");
+ return{id:spec.id,permissions:spec.permissions||["read"],
+  validate:spec.validate||function(){return{valid:true};},
+  normalize:spec.normalize||function(x){return x;},
+  run:async function(input,ctx){ctx=ctx||{};
+   for(var i=0;i<this.permissions.length;i++){
+    var a=DOMA_PERMISSIONS.authorize(this.permissions[i],ctx);
+    if(!a.allowed)return{ok:false,error:"permission",reason:a.reason};}
+   var v=this.validate(input);
+   if(!v.valid)return{ok:false,error:"validation",reason:(v.missing||[]).join(",")};
+   var retries=spec.retries==null?1:spec.retries,timeout=spec.timeoutMs||15000,last=null;
+   for(var attempt=0;attempt<=retries;attempt++){
+    try{var out=await Promise.race([spec.run(this.normalize(input),ctx),
+      new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout"));},timeout);})]);
+     return{ok:true,output:out,attempts:attempt+1};}
+    catch(e){last=e;}}
+   return{ok:false,error:"adapter-failed",reason:String(last&&last.message||last),attempts:retries+1};}};}
+return{create:create};
+})();
+var DOMA_ORCHESTRATOR=(function(){"use strict";
+function create(plan){var steps=(plan.steps||[]).map(function(s){
+   return{id:s.id,title:s.title||s.id,dependsOn:s.dependsOn||[],run:s.run,
+    alternative:s.alternative||null,retries:s.retries==null?1:s.retries,
+    status:"pending",attempts:0,evidence:null,error:null};});
+ var cancelled=false,logs=[];
+ function checkpoint(){return{objective:plan.objective||"",cancelled:cancelled,
+  steps:steps.map(function(s){return{id:s.id,status:s.status,attempts:s.attempts,
+   evidence:s.evidence,error:s.error};}),logs:logs.slice()};}
+ async function run(ctx){ctx=ctx||{};
+  for(var i=0;i<steps.length;i++){var s=steps[i];
+   if(cancelled){s.status="cancelled";continue;}
+   if(s.status==="completed")continue;
+   var depsOk=s.dependsOn.every(function(d){
+     var dep=steps.filter(function(x){return x.id===d;})[0];
+     return dep&&dep.status==="completed";});
+   if(!depsOk){s.status="blocked";logs.push(s.id+": dependencies incomplete");continue;}
+   s.status="running";
+   while(s.attempts<=s.retries&&s.status==="running"){
+    s.attempts++;
+    try{var out=await s.run(ctx);s.status="completed";s.evidence=out==null?"done":String(JSON.stringify(out)).slice(0,300);}
+    catch(e){s.error=String(e&&e.message||e);
+     if(s.attempts>s.retries){
+      if(s.alternative){try{var alt=await s.alternative(ctx);
+        s.status="completed";s.evidence="alternative: "+String(JSON.stringify(alt)).slice(0,200);}
+       catch(e2){s.status="failed";s.error=String(e2&&e2.message||e2);}}
+      else s.status="failed";}}}
+   logs.push(s.id+": "+s.status+" attempts="+s.attempts);}
+  return checkpoint();}
+ return{run:run,checkpoint:checkpoint,
+  cancel:function(){cancelled=true;},
+  resume:function(cp){cancelled=false;
+   (cp.steps||[]).forEach(function(saved){var s=steps.filter(function(x){return x.id===saved.id;})[0];
+    if(s&&saved.status==="completed"){s.status="completed";s.evidence=saved.evidence;}});
+   return checkpoint();},
+  progress:function(){var done=steps.filter(function(s){return s.status==="completed";}).length;
+   return{done:done,total:steps.length};}};}
+function websiteDemo(){return create({objective:"build website (in-app workspace limits)",steps:[
+ {id:"plan",run:function(){return{plan:"requirements+architecture"};}},
+ {id:"skills",dependsOn:["plan"],run:function(){return{skills:DOMA_SKILLS.search(DOMA_SKILLS.starter(),"project").map(function(s){return s.id;})};}},
+ {id:"structure",dependsOn:["skills"],run:function(){return{files:["index.html","styles.css","app.js"]};}},
+ {id:"code",dependsOn:["structure"],run:function(){return{html:"<!doctype html><title>DOMA site</title>"};}},
+ {id:"test",dependsOn:["code"],run:function(){
+   var idx=DOMA_CODE_INTEL.indexFiles({"app.js":"function hello(){return 1;} hello();"});
+   if(!idx.symbols.hello)throw new Error("symbol missing");return{symbols:idx.stats};}},
+ {id:"report",dependsOn:["test"],run:function(){return{report:"demo completed in-app; deployment needs owner approval"};}}]});}
+return{create:create,websiteDemo:websiteDemo};
+})();
+var DOMA_SKILL_MEMORY=(function(){"use strict";
+var KEY="doma-skill-memory-v1";
+function clean(x){var s=JSON.stringify(x||{});
+ if(/(api[_-]?key|secret|password|token)\s*[:=]/i.test(s))throw new Error("secrets must not be stored in skill memory");
+ return JSON.parse(s);}
+function load(storage){var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(!s)return{patterns:[],checkpoints:[]};
+ try{return JSON.parse(s.getItem(KEY)||"null")||{patterns:[],checkpoints:[]};}
+ catch(e){return{patterns:[],checkpoints:[]};}}
+function record(entry,storage){var m=load(storage);
+ m.patterns.push(clean({skill:entry.skill,outcome:entry.outcome,note:entry.note||"",
+  verified:!!entry.verified,at:new Date().toISOString()}));
+ m.patterns=m.patterns.slice(-200);
+ var s=storage||(typeof localStorage!=="undefined"?localStorage:null);
+ if(s)s.setItem(KEY,JSON.stringify(m));return m;}
+return{load:load,record:record};
+})();
+if(typeof window!=="undefined"){window.DOMA_PERMISSIONS=DOMA_PERMISSIONS;
+ window.DOMA_SKILLS=DOMA_SKILLS;window.DOMA_DISCOVERY=DOMA_DISCOVERY;
+ window.DOMA_ADAPTERS=DOMA_ADAPTERS;window.DOMA_ORCHESTRATOR=DOMA_ORCHESTRATOR;
+ window.DOMA_SKILL_MEMORY=DOMA_SKILL_MEMORY;}
 </script>
 </body>
 </html>

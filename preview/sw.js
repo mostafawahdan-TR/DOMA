@@ -1,5 +1,5 @@
 /* DOMA TEST PREVIEW service worker — isolated scope /DOMA/preview/ */
-const C='doma-preview-v67';
+const C='doma-preview-v69';
 const SHELL=['./','./index.html'];
 function isShell(url){const scope=self.registration.scope;return [scope,scope+'index.html'].includes(url.href.split(/[?#]/)[0]);}
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});

@@ -519,12 +519,12 @@ pre,code{direction:ltr;text-align:left;unicode-bidi:isolate}
     <div class="h-head">
       <input id="histSearch" type="search" autocomplete="off">
     </div>
-    <button type="button" class="drawer-row" id="drawerBuilder" style="width:auto;margin:6px 12px 0"></button>
-    <button type="button" class="drawer-row" id="drawerMem" style="width:auto;margin:6px 12px 0"></button>
-    <button type="button" class="drawer-row" id="drawerAuto" style="width:auto;margin:6px 12px 0"></button>
-    <button type="button" class="drawer-row" id="drawerFound" style="width:auto;margin:6px 12px 0"></button>
-    <button type="button" class="drawer-row" id="drawerFin" style="width:auto;margin:6px 12px 0"></button>
-    <button type="button" class="drawer-row" id="drawerShare" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerBuilder" aria-label="Project Builder" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerMem" aria-label="Engineering Memory" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerAuto" aria-label="Self-development" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerFound" aria-label="Foundation" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerFin" aria-label="Financial calculator" style="width:auto;margin:6px 12px 0"></button>
+    <button type="button" class="drawer-row" id="drawerShare" aria-label="Share DOMA" style="width:auto;margin:6px 12px 0"></button>
     <div id="drawerScroll">
       <div id="pinnedWrap">
         <h3 id="pinnedTitle"></h3>
@@ -532,12 +532,12 @@ pre,code{direction:ltr;text-align:left;unicode-bidi:isolate}
       </div>
       <h3 id="histTitle"></h3>
       <div id="histList"></div>
-      <button type="button" class="view-all" id="viewAllBtn" style="display:none"></button>
+      <button type="button" class="view-all" id="viewAllBtn" aria-label="View all" style="display:none"></button>
       <div id="archivedWrap" style="display:none">
         <h3 id="archivedTitle"></h3>
         <div id="archivedList"></div>
       </div>
-      <button type="button" class="drawer-row" id="drawerInstall"></button>
+      <button type="button" class="drawer-row" id="drawerInstall" aria-label="Install DOMA"></button>
       <h3 id="modesTitle"></h3>
       <div id="drawerModes"></div>
     </div>
@@ -1019,6 +1019,42 @@ function langDirective(text){
     return "LANGUAGE: reply in English only, natural and direct; do not switch to Arabic.";
   return "";
 }
+/* REQ-LANG-001: deterministic Egyptian idiom glossary. Actual-model eval
+   2026-12-20 (solar-mini, first engine): 5 of 6 idioms explained wrongly
+   (e.g. «القرش الأبيض» called unknown, «اللي اختشوا ماتوا» = disappeared).
+   Known idioms get their verified meaning injected; model must use it. */
+var EGYPTIAN_IDIOMS=[
+ ["اللي اختشوا ماتوا","أصلها قصة حمام شعبي اشتعلت فيه النار فخرجت النساء عاريات نجاةً بأنفسهن إلا من اختشين فمتن؛ تُقال لمن لا يستحي ولا يخجل من فعل القبيح، وكأن الحياء مات مع أهله"],
+ ["الدنيا دوارة","الأحوال بتتقلب: الغني يفتقر والفقير يغتني والقوي يضعف، فلا غرور ولا يأس"],
+ ["على قد لحافك مد رجليك","عيش على قد إمكانياتك ومتكلفش نفسك فوق طاقتك ماديًا"],
+ ["القرش الأبيض ينفع في اليوم الأسود","ادخر من فلوسك وقت الرخاء عشان تلاقيها وقت الشدة والضيق"],
+ ["ابعد عن الشر وغنيله","تجنب المشاكل وأهلها من الأساس ومتدخلش نفسك فيها، وريح دماغك"],
+ ["اللي يتلسع من الشوربة ينفخ في الزبادي","اللي اتأذى من تجربة بيبقى حذر زيادة حتى في الحاجات الآمنة اللي شبهها"],
+ ["يا خبر بفلوس بكره يبقى ببلاش","اللي مستخبي النهاردة هيبان بكره، فمتستعجلش تعرف أو تدفع عشان تعرف"],
+ ["اللي ما يعرفش يقول عدس","اللي مش فاهم الموضوع بيحكم عليه غلط أو بيقلل منه"],
+ ["ضربني وبكى وسبقني واشتكى","الظالم يعتدي وبعدين يمثل دور الضحية ويشتكي قبلك"],
+ ["اللي تحسبه موسى يطلع فرعون","اللي كنت فاكره طيب أو منقذ يطلع عكس توقعك تمامًا"],
+ ["من حفر حفرة لاخيه وقع فيها","اللي يدبر شر لغيره يقع هو نفسه فيه"],
+ ["العين بصيرة والايد قصيرة","شايف وعايز لكن مش قادر، الإمكانيات مش مساعدة"],
+ ["اللي بيته من إزاز ما يحدفش الناس بالطوب","اللي عنده عيوب أو ضعف ما يعيبش على غيره"],
+ ["امشي عدل يحتار عدوك فيك","الاستقامة بتخلي عدوك مش لاقي عليك غلطة"],
+ ["اللي يزرع الشوك ما يجنيش العنب","نتيجة عملك على قد اللي عملته، الشر ما يجيبش خير"],
+ ["خير الكلام ما قل ودل","الكلام القليل الواضح أحسن من الرغي الكتير"],
+ ["الصبر مفتاح الفرج","التحمل والانتظار بهدوء بيوصلوا لحل المشكلة"],
+ ["اللي مالوش كبير يشتريله كبير","لازم يكون في حد خبرة ترجعله وتستشيره"],
+ ["ابن الوز عوام","الابن بيطلع شاطر زي أبوه أو أهله في نفس المجال"],
+ ["اللي اتلسع من الشوربة ينفخ في الزبادي","اللي اتأذى من تجربة بيبقى حذر زيادة حتى في الحاجات الآمنة اللي شبهها"]
+];
+function idiomHint(text){
+  var t=String(text||"").replace(/[ً-ٰٟ]/g,"");
+  var found=[];
+  EGYPTIAN_IDIOMS.forEach(function(p){
+    var key=p[0].replace(/[ً-ٰٟ]/g,"");
+    if(t.indexOf(key)>=0&&found.indexOf(p[1])<0)found.push("«"+p[0]+"» معناها الصحيح: "+p[1]);
+  });
+  if(!found.length)return "";
+  return "IDIOM (verified meaning, use it exactly, do not invent another): "+found.join("؛ ");
+}
 function pollinationsChat(messages,onToken,signal){
   var flat=messages.map(function(m){
     return (m.role==="system"?"[Instructions] ":m.role==="user"?"User: ":"Assistant: ")+m.content;
@@ -1105,7 +1141,7 @@ function askAI(messages,onToken,signal){
   for(var i=messages.length-1;i>=0;i--)
     if(messages[i].role==="user"){lastUser=messages[i].content||"";break;}
   var heavy=lastUser.length>1200||/```|\b(code|function|bug|error|script|program|debug)\b|كود|برمج|خطأ|سكريبت/i.test(lastUser);
-  var directive=(typeof langDirective==="function")?langDirective(lastUser):"";
+  var directive=((typeof langDirective==="function")?langDirective(lastUser):"")+((typeof idiomHint==="function"&&idiomHint(lastUser))?"\n"+idiomHint(lastUser):"");
   if(directive){
     var copied=false;
     messages=messages.map(function(m){
@@ -3112,6 +3148,10 @@ function rankSources(sources,query,opts){
   var strong=out.filter(function(s){return s._hits>=2;});
   if(qt.length>=2&&strong.length>=3)return strong;
   var relevant=out.filter(function(s){return s._relevant;});
+  if(opts.news&&qt.length>=2){
+    var hitNews=out.filter(function(s){return s._hits>=1;});
+    if(hitNews.length>=3)return hitNews;
+  }
   if(relevant.length)return relevant;
   /* Keyword overlap is not relevance, and retrieval is not
      verification: unrelated results are rejected, never presented

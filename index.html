@@ -2225,6 +2225,18 @@ function generateImage(promptEn,sizeKey,styleKey,seed,onWait,signal){
   return result;
 }
 function generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal){
+  /* DOMA own worker first: when the owner endpoint is configured, generation
+     is produced by DOMA's own GPU worker, not any external image website. */
+  var ownEndpoint="";try{ownEndpoint=(localStorage.getItem("doma-image-endpoint")||"").trim();}catch(e){}
+  if(ownEndpoint){
+    var wh0=IMG_SIZES[sizeKey]||IMG_SIZES.sq;
+    return fetchTimeout(ownEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:realisticImagePrompt(promptEn),width:wh0[0],height:wh0[1],seed:seed}),signal:signal},180000)
+      .then(function(r){if(!r.ok)throw new Error("DOMA worker "+r.status);return r.blob();})
+      .then(function(blob){if(!blob||blob.size<1024)throw new Error("DOMA worker empty image");
+        return{blob:blob,url:URL.createObjectURL(blob),prompt:promptEn,provider:"DOMA"};});
+  }
+
   var wh=IMG_SIZES[sizeKey]||IMG_SIZES.sq;
   var full=realisticImagePrompt(promptEn)+", "+(IMG_STYLES[styleKey]||IMG_STYLES.photo);
   var url="https://image.pollinations.ai/prompt/"+encodeURIComponent(full)
@@ -12727,5 +12739,36 @@ body{font-size:14px!important}
 </script>
 
 <script id="doma-fixes-v58-script">/* image requests generate by default; search only when explicitly real photos */</script>
+<script id="doma-fixes-v59-script">
+(function(){
+  /* Owner field: DOMA own image worker endpoint, in Settings */
+  var panel=document.getElementById('domaSettingsPanel');
+  if(panel&&!panel.dataset.v59){
+    panel.dataset.v59='1';
+    panel.addEventListener('click',function(){
+      setTimeout(function(){
+        var body=document.getElementById('domaSettingsBody');
+        if(!body||document.getElementById('domaOwnEndpointRow'))return;
+        if(!/صور|Images|محرك|Engine/i.test(body.textContent))return;
+        var row=document.createElement('div');row.id='domaOwnEndpointRow';row.style.marginTop='16px';
+        row.innerHTML='<label style="display:block;font-size:13px;margin-bottom:6px">محرك صور DOMA الخاص (لينك الـworker بتاعنا)</label>'
+          +'<input id="domaOwnEndpoint" type="url" dir="ltr" placeholder="https://…modal.run" '
+          +'style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#101828;color:#fff">'
+          +'<button type="button" id="domaOwnEndpointSave" style="margin-top:8px;padding:10px 18px;border-radius:12px;border:0;background:#2b5cff;color:#fff;cursor:pointer">حفظ</button>'
+          +'<div id="domaOwnEndpointState" style="font-size:12px;color:#9aa0aa;margin-top:6px"></div>';
+        body.appendChild(row);
+        var inp=row.querySelector('#domaOwnEndpoint'),st=row.querySelector('#domaOwnEndpointState');
+        try{inp.value=localStorage.getItem('doma-image-endpoint')||'';}catch(e){}
+        st.textContent=inp.value?'التوليد شغال من محرك DOMA الخاص.':'لسه مش مربوط: التوليد من المحرك المجاني المؤقت.';
+        row.querySelector('#domaOwnEndpointSave').addEventListener('click',function(){
+          try{localStorage.setItem('doma-image-endpoint',inp.value.trim());}catch(e){}
+          st.textContent=inp.value.trim()?'اتحفظ. التوليد بقى من محرك DOMA الخاص.':'اتمسح. رجع للمحرك المجاني المؤقت.';
+        });
+      },150);
+    },true);
+  }
+})();
+</script>
+
 </body>
 </html>

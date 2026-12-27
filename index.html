@@ -12866,5 +12866,64 @@ body{font-size:14px!important}
 })();
 </script>
 
+<script id="doma-fixes-v63-script">
+(function(){
+  /* Plan limits (owner order 2026-12-27): Free / Pro / Business.
+     More subscription = more service. Counted per rolling day on device
+     until server accounts + payment are live; plan defaults to Free. */
+  var LIMITS={
+    free:    {chat:30,   images:5,   label:"Free"},
+    pro:     {chat:500,  images:100, label:"Pro"},
+    business:{chat:2000, images:500, label:"Business"}
+  };
+  function plan(){
+    var p="free";try{p=localStorage.getItem("doma-plan")||"free";}catch(e){}
+    return LIMITS[p]?p:"free";
+  }
+  function todayKey(kind){
+    var d=new Date();
+    return "doma-use-"+kind+"-"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+  }
+  function used(kind){
+    try{return parseInt(localStorage.getItem(todayKey(kind))||"0",10)||0;}catch(e){return 0;}
+  }
+  function bump(kind){
+    try{localStorage.setItem(todayKey(kind),String(used(kind)+1));}catch(e){}
+  }
+  window.domaPlanState=function(){
+    var p=plan();
+    return {plan:p,label:LIMITS[p].label,
+      chatUsed:used("chat"),chatLimit:LIMITS[p].chat,
+      imagesUsed:used("images"),imagesLimit:LIMITS[p].images};
+  };
+  function limitError(kind){
+    var st=window.domaPlanState();
+    var lim=kind==="images"?st.imagesLimit:st.chatLimit;
+    return new Error("وصلت لحد خطة "+st.label+" النهاردة ("+lim+"). "
+      +"اشترك في Pro أو Business عشان تاخد خدمة أكبر، أو استنى بكرة.");
+  }
+  if(typeof askAI==="function"&&!askAI.__planLimit){
+    var origAsk=askAI;
+    var wrappedAsk=function(messages,onToken,signal){
+      var st=window.domaPlanState();
+      if(st.chatUsed>=st.chatLimit)return Promise.reject(limitError("chat"));
+      bump("chat");
+      return origAsk(messages,onToken,signal);
+    };
+    wrappedAsk.__planLimit=true;askAI=wrappedAsk;
+  }
+  if(typeof generateImageNow==="function"&&!generateImageNow.__planLimit){
+    var origImg=generateImageNow;
+    var wrappedImg=function(){
+      var st=window.domaPlanState();
+      if(st.imagesUsed>=st.imagesLimit)return Promise.reject(limitError("images"));
+      bump("images");
+      return origImg.apply(null,arguments);
+    };
+    wrappedImg.__planLimit=true;generateImageNow=wrappedImg;
+  }
+})();
+</script>
+
 </body>
 </html>

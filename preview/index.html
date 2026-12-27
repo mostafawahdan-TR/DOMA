@@ -2210,7 +2210,7 @@ function imageDownloadBtnHtml(url,name,label){
 function realisticImagePrompt(promptEn){
   var p=String(promptEn||"");
   var explicitStack=/standing on|on top of|stacked|piggyback|riding on|واقف فوق|فوق ضهر|على ظهر|راكب فوق/i.test(p);
-  var base=", exactly the requested subject and count, natural anatomy and proportions, physically plausible pose and scale, no extra limbs, no duplicated, merged or fused bodies";
+  var base=", exactly the requested subject and count only, clean simple uncluttered background, natural anatomy and proportions, correct hands and fingers, physically plausible pose and scale, no extra limbs, no duplicated, merged or fused bodies, no floating objects, no surreal or dreamlike elements, nothing in the background that was not requested";
   if(!explicitStack)
     base+=", each animal or person standing separately on the ground, no animal or person standing on, stacked on or overlapping another";
   return p+base;
@@ -10189,7 +10189,7 @@ function render(){
   var r=A.report(state);
   var h="<h2>"+(a?"التطوير الذاتي — Self-Development":"Self-Development")+"</h2>"
    +'<p class="sub">'+(a
-     ?"فحص وتخطيط وإصلاح داخل مساحة عمل التطبيق. كتابة مستودع DOMA والنشر الذاتي BLOCKED: الواجهة ثابتة بلا خادم أو صلاحيات مستودع، ومفيش token محفوظ."
+     ?"أداة للمالك: فحص DOMA واقتراح إصلاحات. النشر التلقائي مش مفعّل، وأي تعديل بيتنشر بموافقة المالك بس."
      :"Inspect, plan and repair inside the in-app workspace. Writing the DOMA repo / self-deploying is BLOCKED: static frontend, no backend or repo credentials, no token stored.")
    +"</p><p>"+(a?"مهام":"Tasks")+": "+r.tasks+" · "+(a?"منجزة":"Done")+": "+r.done
    +" · "+(a?"متعثرة":"Blocked")+": "+r.blocked+" · "+(a?"منتظرة":"Pending")+": "+r.pending
@@ -12696,6 +12696,20 @@ body{font-size:14px!important}
     wrapped.__v55=true;
     askAI=wrapped;
   }
+})();
+</script>
+
+<script id="doma-fixes-v56-script">
+(function(){
+  /* Self-development modal: plain labels, no numeric keyboard jumping up */
+  var obs=new MutationObserver(function(){
+    document.querySelectorAll('input[type="number"]').forEach(function(i){
+      i.setAttribute('inputmode','numeric');
+      if(document.activeElement===i&&!i.dataset.userTouched)i.blur();
+      i.addEventListener('touchstart',function(){i.dataset.userTouched='1';},{once:true});
+    });
+  });
+  obs.observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 

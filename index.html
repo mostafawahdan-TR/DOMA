@@ -12804,5 +12804,25 @@ body{font-size:14px!important}
 })();
 </script>
 
+<script id="doma-fixes-v61-script">
+(function(){
+  /* PURE production rule (owner order 2026-12-27): generation is DOMA's own
+     or it does not happen. No external image website fallback. */
+  if(typeof generateImageNow==="function"&&!generateImageNow.__pure){
+    var orig=generateImageNow;
+    var wrapped=function(promptEn,sizeKey,styleKey,seed,onWait,signal){
+      var own="";try{own=(localStorage.getItem("doma-image-endpoint")||"").trim();}catch(e){}
+      var local=false;try{local=localStorage.getItem("doma-local-gen")==="1";}catch(e){}
+      if(own||(local&&navigator.gpu))return orig(promptEn,sizeKey,styleKey,seed,onWait,signal);
+      return Promise.reject(new Error(
+        "التوليد عند DOMA من إنتاجنا احنا بس. فعّل «التوليد على جهازي مجانًا» من الإعدادات، "
+        +"أو افتح DOMA من كمبيوتر/لابتوب بقوة رسومية كفاية. مش هنولد من موقع خارجي."));
+    };
+    wrapped.__pure=true;
+    generateImageNow=wrapped;
+  }
+})();
+</script>
+
 </body>
 </html>

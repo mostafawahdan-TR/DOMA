@@ -1726,7 +1726,7 @@ function providerDiagFinish(run,result,conv){
   providerDiagSave();
 }
 function askAI(messages,onToken,signal){
-  var _lu="";for(var _i=messages.length-1;_i>=0;_i--)if(messages[_i].role==="user"){_lu=(messages[_i].content||"").trim();break;}if(/^(السلام عليكم|السلام عكم|سلام عليكم|سلام|هلا|اهلا|أهلا|مرحبا|صباح الخير|مساء الخير|hi|hello|hey)[\s!.،]*$/i.test(_lu)){var _g="وعليكم السلام ورحمة الله وبركاته يا مصطفى، أنا دوما. عامل إيه؟ إيه اللي أقدر أساعدك فيه النهاردة؟";if(onToken)onToken(_g);return Promise.resolve(_g);} var diagRun=providerDiagBegin();
+  var _lu="";for(var _i=messages.length-1;_i>=0;_i--)if(messages[_i].role==="user"){_lu=(messages[_i].content||"").trim();break;}if(/^(السلام عليكم|السلام عكم|سلام عليكم|سلام|هلا|اهلا|أهلا|مرحبا|صباح الخير|مساء الخير|hi|hello|hey)[\s!.،]*$/i.test(_lu)){var _g="وعليكم السلام ورحمة الله وبركاته يا "+(window.domaFirstName?window.domaFirstName():"صديقي")+"، أنا دوما. عامل إيه؟ إيه اللي أقدر أساعدك فيه النهاردة؟";if(onToken)onToken(_g);return Promise.resolve(_g);} var diagRun=providerDiagBegin();
   var lastUser="";
   for(var i=messages.length-1;i>=0;i--)
     if(messages[i].role==="user"){lastUser=messages[i].content||"";break;}
@@ -3494,7 +3494,7 @@ function ensureConv(firstText,mode){
 }
 function contextMessages(conv,mode,extraUser){
   var msgs=[{role:"system",content:systemFor(mode)}];
-  conv.messages.slice(-16).forEach(function(m){
+  conv.messages.slice(-8).forEach(function(m){
     if(m.content){var c=String(m.content);if(c.length>3500)c=c.slice(0,2200)+"\n...[middle trimmed]...\n"+c.slice(-1200);msgs.push({role:m.role,content:c});}
   });
   if(extraUser){
@@ -12652,6 +12652,49 @@ body{font-size:14px!important}
         });
       },120);
     },true);
+  }
+})();
+</script>
+
+<script id="doma-fixes-v55-script">
+(function(){
+  window.domaFirstName=function(){
+    try{
+      var u=(typeof authSession!=="undefined")&&authSession&&authSession.user;
+      var meta=(u&&u.user_metadata)||{};
+      var name=meta.full_name||meta.name||meta.display_name||"";
+      if(!name&&u&&u.email)name=u.email.split("@")[0];
+      name=String(name).trim().split(/\s+/)[0];
+      return name||"صديقي";
+    }catch(e){return "صديقي";}
+  };
+  window.domaLoggedIn=function(){
+    try{return !!((typeof authSession!=="undefined")&&authSession&&authSession.user);}catch(e){return false;}
+  };
+  /* Home greeting with the person's name when logged in */
+  function greet(){
+    var g=document.getElementById('domaGemGreeting');if(!g)return;
+    var ar=document.documentElement.lang!=='en';
+    var name=window.domaFirstName();
+    var txt=window.domaLoggedIn()
+      ? (ar?('هلا يا '+name+'، عندك أفكار جديدة نستكشفها؟'):('Hi '+name+', any new ideas to explore?'))
+      : (ar?'عندك أفكار جديدة نستكشفها؟':'Any new ideas to explore?');
+    if(g.textContent!==txt)g.textContent=txt;
+  }
+  greet();setInterval(greet,2000);
+  /* Tell the engine who it is talking to + understand intent, answer directly */
+  if(typeof askAI==="function"&&!askAI.__v55){
+    var orig=askAI;
+    var wrapped=function(messages,onToken,signal){
+      var name=window.domaFirstName();
+      var extra={role:"system",content:
+        "اسم المستخدم: "+name+". خاطبه باسمه بشكل طبيعي لما يناسب، من غير ما تكرره في كل رد. "+
+        "افهم قصد المستخدم من سياق المحادثة كله، مش من كلمات مفردة، ورد مباشرة على قصده من غير مقدمات طويلة. "+
+        "لو السؤال قصير، الرد قصير. لو طلب أرقام، اديله أرقام محددة وقول مصدرها أو إنها تقريبية."};
+      return orig([extra].concat(messages),onToken,signal);
+    };
+    wrapped.__v55=true;
+    askAI=wrapped;
   }
 })();
 </script>

@@ -2828,8 +2828,7 @@ function assistantExtrasHtml(msg){
   if(msg.genImage&&msg.genImage.url){
     h+='<img class="gen-img" src="'+esc(safeHttpUrl(msg.genImage.url))+'" alt="'+esc(msg.genImage.prompt||"")+'" loading="lazy" onerror="this.style.display=\'none\'">'
       +'<div class="quick-links">'+imageDownloadBtnHtml(msg.genImage.url,msg.genImage.subject||"doma-image")+"</div>"
-      +(msg.genImage.prompt?'<p style="font-size:12px;color:var(--dim2);margin-top:8px">'+esc(t().promptUsed)+": "
-        +'<span dir="ltr">'+esc(msg.genImage.prompt)+"</span></p>":"");
+      +"";
   }
   if(msg.images&&msg.images.length)h+=imagesGridHtml(msg.images);
   if(msg.books&&msg.books.length)h+=booksHtml(msg.books);
@@ -5467,10 +5466,10 @@ function runRequest(conv,mode,imgMode,text){
       ?"تعديل الصور مش متاح دلوقتي لعدم وجود مزود تعديل مهيأ. اكتب الوصف المعدّل وأولّد صورة جديدة."
       :"Image editing is unavailable: no edit provider is configured. Write the revised description and I will generate a new image."}));
   }
-  else if(mode==="images")job=(imgMode==="find")?doImageFind(conv,text,signal):doImageGen(conv,text,signal);
+  else if(mode==="images")job=/(صور حقيقية|صورة حقيقية|ابحث عن صور|دور على صور|هات صور|جيب صور|real photos|find photos|search.*images)/i.test(text)?doImageFind(conv,text,signal):doImageGen(conv,text,signal);
   else if(mode==="search")job=doSearch(conv,text,signal);
   else if(mode==="books")job=doBooks(conv,text,signal);
-  else job=doChat(conv,mode,text,signal);
+  else if(/(اعمل|اعملي|ارسم|ارسمي|ولّد|ولد|صمم|انشئ|أنشئ|create|draw|generate|make)/i.test(text)&&/(صورة|صوره|صور|image|picture|photo|thumbnail|ثمبنيل)/i.test(text)&&!/(صور حقيقية|ابحث عن صور|دور على صور|real photos)/i.test(text))job=doImageGen(conv,text,signal);else job=doChat(conv,mode,text,signal);
   return Promise.resolve(job).catch(function(){}).then(function(){
     if(abortCtl&&abortCtl.signal===signal){setBusy(false);abortCtl=null;}
   });
@@ -12727,5 +12726,6 @@ body{font-size:14px!important}
 })();
 </script>
 
+<script id="doma-fixes-v58-script">/* image requests generate by default; search only when explicitly real photos */</script>
 </body>
 </html>

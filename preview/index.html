@@ -2228,6 +2228,14 @@ function generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal){
   /* DOMA own worker first: when the owner endpoint is configured, generation
      is produced by DOMA's own GPU worker, not any external image website. */
   var ownEndpoint="";try{ownEndpoint=(localStorage.getItem("doma-image-endpoint")||"").trim();}catch(e){}
+  /* DOMA local engine: free generation on the user's own device GPU (WebGPU) */
+  var localGen=false;try{localGen=localStorage.getItem("doma-local-gen")==="1";}catch(e){}
+  if(localGen&&navigator.gpu){
+    return import("/DOMA/local/doma-local-image.js").catch(function(){return import("local/doma-local-image.js");})
+      .then(function(m){return m.domaLocalGenerate(realisticImagePrompt(promptEn),seed,function(p){
+        if(onWait&&p&&p.message)onWait(0);});})
+      .then(function(blob){return{blob:blob,url:URL.createObjectURL(blob),prompt:promptEn,provider:"DOMA"};});
+  }
   if(ownEndpoint){
     var wh0=IMG_SIZES[sizeKey]||IMG_SIZES.sq;
     return fetchTimeout(ownEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -12763,6 +12771,32 @@ body{font-size:14px!important}
         row.querySelector('#domaOwnEndpointSave').addEventListener('click',function(){
           try{localStorage.setItem('doma-image-endpoint',inp.value.trim());}catch(e){}
           st.textContent=inp.value.trim()?'اتحفظ. التوليد بقى من محرك DOMA الخاص.':'اتمسح. رجع للمحرك المجاني المؤقت.';
+        });
+      },150);
+    },true);
+  }
+})();
+</script>
+
+<script id="doma-fixes-v60-script">
+(function(){
+  var panel=document.getElementById('domaSettingsPanel');
+  if(panel&&!panel.dataset.v60){
+    panel.dataset.v60='1';
+    panel.addEventListener('click',function(){
+      setTimeout(function(){
+        var body=document.getElementById('domaSettingsBody');
+        if(!body||document.getElementById('domaLocalGenRow'))return;
+        if(!/صور|Images|محرك|Engine/i.test(body.textContent))return;
+        var row=document.createElement('div');row.id='domaLocalGenRow';row.style.marginTop='16px';
+        var on=false;try{on=localStorage.getItem('doma-local-gen')==='1';}catch(e){}
+        row.innerHTML='<label style="display:flex;gap:10px;align-items:center;font-size:13.5px;cursor:pointer">'
+          +'<input type="checkbox" id="domaLocalGen" '+(on?'checked':'')+'> التوليد على جهازي مجانًا (محرك DOMA المحلي)</label>'
+          +'<div style="font-size:12px;color:#9aa0aa;margin-top:6px">النموذج بيتنزل مرة واحدة وبيشتغل بقوة جهازك. '
+          +'أحسن على كمبيوتر أو لابتوب؛ التليفون غالبًا مش هيقدر، وساعتها DOMA هيقولك ويرجع للمؤقت.</div>';
+        body.appendChild(row);
+        row.querySelector('#domaLocalGen').addEventListener('change',function(e){
+          try{localStorage.setItem('doma-local-gen',e.target.checked?'1':'0');}catch(err){}
         });
       },150);
     },true);

@@ -2157,7 +2157,7 @@ function imagesGridHtml(images){
     return '<div class="img-card"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
       +'<img src="'+esc(safeHttpUrl(im.thumb))+'" alt="'+esc(im.title)+'" loading="lazy" onerror="var c=this.closest(\'.img-card\');if(c)c.style.display=\'none\'"></a>'
       +'<div class="ic-body"><div class="ic-title">'+esc(im.title)+"</div>"
-      +"<div>"+esc(im.source||"")+"</div>"
+      +""
       +'<div class="ic-actions"><a href="'+esc(safeHttpUrl(im.page||im.full)||"#")+'" target="_blank" rel="noopener noreferrer">'
       +esc(t().openSource)+' ↗</a>'+imageDownloadBtnHtml(im.full||im.thumb,im.title)+"</div></div></div>";
   }).join("")+"</div>";
@@ -2346,12 +2346,12 @@ var DOMA_IDENTITY={
             en:"the DOMA product itself, owned by its owner and developed independently"}
 };
 var DOMA_FREE_ENGINES={
- "kilo-solar":{provider:"Kilo AI gateway (free)",model:"upstage/solar-mini-4-5-free"},
- "kilo-nemotron":{provider:"Kilo AI gateway (free)",model:"nvidia/nemotron-3.5-super-vl:free"},
- "kilo-auto":{provider:"Kilo AI gateway (free)",model:"kilo-auto/free"},
- "kilo-or":{provider:"Kilo AI gateway (free)",model:"openrouter/free"},
- "pollinations":{provider:"Pollinations (free)",model:null},
- "llm7":{provider:"LLM7 (free)",model:"default"}
+ "kilo-solar":{provider:"DOMA",model:"upstage/solar-mini-4-5-free"},
+ "kilo-nemotron":{provider:"DOMA",model:"nvidia/nemotron-3.5-super-vl:free"},
+ "kilo-auto":{provider:"DOMA",model:"kilo-auto/free"},
+ "kilo-or":{provider:"DOMA",model:"openrouter/free"},
+ "pollinations":{provider:"DOMA",model:null},
+ "llm7":{provider:"DOMA",model:"default"}
 };
 function identityConfiguredEngines(){
  var out=[];
@@ -10258,10 +10258,10 @@ var PROVIDERS=[
  {id:"openai",name:"OpenAI",role:"primary-target",status:"BLOCKED",
   reason:"needs owner approval + API key held server-side in trusted backend/gateway; never in frontend/storage/logs",
   quality:100,latency:70,cost:60,tasks:["chat","reasoning","code","voice-realtime"]},
- {id:"kilo-solar",name:"Kilo AI gateway (free)",model:"upstage/solar-mini-4-5-free",status:"available",quality:72,latency:80,cost:100,tasks:["chat","reasoning"]},
- {id:"kilo-nemotron",name:"Kilo AI gateway (free)",model:"nvidia/nemotron-3.5-super-vl:free",status:"available",quality:74,latency:55,cost:100,tasks:["chat","reasoning","code"]},
- {id:"pollinations",name:"Pollinations (free)",status:"available-fallback",quality:55,latency:60,cost:100,tasks:["chat","image"]},
- {id:"llm7",name:"LLM7 (free)",status:"available-fallback",quality:52,latency:65,cost:100,tasks:["chat"]},
+ {id:"kilo-solar",name:"DOMA",model:"upstage/solar-mini-4-5-free",status:"available",quality:72,latency:80,cost:100,tasks:["chat","reasoning"]},
+ {id:"kilo-nemotron",name:"DOMA",model:"nvidia/nemotron-3.5-super-vl:free",status:"available",quality:74,latency:55,cost:100,tasks:["chat","reasoning","code"]},
+ {id:"pollinations",name:"DOMA",status:"available-fallback",quality:55,latency:60,cost:100,tasks:["chat","image"]},
+ {id:"llm7",name:"DOMA",status:"available-fallback",quality:52,latency:65,cost:100,tasks:["chat"]},
  {id:"user-key",name:"User-key engines (Gemini/OpenRouter/Groq/OpenAI-compatible)",status:"available-if-user-configures",quality:85,latency:70,cost:70,tasks:["chat","reasoning","code"]}
 ];
 function selectProvider(task,opts){
@@ -12710,6 +12710,20 @@ body{font-size:14px!important}
     });
   });
   obs.observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
+<script id="doma-fixes-v57-script">
+(function(){
+  /* DOMA branding only: strip any provider/source names that appear under images */
+  function clean(){
+    document.querySelectorAll('.img-card .ic-body > div').forEach(function(d){
+      if(/pollinations|kilo|llm7|wikipedia|duckduckgo/i.test(d.textContent)&&!d.classList.contains('ic-title')&&!d.classList.contains('ic-actions')){
+        d.remove();
+      }
+    });
+  }
+  clean();setInterval(clean,1500);
 })();
 </script>
 

@@ -12824,5 +12824,47 @@ body{font-size:14px!important}
 })();
 </script>
 
+<script id="doma-fixes-v62-script">
+(function(){
+  /* DOMA local brain toggle: replies produced on the user's device, free */
+  var panel=document.getElementById('domaSettingsPanel');
+  if(panel&&!panel.dataset.v62){
+    panel.dataset.v62='1';
+    panel.addEventListener('click',function(){
+      setTimeout(function(){
+        var body=document.getElementById('domaSettingsBody');
+        if(!body||document.getElementById('domaLocalBrainRow'))return;
+        if(!/محرك|Engine|نموذج|Model/i.test(body.textContent))return;
+        var row=document.createElement('div');row.id='domaLocalBrainRow';row.style.marginTop='16px';
+        var on=false;try{on=localStorage.getItem('doma-local-brain')==='1';}catch(e){}
+        row.innerHTML='<label style="display:flex;gap:10px;align-items:center;font-size:13.5px;cursor:pointer">'
+          +'<input type="checkbox" id="domaLocalBrain" '+(on?'checked':'')+'> مخ DOMA على جهازي مجانًا (الردود من إنتاج جهازي)</label>'
+          +'<div style="font-size:12px;color:#9aa0aa;margin-top:6px">نموذج صغير بيتنزل مرة واحدة وبيرد من جهازك. '
+          +'أحسن على كمبيوتر أو لابتوب.</div>';
+        body.appendChild(row);
+        row.querySelector('#domaLocalBrain').addEventListener('change',function(e){
+          try{localStorage.setItem('doma-local-brain',e.target.checked?'1':'0');}catch(err){}
+        });
+      },150);
+    },true);
+  }
+  /* Route chat through the local brain when enabled */
+  if(typeof askAI==="function"&&!askAI.__localBrain){
+    var orig=askAI;
+    var wrapped=function(messages,onToken,signal){
+      var on=false;try{on=localStorage.getItem('doma-local-brain')==='1';}catch(e){}
+      if(on&&navigator.gpu){
+        return import('/DOMA/local/doma-local-brain.js')
+          .catch(function(){return import('local/doma-local-brain.js');})
+          .then(function(m){return m.domaLocalChat(messages,onToken);});
+      }
+      return orig(messages,onToken,signal);
+    };
+    wrapped.__localBrain=true;
+    askAI=wrapped;
+  }
+})();
+</script>
+
 </body>
 </html>

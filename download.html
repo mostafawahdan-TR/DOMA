@@ -7,7 +7,7 @@
 <script>
 document.getElementById('b').onclick=async()=>{
  const s=document.getElementById('s'); s.textContent='جاري التنزيل… Downloading…';
- const t=await (await fetch('DOMA.apk.b64')).text();
+ const t=await (await fetch('DOMA.apk.b64?v='+Date.now())).text();
  const bin=atob(t.replace(/\s/g,'')); const bytes=new Uint8Array(bin.length);
  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
  const a=document.createElement('a');

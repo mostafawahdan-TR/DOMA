@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نزّل تطبيق DOMA</title>
+<style>body{font-family:system-ui;background:#0a1226;color:#fff;text-align:center;padding:48px 20px}button{background:linear-gradient(135deg,#f5c542,#e8a020);border:0;border-radius:999px;padding:18px 34px;font-size:20px;font-weight:800;cursor:pointer}p{opacity:.85;line-height:1.8}</style><meta property="og:title" content="DOMA — دوما"><meta property="og:description" content="نزّل تطبيق DOMA — مساعدك الذكي بالعربي"><meta property="og:image" content="https://mostafawahdan-tr.github.io/DOMA/preview/icon-512.png"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="preview/icon-192.png"></head>
+<body><h1>DOMA</h1><p>تطبيق أندرويد حقيقي — نزّله وثبّته على موبايلك.<br>Download the real DOMA Android app.</p>
+<button id="b">نزّل تطبيق DOMA — Download DOMA app</button>
+<p id="s"></p>
+<script>
+document.getElementById('b').onclick=async()=>{
+ const s=document.getElementById('s'); s.textContent='جاري التنزيل… Downloading…';
+ const t=await (await fetch('DOMA.apk.b64?v='+Date.now())).text();
+ const bin=atob(t.replace(/\s/g,'')); const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.android.package-archive'}));
+ a.download='DOMA.apk'; document.body.appendChild(a); a.click(); a.remove();
+ s.textContent='نزل ✓ افتح DOMA.apk من التنزيلات ودوس تثبيت.';
+};
+</script><div style="text-align:center;color:#cfe3ff;font-family:sans-serif;padding:20px">
+<img src="icon-192.png" width="120" style="border-radius:28px">
+<h2>هلا أنا دوما — مساعدك الذكي بالعربي</h2>
+<p>الإصدار 1.6 · الحجم 0.7 MB · آخر تحديث 28 ديسمبر 2026</p>
+<p>التطبيق بينزل حاليًا من الموقع الرسمي بصيغة APK لأندرويد.</p>
+<p>خطوات التثبيت: نزل الملف، افتحه من التنزيلات، واضغط تثبيت.</p>
+<p>iPhone / iOS — Coming Soon قريبًا</p>
+<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https://mostafawahdan-tr.github.io/DOMA/download.html" width="180">
+<p>امسح الكود لتنزيل التطبيق</p></div></body></html>

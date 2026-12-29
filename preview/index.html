@@ -13018,5 +13018,24 @@ document.addEventListener('click',function(e){var t=e.target;if(t&&(t.closest&&t
 }go();})();</script>
 <style id="doma-exact-only">#domaMascot3D{display:none!important}#domaExactImg{display:block!important;animation:none!important}</style>
 <style id="doma-char-animate">@keyframes domaBreathe{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.025) rotate(1.2deg)}}#domaExactImg{display:block!important;animation:domaBreathe 3s ease-in-out infinite!important;transform-origin:50% 85%}#domaMascot3D{display:none!important}</style>
+<style id="doma-react-css">
+@keyframes domaIdle{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.015)}}
+@keyframes domaJump{0%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-22px) scale(.96,1.05) rotate(-3deg)}55%{transform:translateY(0) scale(1.06,.92)}75%{transform:translateY(-10px) scale(1,1) rotate(3deg)}100%{transform:translateY(0)}}
+@keyframes domaThink{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg) translateY(-2px)}75%{transform:rotate(6deg) translateY(-2px)}}
+@keyframes domaWave{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}40%{transform:rotate(7deg)}60%{transform:rotate(-7deg)}80%{transform:rotate(7deg)}}
+#domaExactImg{animation:domaIdle 3s ease-in-out infinite!important;transform-origin:50% 90%}
+#domaExactImg.react-jump{animation:domaJump .8s ease!important}
+#domaExactImg.react-think{animation:domaThink 1.2s ease-in-out infinite!important}
+#domaExactImg.react-wave{animation:domaWave .9s ease!important}
+</style>
+<script id="doma-react-js">(function(){function img(){return document.getElementById('domaExactImg');}
+function react(cls,ms){var i=img();if(!i)return;i.classList.remove('react-jump','react-think','react-wave');void i.offsetWidth;i.classList.add(cls);
+if(ms)setTimeout(function(){i.classList.remove(cls);},ms);}
+var g=document.getElementById('domaIdentity');
+if(g)g.addEventListener('click',function(){react('react-jump',850);});
+document.addEventListener('focusin',function(e){if(e.target&&(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'))react('react-wave',950);});
+document.addEventListener('click',function(e){var t=e.target;if(t&&t.closest&&t.closest('[class*=send],[id*=send]'))react('react-think',4000);},true);
+var last=0;setInterval(function(){var th=document.querySelectorAll('.msg,.message,[class*=bubble]');if(th.length>last&&last>0)react('react-jump',850);last=th.length;},1500);
+})();</script>
 </body>
 </html>

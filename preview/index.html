@@ -12974,5 +12974,10 @@ function go(){var e=els();if(!e.mv){setTimeout(go,400);return;}poseImg();show('w
 <script id="doma-b64-loader">window.domaB64Url=function(name,mime){var b=window.__DOMA_B64&&window.__DOMA_B64[name];if(!b)return null;var bin=atob(b),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([arr],{type:mime}));};</script>
 <style id="doma-char-anim">@keyframes domaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}#domaIdentity{animation:domaFloat 2.8s ease-in-out infinite}#domaPoseImg{transition:opacity .3s ease}</style>
 <script id="doma-char-anim-js">(function(){var t=0;setInterval(function(){var mv=document.getElementById('domaMascot3D');if(!mv||mv.style.visibility==='hidden')return;t+=0.12;var a=Math.sin(t)*6;try{mv.cameraOrbit=a+'deg 80deg auto';}catch(e){}},120);})();</script>
+<script id="doma-char-tap">(function(){var order=['welcome','thinking','listening','speaking','laughing','celebrating','working','thumbsup'];var i=0;
+function go(){var g=document.getElementById('domaIdentity');if(!g){setTimeout(go,500);return;}
+g.style.pointerEvents='auto';g.style.cursor='pointer';
+g.addEventListener('click',function(){i=(i+1)%order.length;if(window.domaShowPose)window.domaShowPose(order[i],8000);});}
+go();})();</script>
 </body>
 </html>

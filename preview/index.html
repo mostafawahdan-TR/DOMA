@@ -13037,5 +13037,17 @@ document.addEventListener('focusin',function(e){if(e.target&&(e.target.tagName==
 document.addEventListener('click',function(e){var t=e.target;if(t&&t.closest&&t.closest('[class*=send],[id*=send]'))react('react-think',4000);},true);
 var last=0;setInterval(function(){var th=document.querySelectorAll('.msg,.message,[class*=bubble]');if(th.length>last&&last>0)react('react-jump',850);last=th.length;},1500);
 })();</script>
+<script src="assets/b64/anim.js"></script>
+<style id="doma-anim-css">#domaExactImg{display:none!important}#domaAnimVid{height:190px;width:auto;border-radius:18px;object-fit:cover}</style>
+<script id="doma-anim-js">(function(){function go(){var g=document.getElementById('domaIdentity');
+if(!g||!window.__DOMA_ANIM){setTimeout(go,400);return;}
+if(document.getElementById('domaAnimVid'))return;
+var bin=atob(window.__DOMA_ANIM);var bytes=new Uint8Array(bin.length);
+for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+var v=document.createElement('video');v.id='domaAnimVid';v.autoplay=true;v.loop=true;v.muted=true;v.playsInline=true;
+v.src=URL.createObjectURL(new Blob([bytes],{type:'video/webm'}));
+g.insertBefore(v,g.firstChild);v.play().catch(function(){});
+g.addEventListener('click',function(){v.currentTime=0;v.play().catch(function(){});});
+}go();})();</script>
 </body>
 </html>

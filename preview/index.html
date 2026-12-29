@@ -13000,5 +13000,21 @@ var tilt=[0,-8,8,0,-12,12,-5,5][i];try{mv.cameraOrbit=(90+tilt)+'deg 80deg auto'
 <style id="doma-exact-final">#domaMascot3D,#domaPoseImg{display:none!important}#domaExactImg{display:block!important;height:170px;width:auto;object-fit:contain;animation:domaFloat 2.8s ease-in-out infinite}</style>
 <style id="doma-exact-anim">@keyframes domaAlive{0%,100%{transform:translateY(0) rotate(-2deg) scale(1)}25%{transform:translateY(-10px) rotate(2deg) scale(1.03)}50%{transform:translateY(-14px) rotate(-2deg) scale(1.05)}75%{transform:translateY(-6px) rotate(2deg) scale(1.02)}}#domaExactImg{animation:domaAlive 2.2s ease-in-out infinite!important;transform-origin:50% 90%}</style>
 <style id="doma-no-back">#domaMascot3D{display:none!important}#domaExactImg{display:block!important;animation:none!important}</style>
+<script src="assets/b64/rig0.js"></script><script src="assets/b64/rig1.js"></script><script src="assets/b64/rig2.js"></script>
+<style id="doma-rig-css">#domaExactImg{display:none!important}#domaMascot3D{display:block!important;visibility:visible!important;width:190px;height:190px;background:transparent;animation:none!important}</style>
+<script id="doma-rig-js">(function(){function go(){var mv=document.getElementById('domaMascot3D');
+if(!mv||!window.__DOMA_RIG||window.__DOMA_RIG.length<3){setTimeout(go,400);return;}
+var bin=atob(window.__DOMA_RIG.join(''));var bytes=new Uint8Array(bin.length);
+for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+mv.src=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
+mv.removeAttribute('auto-rotate');
+function play(n){try{mv.cameraOrbit='0deg 85deg auto';mv.animationName=n;mv.play();}catch(e){}}
+mv.addEventListener('load',function(){play('Idle');});
+var states=['Idle','Thinking','Listening','Speaking','Working','Success','Error'];var i=0;
+var g=document.getElementById('domaIdentity');
+if(g&&!g.dataset.rigtap){g.dataset.rigtap='1';g.addEventListener('click',function(){i=(i+1)%states.length;play(states[i]);});}
+document.addEventListener('focusin',function(e){if(e.target&&(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'))play('Listening');});
+document.addEventListener('click',function(e){var t=e.target;if(t&&(t.closest&&t.closest('[class*=send],[id*=send]')))play('Thinking');},true);
+}go();})();</script>
 </body>
 </html>

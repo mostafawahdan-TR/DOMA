@@ -7055,7 +7055,7 @@ function init(){
         frame.style.display="none"; runBtn.textContent=t().run;
       }else{
         frame.srcdoc=/<html[\s>]/i.test(codeText)?codeText
-          :"<!doctype html><html><body><script>"+codeText.replace(/<\/script>/gi,"<\\/script>")+"<\/script></body></html>";
+          :"<!doctype html><html><body><script>"+codeText.replace(/<\/script>/gi,"<\\/script>")+"<\/script><model-viewer id="domaGlb" src="assets/DOMA_Character_Animated.glb" autoplay style="position:fixed;top:70px;left:50%;transform:translateX(-50%);width:180px;height:180px;z-index:5;background:transparent"></model-viewer><script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script><style id="doma-center">#domaCharCanvas{top:90px!important;width:min(220px,55vw)!important;height:auto!important;aspect-ratio:3/2}</style><img id="domaHeart" src="assets/doma-elf-heart.png" alt="DOMA" style="position:fixed;top:90px;left:50%;transform:translateX(-50%);width:min(220px,55vw);z-index:6"></body></html>";
         frame.style.display="block"; runBtn.textContent=t().hideRun;
       }
     }

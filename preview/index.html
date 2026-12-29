@@ -12987,5 +12987,15 @@ go();})();</script>
 if(document.getElementById('domaExactImg'))return;
 var img=document.createElement('img');img.id='domaExactImg';img.alt='DOMA';img.src=window.domaB64Url('exact','image/png');
 g.insertBefore(img,g.firstChild);}go();})();</script>
+<script src="assets/b64/glb2.js"></script>
+<style id="doma-3d7-css">#domaExactImg{display:none!important}#domaMascot3D{display:block!important;visibility:visible!important;width:170px;height:170px;background:transparent}</style>
+<script id="doma-3d7-js">(function(){function go(){var mv=document.getElementById('domaMascot3D');if(!mv||!window.domaB64Url||!window.__DOMA_B64||!window.__DOMA_B64.glb2){setTimeout(go,400);return;}
+mv.src=window.domaB64Url('glb2','model/gltf-binary');mv.removeAttribute('auto-rotate');
+try{mv.cameraOrbit='90deg 80deg auto';}catch(e){}
+var states=['welcome','thinking','listening','speaking','laughing','celebrating','working','thumbsup'];var i=0;
+var g=document.getElementById('domaIdentity');
+if(g&&!g.dataset.tap7){g.dataset.tap7='1';g.addEventListener('click',function(){i=(i+1)%states.length;document.body.dataset.domaPose=states[i];
+var tilt=[0,-8,8,0,-12,12,-5,5][i];try{mv.cameraOrbit=(90+tilt)+'deg 80deg auto';}catch(e){}});}
+}go();})();</script>
 </body>
 </html>

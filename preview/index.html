@@ -12972,5 +12972,7 @@ function go(){var e=els();if(!e.mv){setTimeout(go,400);return;}poseImg();show('w
 }go();})();</script>
 <script src="assets/b64/glb.js"></script><script src="assets/b64/thinking.js"></script><script src="assets/b64/listening.js"></script><script src="assets/b64/explaining.js"></script><script src="assets/b64/laugh-wave.js"></script><script src="assets/b64/celebrate.js"></script><script src="assets/b64/working.js"></script><script src="assets/b64/thumbs-up.js"></script>
 <script id="doma-b64-loader">window.domaB64Url=function(name,mime){var b=window.__DOMA_B64&&window.__DOMA_B64[name];if(!b)return null;var bin=atob(b),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([arr],{type:mime}));};</script>
+<style id="doma-char-anim">@keyframes domaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}#domaIdentity{animation:domaFloat 2.8s ease-in-out infinite}#domaPoseImg{transition:opacity .3s ease}</style>
+<script id="doma-char-anim-js">(function(){var t=0;setInterval(function(){var mv=document.getElementById('domaMascot3D');if(!mv||mv.style.visibility==='hidden')return;t+=0.12;var a=Math.sin(t)*18;try{mv.cameraOrbit=a+'deg 80deg auto';}catch(e){}},120);})();</script>
 </body>
 </html>

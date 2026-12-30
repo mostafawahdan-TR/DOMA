@@ -42,7 +42,7 @@ It creates a separate queue Issue and replies with its URL. It does **not** run 
 - No agent may write outside its assigned branch and allowlisted paths.
 - Validate command actor and syntax before enqueueing.
 - The client queue marks work `QUEUED` only after the injected dispatcher returns an explicit receipt; a failed or ambiguous request remains retryable. Interrupted `DISPATCHING` tasks are retried after reload. This is at-least-once delivery: every dispatch adapter must use the stable task `id` as an idempotency key to prevent duplicate GitHub Issues or agent runs.
-- Deduplicate repeated submissions in a later hardening pass before agent dispatch is enabled.
+- Atomic enqueue prevents duplicate task records across tabs, but cross-tab dispatch claiming/leases are NOT implemented. Two tabs may still attempt to dispatch the same pending record; add an atomic claim/lease with expiry and ownership before enabling real dispatch.
 - Test owner vs non-owner, Issue vs PR comment, valid vs malformed command, duplicate/retry behavior, GitHub API failure, and offline-to-online synchronization.
 - Do not label the system fully operational until real provider execution, branch patch delivery, automated tests, and owner review are demonstrated.
 

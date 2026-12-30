@@ -20,7 +20,6 @@ jobs:
     outputs:
       command: ${{ steps.route.outputs.command }}
       additional_context: ${{ steps.route.outputs.additional_context }}
-      issue_number: ${{ github.event.issue.number }}
     steps:
       - name: Route request
         id: route
@@ -30,25 +29,25 @@ jobs:
         with:
           script: |
             const request = process.env.REQUEST || "";
-            if (request.startsWith("@gemini-cli /approve ")) {
-              core.setOutput("command", "approve");
-              core.setOutput("additional_context", request.replace(/^@gemini-cli \/approve\s+/, "").trim());
+            if (request.startsWith("@gemini-cli /approve")) {
+              core.setFailed("Execution approvals are disabled. Gemini is currently read-only.");
             } else if (request.startsWith("@gemini-cli")) {
               core.setOutput("command", "invoke");
-              core.setOutput("additional_context", request.replace(/^@gemini-cli\s*/, "").trim());
+              core.setOutput("additional_context", request.replace(/^@gemini-cli\\s*/, "").trim());
             } else {
               core.setOutput("command", "ignore");
             }
 
       - name: Acknowledge
+        if: ${{ steps.route.outputs.command == 'invoke' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --repo "$REPOSITORY" \
-            --body "Gemini received the request. Track execution: $RUN_URL"
+            --body "Gemini received a read-only planning request. No repository files can be changed by this workflow. Track execution: $RUN_URL"
 
   invoke:
     needs: dispatch
@@ -57,19 +56,6 @@ jobs:
     permissions:
       contents: read
       issues: write
-    with:
-      additional_context: ${{ needs.dispatch.outputs.additional_context }}
-    secrets:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-
-  plan-execute:
-    needs: dispatch
-    if: ${{ needs.dispatch.outputs.command == 'approve' && vars.DOMA_GEMINI_EXECUTION_ENABLED == 'true' }}
-    uses: ./.github/workflows/gemini-plan-execute.yml
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
     with:
       additional_context: ${{ needs.dispatch.outputs.additional_context }}
     secrets:

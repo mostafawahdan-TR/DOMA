@@ -7,6 +7,9 @@ on:
         type: string
         description: Additional context from the authorized maintainer request
         required: false
+    secrets:
+      GEMINI_API_KEY:
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-plan-${{ github.event.issue.number }}
@@ -14,7 +17,6 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
   issues: write
   pull-requests: write
 

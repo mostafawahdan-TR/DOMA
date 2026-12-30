@@ -89,6 +89,24 @@ export function createIndexedDBTaskStore({
     delete(id) {
       return transact("readwrite", store => store.delete(id));
     },
+    claim(id, owner, at, leaseMs) {
+      return open().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction("tasks", "readwrite");
+        const store = tx.objectStore("tasks");
+        let claimed = false;
+        const request = store.get(id);
+        request.onsuccess = () => {
+          const task = request.result;
+          if (!task || task.state === TASK_STATES.QUEUED) return;
+          if (task.leaseOwner && Number(task.leaseUntil) > at) return;
+          store.put({ ...task, leaseOwner: owner, leaseUntil: at + leaseMs, updatedAt: at });
+          claimed = true;
+        };
+        tx.oncomplete = () => resolve(claimed);
+        tx.onerror = () => reject(tx.error || new Error("IndexedDB claim failed"));
+        tx.onabort = () => reject(tx.error || new Error("IndexedDB claim aborted"));
+      }));
+    },
   });
 }
 
@@ -106,6 +124,8 @@ export function createTaskQueue({
   if (typeof dispatch !== "function") throw new TypeError("A dispatch adapter is required");
 
   let syncPromise = null;
+  const workerId = makeId();
+  const leaseMs = 30_000;
 
   async function enqueue(input) {
     const valid = assertTaskInput(input);
@@ -147,7 +167,16 @@ export function createTaskQueue({
 
       for (const task of tasks) {
         if (!isOnline()) break;
-        const sending = { ...task, state: TASK_STATES.DISPATCHING, updatedAt: now(), lastError: null };
+        // IndexedDB readwrite transactions serialize claims across tabs. A live
+        // lease prevents another tab from dispatching this task concurrently.
+        if (typeof store.claim !== "function") {
+          throw new Error("Task store must implement atomic claim(id, owner, now, leaseMs)");
+        }
+        const claimed = await store.claim(task.id, workerId, now(), leaseMs);
+        if (!claimed) continue;
+        const current = await store.get(task.id);
+        if (!current || current.leaseOwner !== workerId) continue;
+        const sending = { ...current, state: TASK_STATES.DISPATCHING, updatedAt: now(), lastError: null };
         await store.put(sending);
         try {
           // A previous page/session may have stopped after dispatch began but before
@@ -157,23 +186,29 @@ export function createTaskQueue({
           if (!result || result.accepted !== true || !result.receipt) {
             throw new Error("Dispatch adapter did not return an acknowledged receipt");
           }
-          await store.put({
+          const queued = {
             ...sending,
             state: TASK_STATES.QUEUED,
             updatedAt: now(),
             attempts: sending.attempts + 1,
             receipt: result.receipt,
             lastError: null,
-          });
+          };
+          delete queued.leaseOwner;
+          delete queued.leaseUntil;
+          await store.put(queued);
           processed += 1;
         } catch (error) {
-          await store.put({
+          const pending = {
             ...sending,
             state: TASK_STATES.LOCAL_PENDING,
             updatedAt: now(),
             attempts: sending.attempts + 1,
             lastError: String(error?.message || error).slice(0, 500),
-          });
+          };
+          delete pending.leaseOwner;
+          delete pending.leaseUntil;
+          await store.put(pending);
         }
       }
 

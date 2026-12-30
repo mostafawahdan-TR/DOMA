@@ -107,6 +107,23 @@ export function createIndexedDBTaskStore({
         tx.onabort = () => reject(tx.error || new Error("IndexedDB claim aborted"));
       }));
     },
+    renewClaim(id, owner, at, leaseMs) {
+      return open().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction("tasks", "readwrite");
+        const store = tx.objectStore("tasks");
+        let renewed = false;
+        const request = store.get(id);
+        request.onsuccess = () => {
+          const task = request.result;
+          if (!task || task.leaseOwner !== owner || task.state === TASK_STATES.QUEUED) return;
+          store.put({ ...task, leaseUntil: at + leaseMs, updatedAt: at });
+          renewed = true;
+        };
+        tx.oncomplete = () => resolve(renewed);
+        tx.onerror = () => reject(tx.error || new Error("IndexedDB lease renewal failed"));
+        tx.onabort = () => reject(tx.error || new Error("IndexedDB lease renewal aborted"));
+      }));
+    },
   });
 }
 
@@ -116,6 +133,7 @@ export function createTaskQueue({
   isOnline = () => globalThis.navigator?.onLine !== false,
   now = () => Date.now(),
   makeId = () => globalThis.crypto?.randomUUID?.() || `task-${now()}-${Math.random().toString(16).slice(2)}`,
+  leaseMs = 30_000,
 } = {}) {
   if (!store || typeof store.get !== "function" || typeof store.getAll !== "function" ||
       typeof store.add !== "function" || typeof store.put !== "function") {
@@ -125,7 +143,7 @@ export function createTaskQueue({
 
   let syncPromise = null;
   const workerId = makeId();
-  const leaseMs = 30_000;
+  if (!Number.isFinite(leaseMs) || leaseMs < 3) throw new RangeError("leaseMs must be at least 3 ms");
 
   async function enqueue(input) {
     const valid = assertTaskInput(input);
@@ -178,11 +196,21 @@ export function createTaskQueue({
         if (!current || current.leaseOwner !== workerId) continue;
         const sending = { ...current, state: TASK_STATES.DISPATCHING, updatedAt: now(), lastError: null };
         await store.put(sending);
+        let heartbeat;
+        let leaseLost = false;
+        if (typeof store.renewClaim === "function") {
+          heartbeat = setInterval(() => {
+            void store.renewClaim(task.id, workerId, now(), leaseMs)
+              .then(renewed => { if (!renewed) leaseLost = true; })
+              .catch(() => { leaseLost = true; });
+          }, Math.max(1, Math.floor(leaseMs / 3)));
+        }
         try {
           // A previous page/session may have stopped after dispatch began but before
           // its receipt was persisted. Retrying is at-least-once, so adapters MUST
           // use the stable task.id as their idempotency key.
           const result = await dispatch(sending);
+          if (leaseLost) throw new Error("Dispatch lease was lost before acknowledgement");
           if (!result || result.accepted !== true || !result.receipt) {
             throw new Error("Dispatch adapter did not return an acknowledged receipt");
           }
@@ -209,6 +237,8 @@ export function createTaskQueue({
           delete pending.leaseOwner;
           delete pending.leaseUntil;
           await store.put(pending);
+        } finally {
+          if (heartbeat) clearInterval(heartbeat);
         }
       }
 

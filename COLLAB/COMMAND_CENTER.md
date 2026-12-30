@@ -1,0 +1,50 @@
+# DOMA Command Center — GitHub-first design
+
+Status: **Phase 1 implementation proposal**  
+Repository baseline: `b1359746b371b0eb06aa3db916b9a67d39211583`  
+Implementation branch: `orchestration/doma-command-center-v1`
+
+## Owner-selected operating mode
+
+- GitHub is the only control plane in Phase 1. No separate hosting, Gmail dependency, paid service, or new database is required.
+- Online: GitHub Issues hold task requests; GitHub Actions validates and queues them; dedicated agent runners may later claim tasks and work only on their assigned branches.
+- Offline: DOMA's local-only capabilities remain available. Cloud-agent commands must be held in a local durable queue and must not be reported as dispatched until connectivity returns and GitHub acknowledges intake.
+- A queued task is not an executing task. Status must distinguish `LOCAL_PENDING`, `QUEUED`, `CLAIMED`, `IN_PROGRESS`, `SUBMITTED`, `TESTED`, and `OWNER_APPROVED`.
+
+## Phase 1 — controlled task intake
+
+The companion workflow `.github/workflows/doma-command-center.yml` accepts only an owner-authored comment on a regular GitHub Issue using:
+
+```text
+/doma-task gemini VIDEO-001
+/doma-task juno IMAGE-001
+/doma-task chatgpt AUDIO-001
+```
+
+It creates a separate queue Issue and replies with its URL. It does **not** run an AI model, change source files, grant write access to agents, merge, or deploy. This is intentionally an intake/queue slice, not a claim that agent execution is active.
+
+## Phase 2 — agent dispatch (not enabled in this change)
+
+- Add one isolated runner per agent, with a fixed allowlist of agent, task type, and target branch.
+- Gemini must be integrated using a scoped GitHub App/token or trusted apply service; never expose a broad repository write token to model-generated shell commands.
+- Juno must use its actual supported execution interface; a task assignment file alone is not a connected agent.
+- ChatGPT in this conversation is not a background GitHub Actions process. Autonomous execution requires a separately configured OpenAI API agent and owner-approved credentials/budget.
+- Agent output is a patch/commit on the assigned branch and a Draft PR. No auto-merge or production deploy.
+
+## Phase 3 — offline local queue (not implemented in this change)
+
+The DOMA client will persist cloud-bound task envelopes locally, with a stable task ID, creation time, requested agent, payload, and state. On reconnection it will submit pending envelopes to GitHub, retry idempotently, and only mark an item `QUEUED` after GitHub returns an acknowledged queue Issue URL/number. Local-only app functionality remains usable without network. Cloud agents cannot execute offline.
+
+## Security and acceptance gates
+
+- No secrets in source, Issues, comments, logs, or client storage.
+- No changes to `main`, Production, database/RLS/Auth, payments, or paid services.
+- No agent may write outside its assigned branch and allowlisted paths.
+- Validate command actor and syntax before enqueueing.
+- Deduplicate repeated submissions in a later hardening pass before agent dispatch is enabled.
+- Test owner vs non-owner, Issue vs PR comment, valid vs malformed command, duplicate/retry behavior, GitHub API failure, and offline-to-online synchronization.
+- Do not label the system fully operational until real provider execution, branch patch delivery, automated tests, and owner review are demonstrated.
+
+## Current limitation
+
+This PR provides only the first GitHub intake/queue mechanism. It does not activate Gemini/Juno/ChatGPT execution and does not yet implement the DOMA browser-side offline queue. Those are explicit next milestones, not hidden assumptions.

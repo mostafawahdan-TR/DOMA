@@ -1,0 +1,72 @@
+name: DOMA Gemini Queue Planner
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  plan:
+    if: >-
+      startsWith(github.event.issue.title, '[DOMA QUEUE]') &&
+      contains(github.event.issue.body, '- Requested agent: gemini')
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - name: Report missing owner-configured credential
+        if: env.GEMINI_API_KEY == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPOSITORY" \
+            --body "Gemini task received but not executed: GEMINI_API_KEY Actions secret is not configured. No files were changed."
+      - name: Checkout read-only task context
+        if: env.GEMINI_API_KEY != ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare bounded task context
+        if: env.GEMINI_API_KEY != ''
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir -p .gemini
+          jq -n \
+            --arg number "$ISSUE_NUMBER" \
+            --arg title "$ISSUE_TITLE" \
+            --arg body "$ISSUE_BODY" \
+            --arg repo "$REPOSITORY" \
+            '{issue_number:$number, title:$title, body:$body, repository:$repo}' > .gemini/queue-context.json
+      - name: Run Gemini in read-only planning mode
+        if: env.GEMINI_API_KEY != ''
+        uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          workflow_name: doma-gemini-queue-plan
+          github_issue_number: ${{ github.event.issue.number }}
+          settings: |
+            {
+              "model": { "maxSessionTurns": 12 },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server:v0.27.0"],
+                  "includeTools": ["add_issue_comment", "issue_read", "list_issues", "search_issues", "pull_request_read", "list_pull_requests", "search_pull_requests", "get_commit", "get_file_contents", "list_commits", "search_code"],
+                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+                }
+              },
+              "tools": { "core": [] }
+            }
+          prompt: /gemini-command-center-plan

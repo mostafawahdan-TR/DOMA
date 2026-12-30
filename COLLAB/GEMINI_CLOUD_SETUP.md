@@ -4,7 +4,7 @@ Status: setup branch prepared; planning activation requires the owner-provided G
 
 ## What this enables
 
-The official Google action `google-github-actions/run-gemini-cli@v0` runs Gemini CLI on a GitHub-hosted runner. Authorized maintainers can mention `@gemini-cli` in a DOMA Issue or Pull Request. Gemini first posts a plan; a maintainer must explicitly approve that exact plan before the execution workflow receives write permissions.
+The official Google action `google-github-actions/run-gemini-cli` runs Gemini CLI on a GitHub-hosted runner. This setup accepts commands only on DOMA Issue #2 (VIDEO-001), not on pull requests or other issues. Gemini first posts a read-only plan. Code execution is disabled by default and must remain disabled until a hard branch-level write guard is implemented and tested.
 
 ## Owner setup required
 
@@ -19,11 +19,10 @@ The official Google action `google-github-actions/run-gemini-cli@v0` runs Gemini
 
 ## How to use after activation
 
-1. Open a DOMA Issue or Pull Request.
-2. On Issue #2 only, comment: `@gemini-cli Prepare a plan for VIDEO-001: [specific task]`
-3. Review Gemini's plan and exact file paths.
-4. Approve only that plan by replying: `@gemini-cli /approve [exact plan comment URL or ID]`
-5. Gemini may then update only the existing `work/video-gemini` branch and open a PR for review. It must not merge or deploy.
+1. Open DOMA Issue #2: https://github.com/mostafawahdan-TR/DOMA/issues/2.
+2. After the PR is merged and `GEMINI_API_KEY` is configured, comment: `@gemini-cli Prepare a plan for VIDEO-001: [specific task]`.
+3. Review Gemini's read-only plan and exact file paths.
+4. Do not approve code execution yet. The execution job is deliberately gated off until branch-level write enforcement is implemented and tested.
 
 ## Safety boundaries
 
@@ -34,7 +33,7 @@ The official Google action `google-github-actions/run-gemini-cli@v0` runs Gemini
 
 - The workflow is restricted to comments from repository OWNER, MEMBER, or COLLABORATOR accounts.
 - Planning is read-only.
-- Execution is a separate approval-gated workflow.
+- A separate execution workflow exists, but is disabled by default.
 - The execution workflow checks that the existing `work/video-gemini` branch exists and its prompt constrains work to VIDEO-001 and that branch. However, the GitHub MCP write token still has repository-level `contents: write`; this is not a hard branch-level permission boundary. Keep execution disabled until a write-path guard is implemented and tested.
 - No direct merge or deployment is permitted.
 - The API key is stored only as a GitHub Actions secret.

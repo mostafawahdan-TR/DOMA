@@ -71,3 +71,36 @@ test("invalid agents, IDs, and oversized payloads are rejected", async () => {
   await assert.rejects(queue.enqueue({ agent: "juno", taskId: "bad" }), /Invalid task ID/);
   await assert.rejects(queue.enqueue({ agent: "juno", taskId: "IMAGE-002", payload: { data: "x".repeat(70000) } }), /64 KiB/);
 });
+
+
+test("interrupted DISPATCHING tasks are recovered with the stable idempotency key", async () => {
+  const store = memoryStore();
+  const interrupted = {
+    id: "juno:IMAGE-099",
+    agent: "juno",
+    taskId: "IMAGE-099",
+    payload: { request: "resume after reload" },
+    state: TASK_STATES.DISPATCHING,
+    createdAt: 100,
+    updatedAt: 101,
+    attempts: 0,
+    receipt: null,
+    lastError: null,
+  };
+  await store.put(interrupted);
+
+  let dispatchedId = null;
+  const queue = createTaskQueue({
+    store,
+    isOnline: () => true,
+    dispatch: async task => {
+      dispatchedId = task.id;
+      return { accepted: true, receipt: { issue: 789, idempotencyKey: task.id } };
+    },
+  });
+
+  const result = await queue.syncPending();
+  assert.deepEqual(result, { status: "synced", processed: 1, remaining: 0 });
+  assert.equal(dispatchedId, "juno:IMAGE-099");
+  assert.equal((await queue.list())[0].state, TASK_STATES.QUEUED);
+});

@@ -80,6 +80,9 @@ export function createIndexedDBTaskStore({
     getAll() {
       return transact("readonly", store => store.getAll());
     },
+    add(task) {
+      return transact("readwrite", store => store.add(task));
+    },
     put(task) {
       return transact("readwrite", store => store.put(task));
     },
@@ -96,8 +99,9 @@ export function createTaskQueue({
   now = () => Date.now(),
   makeId = () => globalThis.crypto?.randomUUID?.() || `task-${now()}-${Math.random().toString(16).slice(2)}`,
 } = {}) {
-  if (!store || typeof store.getAll !== "function" || typeof store.put !== "function") {
-    throw new TypeError("A persistent task store is required");
+  if (!store || typeof store.get !== "function" || typeof store.getAll !== "function" ||
+      typeof store.add !== "function" || typeof store.put !== "function") {
+    throw new TypeError("A persistent task store with atomic add/get operations is required");
   }
   if (typeof dispatch !== "function") throw new TypeError("A dispatch adapter is required");
 
@@ -106,7 +110,7 @@ export function createTaskQueue({
   async function enqueue(input) {
     const valid = assertTaskInput(input);
     const id = `${valid.agent}:${valid.taskId}`;
-    const existing = await store.get?.(id);
+    const existing = await store.get(id);
     if (existing) return existing;
 
     const task = {
@@ -119,8 +123,16 @@ export function createTaskQueue({
       receipt: null,
       lastError: null,
     };
-    await store.put(task);
-    return task;
+    try {
+      // The object-store primary key makes this insert atomic across tabs.
+      // A concurrent enqueue with the same stable ID wins exactly once.
+      await store.add(task);
+      return task;
+    } catch (error) {
+      const raced = await store.get(id);
+      if (raced) return raced;
+      throw error;
+    }
   }
 
   async function syncPending() {

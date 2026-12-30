@@ -130,7 +130,7 @@ export function createTaskQueue({
 
       let processed = 0;
       const tasks = (await store.getAll())
-        .filter(task => task.state === TASK_STATES.LOCAL_PENDING)
+        .filter(task => task.state === TASK_STATES.LOCAL_PENDING || task.state === TASK_STATES.DISPATCHING)
         .sort((a, b) => a.createdAt - b.createdAt);
 
       for (const task of tasks) {
@@ -138,6 +138,9 @@ export function createTaskQueue({
         const sending = { ...task, state: TASK_STATES.DISPATCHING, updatedAt: now(), lastError: null };
         await store.put(sending);
         try {
+          // A previous page/session may have stopped after dispatch began but before
+          // its receipt was persisted. Retrying is at-least-once, so adapters MUST
+          // use the stable task.id as their idempotency key.
           const result = await dispatch(sending);
           if (!result || result.accepted !== true || !result.receipt) {
             throw new Error("Dispatch adapter did not return an acknowledged receipt");

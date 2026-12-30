@@ -23,6 +23,12 @@ function memoryStore() {
       data.set(id, { ...task, leaseOwner: owner, leaseUntil: at + leaseMs, updatedAt: at });
       return true;
     },
+    async renewClaim(id, owner, at, leaseMs) {
+      const task = data.get(id);
+      if (!task || task.leaseOwner !== owner || task.state === TASK_STATES.QUEUED) return false;
+      data.set(id, { ...task, leaseUntil: at + leaseMs, updatedAt: at });
+      return true;
+    },
     async delete(id) { data.delete(id); },
   };
 }
@@ -180,4 +186,28 @@ test("expired dispatch leases can be reclaimed after a worker stops", async () =
   const recovered = (await queue.list())[0];
   assert.equal(recovered.state, TASK_STATES.QUEUED);
   assert.equal("leaseOwner" in recovered, false);
+});
+
+
+test("active dispatch renews its lease while a slow provider is running", async () => {
+  const store = memoryStore();
+  let releaseDispatch;
+  let calls = 0;
+  const waiting = new Promise(resolve => { releaseDispatch = resolve; });
+  const dispatch = async task => {
+    calls += 1;
+    await waiting;
+    return { accepted: true, receipt: { id: task.id } };
+  };
+  const first = createTaskQueue({ store, isOnline: () => true, dispatch, leaseMs: 30, makeId: () => "slow-worker" });
+  const second = createTaskQueue({ store, isOnline: () => true, dispatch: async () => { calls += 1; return { accepted: true, receipt: {} }; }, leaseMs: 30, makeId: () => "other-worker" });
+  await first.enqueue({ agent: "juno", taskId: "IMAGE-005", payload: {} });
+  const firstSync = first.syncPending();
+  await new Promise(resolve => setTimeout(resolve, 75));
+  const secondResult = await second.syncPending();
+  assert.equal(calls, 1);
+  assert.deepEqual(secondResult, { status: "pending", processed: 0, remaining: 1 });
+  releaseDispatch();
+  assert.deepEqual(await firstSync, { status: "synced", processed: 1, remaining: 0 });
+  assert.equal(calls, 1);
 });

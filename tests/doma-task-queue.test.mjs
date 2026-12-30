@@ -7,6 +7,14 @@ function memoryStore() {
   return {
     async get(id) { return data.get(id) || null; },
     async getAll() { return [...data.values()]; },
+    async add(task) {
+      if (data.has(task.id)) {
+        const error = new Error("Duplicate task key");
+        error.name = "ConstraintError";
+        throw error;
+      }
+      data.set(task.id, structuredClone(task));
+    },
     async put(task) { data.set(task.id, structuredClone(task)); },
     async delete(id) { data.delete(id); },
   };
@@ -103,4 +111,16 @@ test("interrupted DISPATCHING tasks are recovered with the stable idempotency ke
   assert.deepEqual(result, { status: "synced", processed: 1, remaining: 0 });
   assert.equal(dispatchedId, "juno:IMAGE-099");
   assert.equal((await queue.list())[0].state, TASK_STATES.QUEUED);
+});
+
+test("concurrent duplicate enqueues create one stable task record", async () => {
+  const store = memoryStore();
+  const queue = createTaskQueue({ store, isOnline: () => false, dispatch: async () => ({}) });
+  const [first, second] = await Promise.all([
+    queue.enqueue({ agent: "juno", taskId: "IMAGE-003", payload: { v: 1 } }),
+    queue.enqueue({ agent: "juno", taskId: "IMAGE-003", payload: { v: 2 } }),
+  ]);
+  assert.equal(first.id, "juno:IMAGE-003");
+  assert.equal(second.id, "juno:IMAGE-003");
+  assert.equal((await queue.list()).length, 1);
 });

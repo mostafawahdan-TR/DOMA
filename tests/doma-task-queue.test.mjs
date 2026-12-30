@@ -16,6 +16,13 @@ function memoryStore() {
       data.set(task.id, structuredClone(task));
     },
     async put(task) { data.set(task.id, structuredClone(task)); },
+    async claim(id, owner, at, leaseMs) {
+      const task = data.get(id);
+      if (!task || task.state === TASK_STATES.QUEUED) return false;
+      if (task.leaseOwner && Number(task.leaseUntil) > at) return false;
+      data.set(id, { ...task, leaseOwner: owner, leaseUntil: at + leaseMs, updatedAt: at });
+      return true;
+    },
     async delete(id) { data.delete(id); },
   };
 }
@@ -123,4 +130,54 @@ test("concurrent duplicate enqueues create one stable task record", async () => 
   assert.equal(first.id, "juno:IMAGE-003");
   assert.equal(second.id, "juno:IMAGE-003");
   assert.equal((await queue.list()).length, 1);
+});
+
+
+test("two queue instances cannot dispatch the same task while a lease is active", async () => {
+  const store = memoryStore();
+  let releaseDispatch;
+  let calls = 0;
+  const waiting = new Promise(resolve => { releaseDispatch = resolve; });
+  const dispatch = async task => {
+    calls += 1;
+    await waiting;
+    return { accepted: true, receipt: { taskId: task.taskId } };
+  };
+  let clock = 1000;
+  const options = { store, isOnline: () => true, now: () => clock, dispatch };
+  const first = createTaskQueue({ ...options, makeId: () => "worker-a" });
+  const second = createTaskQueue({ ...options, makeId: () => "worker-b" });
+  await first.enqueue({ agent: "juno", taskId: "IMAGE-004", payload: {} });
+
+  const firstSync = first.syncPending();
+  await Promise.resolve();
+  const secondResult = await second.syncPending();
+  assert.equal(calls, 1);
+  assert.deepEqual(secondResult, { status: "pending", processed: 0, remaining: 1 });
+
+  releaseDispatch();
+  assert.deepEqual(await firstSync, { status: "synced", processed: 1, remaining: 0 });
+  assert.equal(calls, 1);
+});
+
+test("expired dispatch leases can be reclaimed after a worker stops", async () => {
+  const store = memoryStore();
+  let clock = 5000;
+  const queue = createTaskQueue({
+    store,
+    isOnline: () => true,
+    now: () => clock,
+    makeId: () => "worker-recovery",
+    dispatch: async task => ({ accepted: true, receipt: { id: task.id } }),
+  });
+  await queue.enqueue({ agent: "gemini", taskId: "VIDEO-002", payload: {} });
+  const task = (await queue.list())[0];
+  await store.put({ ...task, state: TASK_STATES.DISPATCHING, leaseOwner: "dead-worker", leaseUntil: 6000 });
+  assert.equal((await queue.syncPending()).status, "pending");
+
+  clock = 7001;
+  assert.equal((await queue.syncPending()).status, "synced");
+  const recovered = (await queue.list())[0];
+  assert.equal(recovered.state, TASK_STATES.QUEUED);
+  assert.equal("leaseOwner" in recovered, false);
 });

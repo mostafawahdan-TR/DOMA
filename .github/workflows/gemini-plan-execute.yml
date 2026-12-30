@@ -29,6 +29,63 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.repository.default_branch }}
 
+      - name: Verify exact approved Gemini plan
+        uses: actions/github-script@v7
+        env:
+          PLAN_REFERENCE: ${{ inputs.additional_context }}
+        with:
+          script: |
+            const ref = (process.env.PLAN_REFERENCE || "").trim();
+            const match = ref.match(/(?:issuecomment-)?(\d+)\/?$/);
+            if (!match) {
+              core.setFailed("Approval must reference the exact plan comment URL or numeric comment ID.");
+              return;
+            }
+            const planId = Number(match[1]);
+            const { owner, repo } = context.repo;
+            const approvalId = context.payload.comment?.id;
+            if (!approvalId) {
+              core.setFailed("Approval comment context is missing.");
+              return;
+            }
+            const [{ data: plan }, { data: approval }] = await Promise.all([
+              github.rest.issues.getComment({ owner, repo, comment_id: planId }),
+              github.rest.issues.getComment({ owner, repo, comment_id: approvalId })
+            ]);
+            const approvalTime = new Date(approval.created_at).getTime();
+            const planTime = new Date(plan.created_at).getTime();
+            const planUpdated = new Date(plan.updated_at).getTime();
+            if (plan.user?.login !== "github-actions[bot]" ||
+                plan.user?.type !== "Bot" ||
+                !plan.body?.includes("## DOMA VIDEO-001 PLAN") ||
+                !plan.body?.includes("No files have been changed") ||
+                plan.issue_url !== approval.issue_url ||
+                !Number.isFinite(approvalTime) ||
+                !(planTime < approvalTime) ||
+                !(planUpdated <= approvalTime)) {
+              core.setFailed("The referenced plan is not a valid, unchanged Gemini plan comment for this Issue/PR, or it was edited after approval.");
+              return;
+            }
+            const fs = require("fs");
+            fs.mkdirSync(".gemini", { recursive: true });
+            fs.writeFileSync(".gemini/approved_plan.json", JSON.stringify({
+              verified: true,
+              plan: {
+                id: plan.id,
+                url: plan.html_url,
+                author: plan.user.login,
+                created_at: plan.created_at,
+                body: plan.body,
+                issue_url: plan.issue_url
+              },
+              approval: {
+                id: approval.id,
+                author: approval.user?.login,
+                created_at: approval.created_at
+              }
+            }, null, 2));
+            core.info("Verified exact, unchanged plan comment and maintainer approval.");
+
       - name: Prepare routing context
         env:
           EVENT_NAME: ${{ github.event_name }}

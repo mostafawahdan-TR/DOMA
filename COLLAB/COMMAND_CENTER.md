@@ -31,9 +31,9 @@ It creates a separate queue Issue and replies with its URL. It does **not** run 
 - ChatGPT in this conversation is not a background GitHub Actions process. Autonomous execution requires a separately configured OpenAI API agent and owner-approved credentials/budget.
 - Agent output is a patch/commit on the assigned branch and a Draft PR. No auto-merge or production deploy.
 
-## Phase 3 — offline local queue (not implemented in this change)
+## Phase 3 — offline local queue core (implemented; app integration pending)
 
-The DOMA client will persist cloud-bound task envelopes locally, with a stable task ID, creation time, requested agent, payload, and state. On reconnection it will submit pending envelopes to GitHub, retry idempotently, and only mark an item `QUEUED` after GitHub returns an acknowledged queue Issue URL/number. Local-only app functionality remains usable without network. Cloud agents cannot execute offline.
+`preview/doma-task-queue.js` now provides an IndexedDB-backed queue core, stable agent/task IDs, duplicate protection, payload size limits, retry handling, and an online event hook. Five Node tests cover offline persistence, acknowledged dispatch, retry, duplicate IDs, and invalid/oversized input. The dispatch adapter is deliberately injected: the browser must not contain a GitHub token. The DOMA UI is not wired to this module yet, and an authenticated GitHub intake bridge is still required before automatic cloud sync can be enabled. Local-only app functionality remains usable without network. Cloud agents cannot execute offline.
 
 ## Security and acceptance gates
 
@@ -41,10 +41,11 @@ The DOMA client will persist cloud-bound task envelopes locally, with a stable t
 - No changes to `main`, Production, database/RLS/Auth, payments, or paid services.
 - No agent may write outside its assigned branch and allowlisted paths.
 - Validate command actor and syntax before enqueueing.
+- The client queue marks work `QUEUED` only after the injected dispatcher returns an explicit receipt; a failed or ambiguous request remains retryable.
 - Deduplicate repeated submissions in a later hardening pass before agent dispatch is enabled.
 - Test owner vs non-owner, Issue vs PR comment, valid vs malformed command, duplicate/retry behavior, GitHub API failure, and offline-to-online synchronization.
 - Do not label the system fully operational until real provider execution, branch patch delivery, automated tests, and owner review are demonstrated.
 
 ## Current limitation
 
-This PR provides only the first GitHub intake/queue mechanism. It does not activate Gemini/Juno/ChatGPT execution and does not yet implement the DOMA browser-side offline queue. Those are explicit next milestones, not hidden assumptions.
+This PR now contains the first GitHub intake workflow and a tested, standalone IndexedDB queue core. It still does not activate Gemini/Juno/ChatGPT execution, wire the queue into the DOMA UI, or provide a credential-safe authenticated browser-to-GitHub bridge. Those are explicit next milestones, not hidden assumptions.

@@ -1,14 +1,16 @@
-# Workstreams A-J
+# Workstreams A–J
 
-- A_AI_CORE: AI & Assistant Core
-- B_VOICE: Voice
-- C_IMAGES: Images
-- D_VIDEO: Video
-- E_DOCUMENTS: Documents & Files
-- F_PROGRAMMING: Programming & Creation
-- G_RESEARCH: Research & Knowledge
-- H_MAPS: Maps & Location
-- I_ACCOUNTS_DATA: Accounts, Memory & Data
-- J_OWNER_ADMIN: Owner Administration & Operations
+These are strategic planning buckets from the existing DOMA master-plan context. They are not yet mapped to individual CAP IDs because the authoritative 279-item list has not been imported.
 
-These groupings are strategic. The exact mapping of numbered capabilities is pending source import.
+- A — AI & Assistant Core: conversation, reasoning integration, routing and tool use.
+- B — Voice: speech input/output, transcription, audio interaction and related accessibility.
+- C — Images: image understanding, generation, retrieval and editing.
+- D — Video: video understanding, creation, processing and delivery.
+- E — Documents & Files: upload, extraction, conversion, generation and file workflows.
+- F — Programming & Creation: code assistance, project generation, previews and developer workflows.
+- G — Research & Knowledge: web research, sources, retrieval, citations and knowledge workflows.
+- H — Maps & Location: geographic context, maps, places and location-aware workflows.
+- I — Accounts, Memory & Data: identity, preferences, memory, sync, privacy and data controls.
+- J — Owner Administration & Operations: owner controls, governance, monitoring and administration.
+
+Do not assign a capability to a workstream based on its numeric ID. Map from the original item wording and record rationale.

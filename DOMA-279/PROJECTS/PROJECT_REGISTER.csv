@@ -1,0 +1,2 @@
+project_id,title,status,priority,capability_ids,dependencies,owner,branch,evidence,blockers
+PRJ-000,Foundation and source reconciliation,IN_PROGRESS,P0,"CAP-001..CAP-279",,Owner + engineering review,foundation/doma-279-blueprint,DOMA-279 scaffold and governance docs,"Authoritative 279-item source list not imported"

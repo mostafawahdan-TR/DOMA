@@ -121,7 +121,6 @@ jobs:
                     "pull_request_read",
                     "list_pull_requests",
                     "search_pull_requests",
-                    "create_branch",
                     "create_or_update_file",
                     "get_commit",
                     "get_file_contents",

@@ -75,12 +75,12 @@ const attachmentStart = html.indexOf('function buildAttachmentContext');
 const attachmentEnd = html.indexOf('\nfunction extractDocText', attachmentStart);
 const attachmentFn = html.slice(attachmentStart, attachmentEnd);
 check('uploaded document text is escaped before JSON serialization',
-  /JSON\.stringify\\(escapeUntrustedDelimiters\\(c\\.content\\)\\)/.test(attachmentFn));
+  /JSON\.stringify\(escapeUntrustedDelimiters\(c\.content\)\)/.test(attachmentFn));
 const contextStart = html.indexOf('function contextMessages');
 const contextEnd = html.indexOf('\n}', contextStart) + 2;
 const contextFn = html.slice(contextStart, contextEnd);
 check('conversation history roles pass through safeConversationRole',
-  /safeConversationRole\(m\\.role\\)/.test(contextFn));
+  /safeConversationRole\(m\.role\)/.test(contextFn));
 
 console.log('security-prompt-injection:', pass, 'PASS /', fail, 'FAIL');
 process.exit(fail ? 1 : 0);

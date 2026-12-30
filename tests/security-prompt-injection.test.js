@@ -82,5 +82,11 @@ const contextFn = html.slice(contextStart, contextEnd);
 check('conversation history roles pass through safeConversationRole',
   /safeConversationRole\(m\.role\)/.test(contextFn));
 
+check('main search snippets are inside the untrusted wrapper',
+  html.includes('untrustedWrap("search-results-and-inspected-pages",sources.map'));
+check('secondary search snippets are inside the untrusted wrapper',
+  html.includes('untrustedWrap("search-snippets",sources.map'));
+check('placeholder-only search wrapper removed',
+  !html.includes('untrustedWrap("search-snippets","(snippets above are external data'));
 console.log('security-prompt-injection:', pass, 'PASS /', fail, 'FAIL');
 process.exit(fail ? 1 : 0);

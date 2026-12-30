@@ -7,6 +7,9 @@ on:
         type: string
         description: Link or ID of the exact Gemini plan comment approved by the maintainer
         required: true
+    secrets:
+      GEMINI_API_KEY:
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-execute-${{ github.event.issue.number }}
@@ -14,7 +17,6 @@ concurrency:
 
 permissions:
   contents: write
-  id-token: write
   issues: write
   pull-requests: write
 
@@ -35,6 +37,19 @@ jobs:
           PLAN_REFERENCE: ${{ inputs.additional_context }}
         with:
           script: |
+            if (context.issue.number !== 2 || context.payload.issue?.pull_request) {
+              core.setFailed("Gemini execution is restricted to DOMA Issue #2 (VIDEO-001).");
+              return;
+            }
+            const { data: targetBranch } = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch: "work/video-gemini"
+            });
+            if (!targetBranch?.name) {
+              core.setFailed("The pre-existing work/video-gemini branch is required; no alternate branch will be created.");
+              return;
+            }
             const ref = (process.env.PLAN_REFERENCE || "").trim();
             const match = ref.match(/(?:issuecomment-)?(\d+)\/?$/);
             if (!match) {

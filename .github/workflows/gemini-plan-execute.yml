@@ -1,0 +1,79 @@
+name: Gemini Cloud Assistant - Execute Approved Plan
+
+on:
+  workflow_call:
+    inputs:
+      additional_context:
+        type: string
+        description: Link or ID of the exact Gemini plan comment approved by the maintainer
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-execute-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  id-token: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  execute:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Prepare routing context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir -p .gemini
+          jq -n \
+            --arg event "$EVENT_NAME" \
+            --arg number "$ISSUE_NUMBER" \
+            --arg repo "$REPOSITORY" \
+            '{event_name:$event, issue_number:$number, repository:$repo}' > .gemini/context.json
+
+      - name: Run Gemini CLI (approved plan only)
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          workflow_name: gemini-plan-execute
+          github_issue_number: ${{ github.event.issue.number }}
+          settings: |
+            {
+              "model": { "maxSessionTurns": 25 },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server:v0.27.0"],
+                  "includeTools": [
+                    "add_issue_comment",
+                    "create_pull_request",
+                    "pull_request_read",
+                    "list_pull_requests",
+                    "search_pull_requests",
+                    "create_branch",
+                    "create_or_update_file",
+                    "get_commit",
+                    "get_file_contents",
+                    "list_commits",
+                    "search_code"
+                  ],
+                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+                }
+              },
+              "tools": { "core": [] }
+            }
+          prompt: /gemini-plan-execute

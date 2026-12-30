@@ -1,0 +1,79 @@
+name: Gemini Cloud Assistant - Plan
+
+on:
+  workflow_call:
+    inputs:
+      additional_context:
+        type: string
+        description: Additional context from the authorized maintainer request
+        required: false
+
+concurrency:
+  group: ${{ github.workflow }}-plan-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+          ADDITIONAL_CONTEXT: ${{ inputs.additional_context }}
+        run: |
+          mkdir -p .gemini
+          jq -n \
+            --arg event "$EVENT_NAME" \
+            --arg number "$ISSUE_NUMBER" \
+            --arg repo "$REPOSITORY" \
+            --arg context "$ADDITIONAL_CONTEXT" \
+            '{event_name:$event, issue_number:$number, repository:$repo, additional_context:$context}' > .gemini/context.json
+
+      - name: Run Gemini CLI (plan only)
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          workflow_name: gemini-invoke
+          github_issue_number: ${{ github.event.issue.number }}
+          settings: |
+            {
+              "model": { "maxSessionTurns": 20 },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server:v0.27.0"],
+                  "includeTools": [
+                    "add_issue_comment",
+                    "issue_read",
+                    "list_issues",
+                    "search_issues",
+                    "pull_request_read",
+                    "list_pull_requests",
+                    "search_pull_requests",
+                    "get_commit",
+                    "get_file_contents",
+                    "list_commits",
+                    "search_code"
+                  ],
+                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+                }
+              },
+              "tools": { "core": [] }
+            }
+          prompt: /gemini-invoke

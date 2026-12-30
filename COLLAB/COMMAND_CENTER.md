@@ -33,7 +33,7 @@ It creates a separate queue Issue and replies with its URL. It does **not** run 
 
 ## Phase 3 — offline local queue core (implemented; app integration pending)
 
-`preview/doma-task-queue.js` now provides an IndexedDB-backed queue core, stable agent/task IDs, duplicate protection, payload size limits, retry handling, and an online event hook. Five Node tests cover offline persistence, acknowledged dispatch, retry, duplicate IDs, and invalid/oversized input. The dispatch adapter is deliberately injected: the browser must not contain a GitHub token. The DOMA UI is not wired to this module yet, and an authenticated GitHub intake bridge is still required before automatic cloud sync can be enabled. Local-only app functionality remains usable without network. Cloud agents cannot execute offline.
+`preview/doma-task-queue.js` provides an IndexedDB-backed queue core, stable agent/task IDs, payload size limits, retry handling, and an online event hook. Enqueue uses the IndexedDB primary key's atomic `add` operation so concurrent tabs cannot create duplicate records for the same stable task ID; the store adapter contract therefore requires `get`, `add`, `getAll`, and `put`. Seven Node tests cover offline persistence, acknowledged dispatch, retry, duplicate IDs (including concurrent enqueue), interrupted-dispatch recovery, and invalid/oversized input. The dispatch adapter is deliberately injected: the browser must not contain a GitHub token. The DOMA UI is not wired to this module yet, and an authenticated GitHub intake bridge is still required before automatic cloud sync can be enabled. Local-only app functionality remains usable without network. Cloud agents cannot execute offline.
 
 ## Security and acceptance gates
 

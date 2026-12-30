@@ -23,12 +23,12 @@ The companion workflow `.github/workflows/doma-command-center.yml` accepts only 
 
 It creates a separate queue Issue and replies with its URL. It does **not** run an AI model, change source files, grant write access to agents, merge, or deploy. This is intentionally an intake/queue slice, not a claim that agent execution is active.
 
-## Phase 2 — agent dispatch (not enabled in this change)
+## Phase 2 — agent dispatch (partially prepared; provider gates remain)
 
 - Add one isolated runner per agent, with a fixed allowlist of agent, task type, and target branch.
-- Gemini must be integrated using a scoped GitHub App/token or trusted apply service; never expose a broad repository write token to model-generated shell commands.
-- Juno must use its actual supported execution interface; a task assignment file alone is not a connected agent.
-- ChatGPT in this conversation is not a background GitHub Actions process. Autonomous execution requires a separately configured OpenAI API agent and owner-approved credentials/budget.
+- A Gemini queue planner workflow and bounded read-only prompt are now included. It activates only after this PR is reviewed/merged and the owner has configured `GEMINI_API_KEY`; it can comment on a plan but cannot edit files. The separate trusted apply service remains unimplemented.
+- Juno remains blocked pending confirmation of its actual supported API/GitHub App interface and owner-approved credentials. Do not invent an endpoint or label the agent connected based on a task file.
+- ChatGPT in this conversation can perform supervised repository work during an active session. A persistent autonomous ChatGPT runner requires a separately configured OpenAI API agent and owner-approved credentials/budget; it is not enabled.
 - Agent output is a patch/commit on the assigned branch and a Draft PR. No auto-merge or production deploy.
 
 ## Phase 3 — offline local queue core (implemented; app integration pending)

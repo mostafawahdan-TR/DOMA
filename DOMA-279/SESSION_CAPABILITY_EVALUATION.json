@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "project": "DOMA",
+  "record_type": "session_capability_evaluation",
+  "scope": {
+    "environment": "ChatGPT session assessment",
+    "branch_policy": "preview_and_qa_only",
+    "main_modified": false,
+    "deployment_performed": false,
+    "local_execution_available": false,
+    "juno_role": "local_execution_and_verification",
+    "note": "This record distinguishes interface presence from verified end-to-end capability. No capability is marked active solely because a UI entry or demo exists."
+  },
+  "status_legend": {
+    "present_unverified": "Visible or represented in the interface, but real-source behavior and complete acceptance tests are not yet evidenced.",
+    "demo_only": "A demonstration or mock flow exists; real production-grade execution is not evidenced.",
+    "not_audited": "External-tool integration inventory and live verification have not been completed.",
+    "not_run": "The specified end-to-end test suite has not been executed in this assessment."
+  },
+  "evaluations": [
+    {
+      "id": "CAP-SESSION-001",
+      "name": "Research and source-backed search",
+      "actual_status": "present_unverified",
+      "observed_state": "Search/research capability is represented in the interface. Verified use of real sources, source inspection, publication metadata, and end-to-end evidence remain unproven.",
+      "pass_criteria": [
+        "Execute a real research query against permitted live sources.",
+        "Record source title, publisher or institution, publication date, URL, and access date where available.",
+        "Separate peer-reviewed evidence from preprints, commentary, and hypotheses.",
+        "Verify every material factual claim against the cited source.",
+        "Do not invent DOI values, statistics, or publication details."
+      ],
+      "evidence_ref": [],
+      "evidence_note": "Current status supplied by the project owner in this session; no raw test output or source-verification report attached.",
+      "corrective_action": "Run a source-backed research acceptance test and preserve query, retrieved sources, citations, and evaluation notes."
+    },
+    {
+      "id": "CAP-SESSION-002",
+      "name": "Books, reading, and summarization",
+      "actual_status": "present_unverified",
+      "observed_state": "Books/reading capability is represented in the interface. A complete book retrieval, reading, structured analysis, and citation journey has not been evidenced.",
+      "pass_criteria": [
+        "Retrieve or receive the actual book text or a clearly identified authorized source.",
+        "Identify the central thesis, argument structure, key concepts, and relevant limitations.",
+        "Distinguish the author's claims from examples and later scholarly criticism.",
+        "Avoid attributing quotations or page references that were not checked.",
+        "Produce a concise summary that preserves the book's terminology and argument."
+      ],
+      "evidence_ref": [],
+      "evidence_note": "Current status supplied by the project owner in this session; no completed book-ingestion or reading test evidence attached.",
+      "corrective_action": "Run a controlled test using a known book/source and retain retrieval metadata, output, and reviewer assessment."
+    },
+    {
+      "id": "CAP-SESSION-003",
+      "name": "Code assistance and project coding",
+      "actual_status": "present_unverified",
+      "observed_state": "Code capability is represented in the interface. This does not establish that DOMA can access a real project, modify files, execute builds or tests, or recover from execution failures.",
+      "pass_criteria": [
+        "Provide a real code task with an identified repository and permitted working branch.",
+        "Inspect the relevant source before proposing a change.",
+        "Make a bounded change without modifying protected production files.",
+        "Run the relevant automated tests in an actual execution environment.",
+        "Report exact changed files, commit or diff reference, test command, raw result, and remaining risks."
+      ],
+      "evidence_ref": [],
+      "evidence_note": "Current status supplied by the project owner in this session; no local shell execution evidence is available here.",
+      "corrective_action": "Use Juno as the local execution and verification role; return raw terminal output and a reviewable diff."
+    },
+    {
+      "id": "CAP-SESSION-004",
+      "name": "Website creation",
+      "actual_status": "demo_only",
+      "observed_state": "The current website-creation experience is a demonstration, not verified real website generation and delivery.",
+      "pass_criteria": [
+        "Accept a real website brief and clarify required pages and behavior.",
+        "Generate actual project files rather than placeholder filenames or synthetic previews.",
+        "Run a build or serve the generated site in a real execution environment.",
+        "Verify responsive behavior and all advertised interactions.",
+        "Provide a reproducible artifact or repository diff with test evidence."
+      ],
+      "evidence_ref": [],
+      "evidence_note": "Current status supplied by the project owner in this session; demo behavior must not be counted as an activated website-builder capability.",
+      "corrective_action": "Replace the mock-only path with a bounded real file-generation and preview workflow, then test it end to end."
+    },
+    {
+      "id": "CAP-SESSION-005",
+      "name": "External tools and integrations",
+      "actual_status": "not_audited",
+      "observed_state": "The external-tools review has not yet been completed. Availability, permissions, authentication, invocation, and failure handling remain unverified.",
+      "pass_criteria": [
+        "Inventory each intended external tool and its supported operations.",
+        "Verify required permissions and authentication without exposing secrets.",
+        "Execute a safe read-only test for each integration.",
+        "Record successful responses, errors, rate limits, and unavailable operations.",
+        "Clearly distinguish a configured connector from a tested working integration."
+      ],
+      "evidence_ref": [],
+      "evidence_note": "Current status supplied by the project owner in this session; no completed integration audit attached.",
+      "corrective_action": "Perform a permission-aware external-tool inventory and record a test result for each integration."
+    },
+    {
+      "id": "CAP-SESSION-006",
+      "name": "End-to-end reliability, error recovery, and timing",
+      "actual_status": "not_run",
+      "observed_state": "A comprehensive end-to-end test suite including failure cases and response-time measurements has not yet been run.",
+      "pass_criteria": [
+        "Run representative user journeys from input through final result.",
+        "Include invalid input, timeout, provider failure, network failure, and recovery cases.",
+        "Capture raw test output and reproducible test environment details.",
+        "Measure latency across repeated runs and report p50 and p95 with sample size.",
+        "Verify that failures are surfaced honestly and do not produce fabricated success states.",
+        "Run regression tests for existing behavior after each implementation change."
+      ],
+      "evidence_ref": [],
+      "evidence_note": "Current status supplied by the project owner in this session; historical test counts are not substitutes for this current acceptance run.",
+      "corrective_action": "Define a representative end-to-end suite, execute it in the authorized test environment, and attach raw logs plus timing results."
+    }
+  ],
+  "overall_assessment": {
+    "activation_percentage": null,
+    "percentage_status": "not_calculated",
+    "reason": "A defensible percentage requires an authoritative capability denominator, agreed weights, and evidence-backed pass/fail results. Interface presence and demo flows are not counted as activated capabilities.",
+    "next_gate": "Collect raw evidence for the six evaluations, map each verified journey to the authoritative DOMA capability registry, then calculate the weighted activation rate."
+  }
+}

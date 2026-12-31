@@ -6480,21 +6480,50 @@ function openDiagnostics(){
   });
   $("diagBack").addEventListener("click",function(){openSettingsAt(11);});
 }
+function privacyDataFlowHtml(ar){
+  var rows=ar?[
+    ["المحادثات والطلبات النصية","Kilo.ai، Pollinations، LLM7؛ أو Gemini / OpenRouter / Groq / مزود مخصص عند تفعيل مفتاحه","نص الطلب وسياق المحادثة؛ يُرسل إلى المحرك الذي تتم تجربته. قد ينتقل الطلب لمحرك بديل تلقائياً عند فشل المحرك السابق.","المحادثات والسجل محليان افتراضياً؛ لا يوجد تحكم موحد من DOMA في مدة احتفاظ المزود. راجع سياسة المزود."],
+    ["تحليل الصور","Gemini عند إعداد مفتاحه، أو Kilo.ai vision","الصورة المرفقة تُصغّر في المتصفح ثم تُرسل كبيانات صورة إلى مزود الرؤية. لا يوجد حالياً تأكيد منفصل قبل كل إرسال.","لا ترفق صوراً سرية إذا لم تقبل إرسالها للمزود. لا يوجد بديل رؤية محلي مدمج حالياً."],
+    ["البحث والأخبار","Wikipedia، DuckDuckGo، Crossref، Google News عبر rss2json","عبارات البحث؛ وطلب RSS يمر عبر rss2json. الروابط الخارجية تفتح لدى المواقع المعنية.","البحث الحي يحتاج الإنترنت. استخدم إدخالاً محلياً أو أوقف البحث لتجنب إرسال الاستعلام."],
+    ["قراءة الروابط والبحث المساعد","r.jina.ai، AllOrigins، Google، Bing، DuckDuckGo، YouTube","الرابط المطلوب أو عبارة البحث قد تُرسل إلى خدمة الوكيل/محرك البحث.","لا ترسل روابط خاصة أو خلف تسجيل دخول؛ افتح المحتوى محلياً أو لا تستخدم أداة القراءة."],
+    ["الكتب والصور والخرائط والطقس والعملات","Open Library، Internet Archive، Openverse، Wikimedia، OpenStreetMap، Photon، Nominatim، Open-Meteo، open.er-api.com","عبارات البحث أو الموقع الجغرافي المطلوب أو طلب بيانات الطقس/العملة.","يمكن تجاوز هذه الأدوات وعدم إدخال موقعك؛ لا يوجد وضع محلي لبياناتها الحية."],
+    ["تسجيل الدخول والمزامنة والزيارات","Supabase","بيانات المصادقة والمحادثات عند تسجيل الدخول والمزامنة؛ كما يرسل التطبيق حالياً معرّف زائر عشوائياً ووقت الزيارة إلى doma_visits قبل تسجيل الدخول.","أوقف المزامنة من إعدادات الخصوصية. إرسال الزيارة المجهولة لا يملك حالياً مفتاح إيقاف داخل الواجهة؛ قرار إزالته/الإبقاء عليه ما زال مطلوباً."],
+    ["الخطوط والمكتبات","Google Fonts، cdnjs، jsDelivr","طلبات تحميل الخطوط ومكتبات PDF/DOCX/XLSX/OCR؛ لا يُفترض إرسال ملفاتك لمجرد تحميل المكتبة.","استخراج المستندات يتم في المتصفح بعد تحميل المكتبة؛ يمكن تجنب الميزات التي تتطلب مكتبات خارجية."]
+  ]:[
+    ["Chat and text prompts","Kilo.ai, Pollinations, LLM7; or Gemini / OpenRouter / Groq / a configured custom provider","Prompt text and conversation context are sent to the provider being tried. Automatic fallback may send the request to another provider after a failure.","Chat history is local by default. DOMA does not control provider retention; check each provider policy."],
+    ["Image understanding","Gemini when its key is configured, or Kilo.ai vision","An attached image is resized in the browser and sent as image data to a vision provider. There is currently no separate per-image confirmation.","Do not attach confidential images unless you accept provider transmission. No integrated local vision alternative is currently available."],
+    ["Search and news","Wikipedia, DuckDuckGo, Crossref, Google News through rss2json","Search terms are sent; Google News RSS requests are proxied through rss2json.","Live search requires internet. Use local notes or skip search to avoid sending a query."],
+    ["URL reading and assisted search","r.jina.ai, AllOrigins, Google, Bing, DuckDuckGo, YouTube","The requested URL or search phrase may be sent to a proxy/search provider.","Do not submit private or authenticated URLs; open the content locally or skip URL reading."],
+    ["Books, images, maps, weather and currency","Open Library, Internet Archive, Openverse, Wikimedia, OpenStreetMap, Photon, Nominatim, Open-Meteo, open.er-api.com","Search phrases, requested geographic location, or weather/currency queries.","You can skip these tools and avoid entering your location; live data has no local-only equivalent."],
+    ["Sign-in, sync and visits","Supabase","Authentication data and synced conversations when signed in and sync is enabled; the app also currently sends a random visitor ID and visit timestamp to doma_visits before login.","Pause sync in Privacy settings. The anonymous visit ping currently has no UI opt-out; the decision to remove or retain it remains pending."],
+    ["Fonts and libraries","Google Fonts, cdnjs, jsDelivr","Requests to load fonts and PDF/DOCX/XLSX/OCR libraries; loading a library alone is not intended to upload your documents.","Document extraction runs in the browser after the library loads; avoid features that require external libraries."]
+  ];
+  var out='<h4 style="margin:12px 0 6px">'+(ar?"خريطة تدفق البيانات الخارجية":"External data-flow matrix")+'</h4>';
+  out+='<p class="sub">'+(ar?"هذه الوجهات التي تم تحديدها في الكود المفحوص. قد تتغير الوجهة حسب المحرك والميزة. مدد الاحتفاظ لدى الأطراف الخارجية غير متحققة من DOMA.":"These are the destinations identified in the inspected code. Actual destinations vary by engine and feature. External provider retention periods have not been independently verified by DOMA.")+'</p>';
+  rows.forEach(function(r){
+    out+='<div class="f-row" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0">'
+      +'<b>'+esc(r[0])+'</b><div class="sub" style="margin-top:4px"><b>'+(ar?"الوجهات: ":"Destinations: ")+'</b>'+esc(r[1])+'</div>'
+      +'<div class="sub"><b>'+(ar?"ما يغادر الجهاز: ":"Data leaving device: ")+'</b>'+esc(r[2])+'</div>'
+      +'<div class="sub"><b>'+(ar?"الاحتفاظ والتحكم/البديل المحلي: ":"Retention, controls / local alternative: ")+'</b>'+esc(r[3])+'</div></div>';
+  });
+  return out;
+}
 function privacySettingsHtml(ar){
   var inv=privacyInventory().map(function(r){
     return "<li><b>"+esc(r.key)+"</b> — "+esc(r.what)+" ("+esc(r.where)+")</li>";}).join("");
   return '<div class="f-row"><label>'+(ar?"الخصوصية والتحكم":"Privacy & control")+"</label>"
     +'<p class="sub" style="margin:0">'+(ar
-      ?"DOMA مجاني في فترة النمو. محادثاتك على جهازك، والمزامنة اختيارية بعد تسجيل الدخول. مش بنجمع محتوى محادثاتك للتحليلات، ومش بنستخدمها في تدريب أي نموذج من غير موافقتك الصريحة. الذاكرة بتتحفظ بس لما تطلب، وتقدر توقفها أو تمسحها أي وقت."
-      :"DOMA is free during its growth period. Chats stay on your device; sync is optional after sign-in. We do not collect conversation content for analytics and never train on private chats without your explicit consent. Memory saves only when you ask, and you can pause or delete it anytime.")
-    +'</p><ul class="sub" style="margin:8px 0;padding-inline-start:18px">'+inv+"</ul>"
+      ?"محادثاتك وإعداداتك ومفاتيحك المحفوظة تبقى في تخزين المتصفح افتراضياً. لكن ميزات الذكاء الاصطناعي والبحث والطقس والخرائط والخدمات السحابية تتصل بجهات خارجية وقد ترسل إليها بيانات الطلب اللازمة. لا تعتبر DOMA تطبيقاً يعمل محلياً بالكامل عند استخدام هذه الميزات."
+      :"Chats, settings and saved keys stay in browser storage by default. AI, search, weather, maps and cloud features contact external services and may send the request data needed for that feature. DOMA is not fully local when those features are used.")
+    +'</p>'+privacyDataFlowHtml(ar)
+    +'<h4 style="margin:12px 0 6px">'+(ar?"بيانات التخزين المحلي والمزامنة":"Local storage and sync")+'</h4><ul class="sub" style="margin:8px 0;padding-inline-start:18px">'+inv+"</ul>"
     +'<div class="btn-row">'
     +'<button type="button" class="btn" id="privMemToggle">'+(memEnabled()?(ar?"اوقف الذاكرة":"Pause memory"):(ar?"شغّل الذاكرة":"Turn memory on"))+"</button>"
     +'<button type="button" class="btn" id="privMemClear">'+(ar?"امسح الذاكرة":"Delete memory")+"</button>"
     +'<button type="button" class="btn" id="privMemExport">'+(ar?"صدّر الذاكرة":"Export memory")+"</button>"
     +'<button type="button" class="btn" id="privSyncToggle">'+(syncEnabled()?(ar?"اوقف المزامنة":"Pause sync"):(ar?"شغّل المزامنة":"Turn sync on"))+"</button>"
     +'<button type="button" class="btn primary" id="privDiag">'+(ar?"تشخيص الجهاز":"Device diagnostics")+"</button>"
-    +'<button type="button" class="btn" id="privProviderDiag">'+(ar?"تشخيص المحركات (المعاينة)":"Provider diagnostics (preview)")+"</button>"
+    +'<button type="button" class="btn" id="privProviderDiag">'+(ar?"تشخيص المحركات (المعاينة)":"Provider diagnostics (preview)")+"</button>'
     +"</div>"
     +'<p class="sub" style="margin:8px 0 0">'+(ar
       ?"الذاكرة: "+memLoad().length+" معلومة محفوظة على الجهاز. المزامنة: "+(syncEnabled()?"شغالة":"موقوفة")+"."

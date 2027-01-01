@@ -5911,8 +5911,14 @@ var guideTab=null;
 if("serviceWorker" in navigator&&window.top===window
    &&/^https?:$/.test(location.protocol)){
   window.addEventListener("load",function(){
-    Promise.resolve()
-      .catch(function(){});
+    navigator.serviceWorker.register("./sw.js",{scope:"./"})
+      .then(function(reg){
+        /* Preview-only registration; scope remains /DOMA/preview/. */
+        if(reg&&reg.update)reg.update().catch(function(){});
+      })
+      .catch(function(err){
+        console.warn("DOMA Preview service worker registration failed:",err);
+      });
   });
 }
 window.addEventListener("beforeinstallprompt",function(e){

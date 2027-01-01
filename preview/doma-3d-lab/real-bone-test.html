@@ -82,9 +82,11 @@ try{
     model.updateMatrixWorld(true);
     let changed=0,maxDelta=0;
     for(const n of names){const b=bones[n],old=prev.get(n),now=b.matrixWorld;let d=0;for(let k=0;k<16;k++)d=Math.max(d,Math.abs(now.elements[k]-old.elements[k]));if(d>1e-5)changed++;maxDelta=Math.max(maxDelta,d);old.copy(now)}
-    report.changedBones=changed;report.maxWorldDelta=maxDelta;report.frames++;report.skeletalTransformEvidence=changed>0&&maxDelta>1e-5;
+    const targetBoneDeltas={};for(const n of report.requiredBones){const b=bones[n],b0=base[n];targetBoneDeltas[n]=Math.max(b.quaternion.angleTo(b0.q),b.position.distanceTo(b0.p));}
+    const movingTargetBones=report.requiredBones.filter(n=>targetBoneDeltas[n]>1e-5);
+    report.changedBones=changed;report.maxWorldDelta=maxDelta;report.targetBoneDeltas=targetBoneDeltas;report.movingTargetBones=movingTargetBones;report.frames++;report.skeletalTransformEvidence=movingTargetBones.length>0&&maxDelta>1e-5;
     renderer.render(scene,camera);
-    if(performance.now()-lastSample>500){lastSample=performance.now();report.motionSamples.push({state,changedBones:changed,maxWorldDelta:Number(maxDelta.toFixed(6)),frames:report.frames});if(report.motionSamples.length>12)report.motionSamples.shift();say()}
+    if(performance.now()-lastSample>500){lastSample=performance.now();report.motionSamples.push({state,changedBones:changed,maxWorldDelta:Number(maxDelta.toFixed(6)),movingTargetBones,targetBoneDeltas,skeletalTransformEvidence:report.skeletalTransformEvidence,frames:report.frames});if(report.motionSamples.length>12)report.motionSamples.shift();say()}
    }
    say();frame();
   }catch(e){report.errors.push(String(e&&e.stack||e));say()}

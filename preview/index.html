@@ -13080,6 +13080,25 @@ g.style.display=open?'none':'flex';},300);})();</script>
 <style id="doma-bigger3">#domaIdentity{top:30px!important;transform:translateX(-50%) scale(.88)!important;transform-origin:top center!important}#empty{padding-top:245px!important}</style>
 <style id="doma-double">#domaIdentity{top:18px!important;transform:translateX(-50%) scale(1.25)!important;transform-origin:top center!important}#empty{padding-top:300px!important}</style>
 <style id="doma-double2">#domaIdentity{top:10px!important;transform:translateX(-50%) scale(1.9)!important;transform-origin:top center!important}#empty{padding-top:380px!important}</style>
-<script id="doma-build-stamp">window.DOMA_BUILD="preview-v141-phase1-20261229";console.info("DOMA_BUILD",window.DOMA_BUILD);</script>
+<script id="doma-preview-integrity-cleanup">
+(function(){
+  "use strict";
+  if(!("serviceWorker" in navigator))return;
+  var expectedScope=new URL("./",location.href).href;
+  async function cleanLegacyPreviewWorker(){
+    try{
+      var regs=await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.filter(function(reg){return reg.scope===expectedScope;}).map(function(reg){return reg.unregister();}));
+    }catch(e){console.warn("DOMA preview worker cleanup",e);}
+    try{
+      var keys=await caches.keys();
+      await Promise.all(keys.filter(function(key){return key.indexOf("doma-preview-")===0;}).map(function(key){return caches.delete(key);}));
+    }catch(e){console.warn("DOMA preview cache cleanup",e);}
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cleanLegacyPreviewWorker,{once:true});
+  else cleanLegacyPreviewWorker();
+})();
+</script>
+<script id="doma-build-stamp">window.DOMA_BUILD="preview-v143-integrity-v1";console.info("DOMA_BUILD",window.DOMA_BUILD);</script>
 </body>
 </html>

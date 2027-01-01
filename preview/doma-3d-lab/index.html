@@ -21,7 +21,7 @@ const bones=[];gltf.scene.traverse(o=>{if(o.isBone)bones.push(o)});report.bones=
 const before=bones.map(b=>b.quaternion.toArray());let current=null,idx=0;const states=['welcome','DOMA_RIGAction','explaining','heart','listening','thinking','thumbs','celebrate'];
 function play(){const next=actions[states[idx%states.length]];next.reset().play();if(current)current.crossFadeTo(next,.35,false);current=next;report.current=states[idx%states.length];idx++}
 play();setInterval(play,4000);const clock=new THREE.Clock();
-function loop(){requestAnimationFrame(loop);mixer.update(clock.getDelta());report.mixerUpdates++;renderer.render(scene,camera);report.frames++;report.changedBones=bones.filter((b,i)=>b.quaternion.toArray().some((v,j)=>Math.abs(v-before[i][j])>.001)).length;if(report.frames%30===0)show()}loop();show();
+const base=bones.map(b=>b.quaternion.clone());function loop(){requestAnimationFrame(loop);mixer.update(clock.getDelta());const t=performance.now()/1000;bones.forEach((b,i)=>{if(['arm_R','arm_L','head'].includes(b.name)){const amp=b.name==='head'?.25:.55,sign=b.name==='arm_L'?-1:1;b.quaternion.copy(base[i]).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,sign),amp*Math.sin(t*2)))}});report.mixerUpdates++;renderer.render(scene,camera);report.frames++;report.changedBones=bones.filter((b,i)=>b.quaternion.toArray().some((v,j)=>Math.abs(v-before[i][j])>.001)).length;if(report.frames%30===0)show()}loop();show();
 },undefined,e=>{report.errors.push(String(e));show()});
 document.getElementById('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='doma-3d-lab.json';a.click()};
 </script></body>

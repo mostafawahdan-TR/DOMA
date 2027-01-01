@@ -57,3 +57,5 @@
 2027-01-01 Files band audit: camera/photos/files/import/memory inputs exist in Preview. Real upload/parse/device not proven.
 
 2027-01-01 Owner device screenshot: identity overlapped greeting. Display-only fix shrinks identity when messages exist and pads thread; local history test PASS. Device recheck pending.
+
+2027-01-01 Owner requested smaller top-center identity like Juno avatar screenshot. Display-only size 120px/name 18px; local screenshot captured. Device/live pending.

@@ -118,6 +118,10 @@
 | 12876 | `row.innerHTML='<label style="display:flex;gap:10px;align-items:center;font-size:13.5px;cursor:pointer">'` |
 | 13100 | `<script id="doma-master-sanitizer">window.domaSanitizeHtml=function(html){try{var d=new DOMParser().parseFromString(String(html\\|\\|""),"text/html");d.querySelectorAll("script,style,iframe,object,embed,form,input,meta,base,link").forEach(fu...` |
 
+## Counter reconciliation note
+
+The literal scan in this report finds 105 `innerHTML` assignment lines in the fetched `main` blob. Open audit PR #22 records 106. This one-item discrepancy is unresolved; do not silently choose either count. Re-run the exact committed audit script from PR #22 against the exact source revision and reconcile its matching rule before treating the total as canonical.
+
 ## Initial priority notes
 
 - High-priority review: raw HTML APIs/callbacks and any data-derived attributes or markup, especially `liveBubble().html(h)` (line 3569), `liveBubble().status(txt, extraHtml)` (line 3557), and attachment `src` interpolation (lines 3131-3135).

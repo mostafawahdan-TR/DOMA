@@ -5905,14 +5905,18 @@ function installLabel(){return L("احصل على تطبيق DOMA","Get DOMA app
 function shareText(){return L("نزّل DOMA كتطبيق مجاني على تليفونك أو كمبيوترك — مساعد ذكاء اصطناعي يكتب ويبحث ويعمل صور وسكربتات وكود وأفكار.\n","Get the free DOMA app for your phone or computer — an AI assistant that writes, searches, and creates images, scripts, code and ideas.\n")+DOMA_URL;}
 var installPrompt=null;
 var guideTab=null;
-/* Register the service worker (root sw.js next to index.html) — Chrome
-   requires an active SW with a fetch handler before it offers Install.
-   Skipped inside an iframe / on file:// where it cannot register. */
+/* Register the Preview service worker only in the top-level HTTP(S) app.
+   The ./ scope keeps this installation isolated from the Production root. */
 if("serviceWorker" in navigator&&window.top===window
    &&/^https?:$/.test(location.protocol)){
   window.addEventListener("load",function(){
-    Promise.resolve()
-      .catch(function(){});
+    navigator.serviceWorker.register("./sw.js",{scope:"./"})
+      .then(function(reg){
+        if(reg&&reg.update)reg.update().catch(function(){});
+      })
+      .catch(function(err){
+        console.warn("DOMA Preview service worker registration failed:",err);
+      });
   });
 }
 window.addEventListener("beforeinstallprompt",function(e){

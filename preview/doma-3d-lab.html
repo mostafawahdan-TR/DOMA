@@ -1,27 +1,89 @@
-<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>DOMA 3D Lab</title>
-<body style="margin:0;background:#07111f;color:#fff;font-family:sans-serif;text-align:center">
-<h2>DOMA 3D Lab</h2><canvas id="c" style="display:block;width:min(92vw,520px);height:min(68vh,620px);margin:auto"></canvas>
-<div id="status" role="status" style="padding:10px;color:#7dd3fc">Starting DOMA 3D diagnostics…</div><div id="log" style="white-space:pre-wrap;text-align:left;padding:12px;max-width:900px;margin:auto;font:12px monospace"></div>
-<button id="export">Export JSON</button>
-<script src="assets/b64/doma-final-3d-0.js"></script><script src="assets/b64/doma-final-3d-1.js"></script><script src="assets/b64/doma-final-3d-2.js"></script><script src="assets/b64/doma-final-3d-3.js"></script><script src="assets/b64/doma-final-3d-4.js"></script>
-<script src="doma-animation-manifest.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DOMA 3D Lab</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#102b46,#07111f 68%);color:#eef7ff;font:14px system-ui,sans-serif;text-align:center;padding:18px 12px}
+h1{font-size:clamp(20px,5vw,28px);margin:8px 0}#stage{width:min(94vw,560px);height:min(66vh,640px);min-height:360px;margin:12px auto;border:1px solid #21476a;border-radius:18px;background:linear-gradient(180deg,#0b1c30aa,#07111f55);overflow:hidden}
+#c{display:block;width:100%;height:100%}#status{max-width:760px;margin:10px auto;padding:10px;border-radius:10px;background:#10253b;color:#7dd3fc}#log{white-space:pre-wrap;text-align:left;max-width:900px;margin:10px auto;padding:12px;background:#06101b;border:1px solid #1d3851;border-radius:10px;font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+button{border:1px solid #3176a9;background:#12395b;color:white;border-radius:9px;padding:10px 16px;font-weight:600}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<h1>DOMA 3D Lab</h1>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="status" role="status" aria-live="polite">Loading DOMA 3D diagnostics…</div>
+<div id="log">Waiting for model loader…</div>
+<button id="export" type="button">Export diagnostic JSON</button>
+<script src="assets/b64/doma-final-3d-0.js"></script>
+<script src="assets/b64/doma-final-3d-1.js"></script>
+<script src="assets/b64/doma-final-3d-2.js"></script>
+<script src="assets/b64/doma-final-3d-3.js"></script>
+<script src="assets/b64/doma-final-3d-4.js"></script>
+<script src="doma-animation-manifest.js"></script>
 <script type="module">
-import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-const report={userAgent:navigator.userAgent,three:THREE.REVISION,clips:[],errors:[],frames:0,mixerUpdates:0,changedBones:0,loaded:false};
-const log=document.getElementById('log'),status=document.getElementById('status');const show=()=>log.textContent=JSON.stringify(report,null,2);const fail=e=>{report.errors.push(String(e?.stack||e));status.textContent='3D load failed — see diagnostic details below';status.style.color='#fca5a5';show()};window.addEventListener('error',e=>fail(e.error||e.message));window.addEventListener('unhandledrejection',e=>fail(e.reason));
-if(!window.DOMA_FINAL_3D_PARTS||window.DOMA_FINAL_3D_PARTS.length!==5)throw Error('GLB parts missing: expected 5 chunks');const bin=atob(window.DOMA_FINAL_3D_PARTS.join('')),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);if(String.fromCharCode(...arr.slice(0,4))!=='glTF')throw Error('Invalid GLB header');
-const url=URL.createObjectURL(new Blob([arr],{type:'model/gltf-binary'}));
-const canvas=document.getElementById('c');const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,.8,.1,100);camera.position.z=3.2;
-scene.add(new THREE.AmbientLight(0xffffff,2.2));const l=new THREE.DirectionalLight(0xffffff,2);l.position.set(1,2,3);scene.add(l);
-new GLTFLoader().load(url,gltf=>{scene.add(gltf.scene);const box=new THREE.Box3().setFromObject(gltf.scene),c=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());gltf.scene.position.sub(c);gltf.scene.scale.setScalar(1.55/Math.max(size.x,size.y,size.z));
-report.loaded=true;status.textContent='3D model loaded — running all animation clips';status.style.color='#86efac';report.clips=gltf.animations.map(x=>x.name);const mixer=new THREE.AnimationMixer(gltf.scene),actions={};gltf.animations.forEach(x=>actions[x.name]=mixer.clipAction(x));
-const bones=[];gltf.scene.traverse(o=>{if(o.isBone)bones.push(o)});report.bones=bones.map(b=>b.name);
-const before=bones.map(b=>b.quaternion.toArray());let current=null,idx=0;const states=['welcome','DOMA_RIGAction','explaining','heart','listening','thinking','thumbs','celebrate'];
-function play(){const next=actions[states[idx%states.length]];next.reset().play();if(current)current.crossFadeTo(next,.35,false);current=next;report.current=states[idx%states.length];idx++}
-play();setInterval(play,4000);const clock=new THREE.Clock();function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();
-function loop(){requestAnimationFrame(loop);mixer.update(clock.getDelta());report.mixerUpdates++;renderer.render(scene,camera);report.frames++;report.changedBones=bones.filter((b,i)=>b.quaternion.toArray().some((v,j)=>Math.abs(v-before[i][j])>.001)).length;if(report.frames%30===0)show()}loop();show();
-URL.revokeObjectURL(url);},undefined,e=>fail(e));
-document.getElementById('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='doma-3d-lab.json';a.click()};
-</script></body>
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const report={loaded:false,three:THREE.REVISION,clips:[],missingClips:[],errors:[],frames:0,mixerUpdates:0,changedBones:0,current:null,canvas:null};
+const status=document.getElementById('status'),log=document.getElementById('log'),canvas=document.getElementById('c');
+function show(){log.textContent=JSON.stringify(report,null,2)}
+function fail(error){report.errors.push(String(error?.stack||error));status.textContent='DOMA 3D failed to load — diagnostics captured below';status.style.color='#fca5a5';show()}
+window.addEventListener('error',e=>fail(e.error||e.message));
+window.addEventListener('unhandledrejection',e=>fail(e.reason));
+try{
+ const parts=window.DOMA_FINAL_3D_PARTS;
+ if(!Array.isArray(parts)||parts.length!==5||parts.some(x=>typeof x!=='string'||!x.length))throw Error('Expected all five embedded GLB chunks; found '+(parts?.length??0));
+ const binary=atob(parts.join('')),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ if(bytes.length<20||bytes[0]!==103||bytes[1]!==108||bytes[2]!==84||bytes[3]!==70)throw Error('Invalid GLB header');
+ const declared=new DataView(bytes.buffer).getUint32(8,true);
+ if(declared!==bytes.byteLength)throw Error('GLB length mismatch: header '+declared+', actual '+bytes.byteLength);
+ const modelUrl=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
+ const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ const scene=new THREE.Scene();
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x25415b,2.1));
+ const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(2,3,4);scene.add(key);
+ const states=['welcome','DOMA_RIGAction','explaining','heart','listening','thinking','thumbs','celebrate'];
+ const expected=states.slice();
+ const loader=new GLTFLoader();
+ loader.load(modelUrl,gltf=>{
+  try{
+   const root=gltf.scene;scene.add(root);
+   const bounds=new THREE.Box3().setFromObject(root),center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+   const maxDim=Math.max(size.x,size.y,size.z);
+   if(!Number.isFinite(maxDim)||maxDim<=0)throw Error('Model has invalid dimensions');
+   root.position.sub(center);root.scale.setScalar(1.7/maxDim);
+   const sphere=new THREE.Sphere();new THREE.Box3().setFromObject(root).getBoundingSphere(sphere);
+   camera.position.set(0,0,Math.max(2.6,sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.18));
+   camera.near=Math.max(.01,camera.position.z-sphere.radius*2);camera.far=camera.position.z+sphere.radius*4;camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+   const mixer=new THREE.AnimationMixer(root),actions={};
+   gltf.animations.forEach(clip=>{actions[clip.name]=mixer.clipAction(clip);report.clips.push(clip.name)});
+   report.missingClips=expected.filter(name=>!actions[name]);
+   if(report.missingClips.length)throw Error('Missing expected animation clips: '+report.missingClips.join(', '));
+   const bones=[];root.traverse(node=>{if(node.isBone)bones.push(node)});
+   const initial=bones.map(b=>b.quaternion.toArray());
+   let active=null,index=0,lastSwitch=0;
+   function playNext(){
+    const name=states[index%states.length],next=actions[name];
+    if(active){active.crossFadeTo(next,.4,false);active.fadeOut(.4)}
+    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(.4).play();
+    active=next;report.current=name;report.animationIndex=index;index++;lastSwitch=performance.now();show();
+   }
+   const stage=document.getElementById('stage');
+   function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();report.canvas={width:w,height:h,pixelRatio:renderer.getPixelRatio()}}
+   new ResizeObserver(resize).observe(stage);resize();playNext();
+   let previous=performance.now();
+   function loop(now){requestAnimationFrame(loop);const delta=Math.min((now-previous)/1000,.05);previous=now;mixer.update(delta);renderer.render(scene,camera);report.frames++;report.mixerUpdates++;report.changedBones=bones.filter((b,i)=>b.quaternion.toArray().some((v,j)=>Math.abs(v-initial[i][j])>.001)).length;if(now-lastSwitch>=4000)playNext();if(report.frames%60===0)show()}
+   report.loaded=true;status.textContent='DOMA 3D loaded — cycling through all 8 animation clips';status.style.color='#86efac';show();requestAnimationFrame(loop);
+  }catch(error){fail(error)}finally{URL.revokeObjectURL(modelUrl)}
+ },undefined,error=>{URL.revokeObjectURL(modelUrl);fail(error)});
+}catch(error){fail(error)}
+document.getElementById('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='doma-3d-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+</script>
+</body>
+</html>

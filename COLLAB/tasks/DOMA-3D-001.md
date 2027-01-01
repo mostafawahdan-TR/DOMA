@@ -1,64 +1,51 @@
 # DOMA-3D-001 — Single Runtime Animation Integration
 
-Status: IN PROGRESS — ChatGPT claimed coordinator/implementation owner for the isolated root-drift correction only
+Status: BLOCKED — implementation patch prepared; integration base synchronization requires owner approval
 Priority: P1
 Coordinator/reviewer: ChatGPT
-Implementation owner: ChatGPT — limited claim: `preview/doma-preview-3d-animation.js` only, on a task branch; no parallel runtime edits authorized
+Implementation owner: ChatGPT — limited claim: `preview/doma-preview-3d-animation.js` only
 Shared source of truth: `collab/integration`
-Baseline at registration: `a785221c13254fec8cd5144311e37403ceff52c9`
+Task registration commit: `a785221c13254fec8cd5144311e37403ceff52c9`
+Claim commit: `8fa3e43ea8e0174206ed95ffc85113f8cd3f52b9`
 
 ## Objective
-Deliver one stable, performant DOMA 3D mascot runtime in Preview, based on the original GLB and existing welcome-heart identity. Integrate existing work rather than racing parallel implementations.
+Deliver one stable DOMA 3D mascot runtime in Preview, based on the original GLB and existing welcome-heart identity. Integrate existing work rather than racing parallel implementations.
 
 ## Existing work discovered
-- `main:preview/doma-preview-3d-animation.js` already implements procedural skeletal motion and state mapping.
-- `main:preview/doma-animation-manifest.js` maps interaction states to animation clips.
-- `main:preview/doma-3d-lab.html` already contains GLB integrity checks, clip checks, animation switching, resize handling, and diagnostic export.
-- `main:preview/assets/b64/doma-final-3d-0.js` through `-10.js` exist on main.
-- PR #26 (`fix/doma-3d-real-bone-animation`) adds a separate real-bone test page and redirects the lab to it. It remains a validation workstream, not a second production runtime.
+- Current `main` at `2a8081deb0a52d72f0f8d446fbbfc0901a4c28f0` contains `preview/doma-preview-3d-animation.js`, `preview/doma-animation-manifest.js`, `preview/doma-3d-lab.html`, and the GLB chunks.
+- PR #26 adds a separate real-bone validation page; it is not a second runtime to ship.
+- PR #17 contains the collaboration bridge and this task ledger.
+
+## Confirmed defect and prepared correction
+At main runtime blob `0f097887a7a46a222da9309a5281ed51665f1eb2`, lines 99–102, the engine adds a sinusoidal value to `root.position.y` every mixer frame. This can accumulate drift. The isolated patch restores `root.position` from captured `base.root.p` on every update and assigns the breathing offset relative to the captured baseline.
+
+Prepared branch: `fix/doma-3d-root-drift-001`
+Prepared commit: `91215c41b75ade7d9f671e258dd8d2203333cc8d`
+PR: https://github.com/mostafawahdan-tr/DOMA/pull/27
+
+## Integration blocker
+The current `collab/integration` branch/PR #17 is based on old main SHA `b1359746b371b0eb06aa3db916b9a67d39211583`. Current main is `2a8081deb0a52d72f0f8d446fbbfc0901a4c28f0`. Consequently PR #27 currently shows the full 185-line runtime file as a new file (`+185`) instead of a one-hunk patch. This is unsafe to merge and has been documented in PR #27 and PR #17 comments.
+
+**Required:** owner approval to synchronize `collab/integration` with current main while preserving bridge/task docs. Then recreate/rebase PR #27 so the diff is only the root-transform correction. PR #27 remains draft and unmerged.
 
 ## File ownership
-- ChatGPT currently claims only `preview/doma-preview-3d-animation.js` for a minimal root-transform drift correction on an isolated branch.
-- `preview/doma-animation-manifest.js` and `preview/index.html`: unclaimed; do not edit.
-- Lab/validation paths in PR #26: unclaimed by ChatGPT; preserve as separate validation workstream.
-- Any other agent must claim a separate, non-overlapping file set in this task discussion before editing.
-- No one may edit the same path concurrently.
-
-## Confirmed source finding
-At main blob `0f097887a7a46a222da9309a5281ed51665f1eb2`, lines 99–102, the runtime executes `root.position.y += Math.sin(t*2.0)*p.breath*factor` every mixer update. This accumulates a sinusoidal offset instead of assigning the position relative to a captured baseline. The capture() helper already records each target bone's base position in `base.root.p`. The safe minimal correction is to set the full root position from the captured baseline plus the current offset each frame, without modifying the original baseline.
-The runtime also explicitly reports no morph targets or eyelid bones, so eye blinking is not currently supported by this GLB. Do not fake blinking by rotating the whole head.
-
-## Findings / risks to address
-1. Correct cumulative root translation drift using captured base position.
-2. Reconcile PR #26's separate test loop/presets with the existing runtime; do not ship duplicate animation loops.
-3. Preserve the first-open welcome-heart pose. Do not randomize or replace the welcome identity.
-4. Check reduced-motion behavior, transitions, responsive sizing, frame pacing, WebGL/context loss, loader errors, and cleanup.
-5. Do not infer visual/device success from static source inspection.
+- ChatGPT claims only `preview/doma-preview-3d-animation.js` for the isolated correction.
+- `preview/doma-animation-manifest.js`, `preview/index.html`, and all lab files remain unclaimed.
+- No two owners may edit the same path concurrently.
 
 ## Acceptance criteria
 - Original GLB and welcome-heart identity preserved.
-- Exactly one authoritative runtime motion engine in the main Preview.
-- Required rig bones validated before runtime activation.
-- No cumulative root/limb drift during a 10-minute soak test.
-- All seven states (welcome, idle, working, listening, thinking, speaking, celebrating) visibly distinct but smooth, with no snapping.
-- State changes restore from a stable baseline and do not stack transforms.
-- Reduced-motion preference honored.
-- No uncaught console errors, missing assets, or repeated network failures.
-- Stable on desktop and target Android device; capture browser/device evidence.
+- Exactly one authoritative runtime engine.
+- Required rig bones validated.
+- No cumulative root/limb drift in a 10-minute soak test.
+- Seven states (welcome, idle, working, listening, thinking, speaking, celebrating) remain distinct and smooth.
+- Stable transitions without transform stacking.
+- Reduced-motion behavior, responsive sizing, frame pacing, WebGL/context loss, loader errors, and cleanup verified.
+- Desktop and target Android visual evidence captured.
 - Settings, History, auth, chat, image, voice, and layout unaffected.
-- Tests and screenshots/logs attached to PR; static inspection alone is not visual verification.
+- Tests and screenshots/logs attached; static inspection is not visual verification.
 
-## Workflow
-1. ChatGPT makes only the isolated root-position correction on a branch based on `collab/integration`.
-2. Open a PR targeting `collab/integration`, not `main`.
-3. Review exact diff and test evidence.
-4. Other owners separately validate PR #26 without touching ChatGPT's claimed runtime file.
-5. Merge only after explicit owner approval.
-6. Pull into the owner's Mac worktree and run Preview/device tests.
-7. Production release remains a separate explicit approval gate.
-
-## Prohibited
-- No first-to-finish competition or duplicate implementations.
-- No unregistered shared-file edits.
-- No merge, reset, cleanup, deployment, production edits, paid services, destructive operations, database/auth/payments/secrets/licensing changes without explicit owner approval.
-- No claim of completion without evidence.
+## Safety / release gates
+- PR #27 must not merge in its current shape.
+- No PR merges, branch resets, cleanup, deployment, production edits, database/auth/payments/secrets/licensing changes without explicit owner approval.
+- No completion claim without test evidence.

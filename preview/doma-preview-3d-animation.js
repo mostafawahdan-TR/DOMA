@@ -98,7 +98,9 @@ import * as THREE from 'three';
       });
       const root=bones.root;
       if(root){
-        root.position.y+=Math.sin(t*2.0)*p.breath*factor;
+        // Restore the captured baseline before applying breathing; never accumulate frame offsets.
+        root.position.copy(base.root.p);
+        root.position.y=base.root.p.y+Math.sin(t*2.0)*p.breath*factor;
       }
       let changed=0,max=0;const moving=[];
       targetNames.forEach(name=>{

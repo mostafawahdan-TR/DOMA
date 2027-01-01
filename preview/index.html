@@ -6,21 +6,27 @@
 <meta name="color-scheme" content="light dark">
 <title>DOMA</title>
 <meta name="description" content="نزّل DOMA كتطبيق مجاني على التليفون والكمبيوتر — مساعد ذكاء اصطناعي يكتب ويبحث ويعمل صور وسكربتات وكود وأفكار. Download the free DOMA app for phone and computer.">
-<link rel="manifest" href="manifest.json">
+<link id="domaManifest" rel="manifest" href="manifest.json">
+<script id="doma-preview-sw-register">
+(function(){
+  if(!("serviceWorker" in navigator)||location.protocol!=="https:"||window.__DOMA_SW_REGISTERED__)return;
+  window.__DOMA_SW_REGISTERED__=true;
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("./sw.js",{scope:"./"})
+      .then(function(reg){console.info("DOMA Preview Service Worker registered",reg.scope);})
+      .catch(function(err){console.error("DOMA Preview Service Worker registration failed",err);});
+  });
+})();
+</script>
 <script>
 /* Chrome only installs a PWA whose manifest is a real same-origin file.
    If a build/publish step inlined the manifest as a data:/blob: URL,
    point the link back at the real file next to this page. */
 (function(){
-  var l=document.getElementById("domaManifest");
-  var href=l?l.getAttribute("href")||"":"";
-  if(!l||/^(data|blob):/i.test(href)){
-    if(l&&l.parentNode)l.parentNode.removeChild(l);
-    var n=document.createElement("link");
-    n.rel="manifest";
-    n.href="../assets/"+"manifest"+".webmanifest";
-    document.head.appendChild(n);
-  }
+  var l=document.querySelector('link[rel="manifest"]');
+  if(!l){l=document.createElement("link");l.rel="manifest";document.head.appendChild(l);}
+  var href=l.getAttribute("href")||"";
+  if(!href||/^(data|blob):/i.test(href))l.setAttribute("href","manifest.json");
 })();
 </script>
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">

@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: doma-integrity-\${{ github.ref }}
+  group: doma-integrity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   integrity:
@@ -31,8 +31,8 @@ jobs:
       - name: Publish manifest as a downloadable audit artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DOMA-SHA256-\${{ github.sha }}
-          path: \${{ runner.temp }}/DOMA_SHA256_MANIFEST.json
+          name: DOMA-SHA256-${{ github.sha }}
+          path: ${{ runner.temp }}/DOMA_SHA256_MANIFEST.json
           if-no-files-found: error
           retention-days: 90
       - name: Verify deployed Preview matches this commit

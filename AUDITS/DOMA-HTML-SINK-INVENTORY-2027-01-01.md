@@ -141,3 +141,19 @@ The literal scan in this report finds 105 `innerHTML` assignment lines in the fe
 ## Reproducibility
 
 Fetch the exact `main` source blob SHA above and rerun a literal scan for `.innerHTML =`. This list is tied to that source revision; line numbers will change with later commits.
+
+## Follow-up reconciliation (2027-01-01)
+
+A fresh fetch of `main:preview/index.html` returned the same source blob SHA `e5a68f314dc1fc56affa123e47f9a2edd14cc05d` and 13,102 lines.
+
+Three distinct metrics must not be conflated:
+
+- Literal occurrences of the token `innerHTML`: **108**.
+- Assignment expressions matching `innerHTML\\s*=`: **105**.
+- Inventory rows/lines recorded in this report: **105**.
+
+The existing `preview/reports/doma-master-audit.mjs` uses `count('innerHTML')`, which counts every token occurrence, not assignment sinks. It therefore measures a different thing from the 105 assignment expressions. Its current companion metrics on this exact source are: `outerHTML` token occurrences 2; `localStorage` 100; `serviceWorker.register` 0; `DOMPurify` 0; secret-key regex matches 0. The 106 figure in the earlier audit remains unexplained and must be traced to its exact script, source revision, and matching rule before being accepted.
+
+The same fresh source fetch still contains `window.DOMA_BUILD="preview-v141-phase1-20261229"` (line 13099), not a v149 build marker. This does not alone prove what GitHub Pages is currently serving, but the source marker cannot substantiate the reported v149 live verification. Verify the deployed response independently and then update the marker in a controlled Preview-only change if appropriate.
+
+No production/root file was modified. This follow-up changes only this audit document on `audit/html-sink-inventory-20270101`.

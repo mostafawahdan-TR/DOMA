@@ -97,7 +97,7 @@ import * as THREE from 'three';
         b.quaternion.copy(b0.q).multiply(eulerQ(swing,0,side*swing*.10));
       });
       const root=bones.root;
-      if(root){
+      if(root&&base.root){
         // Restore the captured baseline before applying breathing; never accumulate frame offsets.
         root.position.copy(base.root.p);
         root.position.y=base.root.p.y+Math.sin(t*2.0)*p.breath*factor;

@@ -1,0 +1,50 @@
+name: DOMA Version Integrity
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: doma-integrity-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integrity:
+    name: Source and artifact integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run integrity unit tests
+        run: node --test tests/doma-integrity.test.mjs
+      - name: Generate SHA-256 manifest for this exact commit
+        run: node tools/doma-integrity.mjs --write "$RUNNER_TEMP/DOMA_SHA256_MANIFEST.json"
+      - name: Publish manifest as a downloadable audit artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DOMA-SHA256-\${{ github.sha }}
+          path: \${{ runner.temp }}/DOMA_SHA256_MANIFEST.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Verify deployed Preview matches this commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DOMA_PREVIEW_BASE_URL: https://mostafawahdan-tr.github.io/DOMA/
+        shell: bash
+        run: |
+          for attempt in $(seq 1 18); do
+            echo "Preview verification attempt $attempt/18"
+            if node tools/doma-integrity.mjs --verify-live "$DOMA_PREVIEW_BASE_URL"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::The deployed Preview does not match the source files at this commit."
+          exit 1

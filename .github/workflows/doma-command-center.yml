@@ -1,0 +1,60 @@
+name: DOMA Command Center — Task Intake
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: doma-command-intake-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.event.comment.author_association == 'OWNER' &&
+      startsWith(github.event.comment.body, '/doma-task ')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate command and enqueue task as a GitHub issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_ISSUE: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${COMMENT_BODY}" =~ ^/doma-task[[:space:]]+(gemini|juno|chatgpt)[[:space:]]+([A-Z]+-[0-9]+)$ ]]; then
+            AGENT="${BASH_REMATCH[1]}"
+            TASK_ID="${BASH_REMATCH[2]}"
+          else
+            gh api "repos/${REPOSITORY}/issues/${SOURCE_ISSUE}/comments" \
+              -f body="DOMA Command Center: command not accepted. Use exactly: `/doma-task gemini VIDEO-001` (agent: gemini|juno|chatgpt; task ID: e.g. VIDEO-001). No task was queued."
+            exit 0
+          fi
+
+          TITLE="[DOMA QUEUE] ${TASK_ID} — ${AGENT}"
+          BODY="$(printf '%s\n' \
+            "## DOMA task queue entry" \
+            "" \
+            "- Task ID: ${TASK_ID}" \
+            "- Requested agent: ${AGENT}" \
+            "- Requested from issue: #${SOURCE_ISSUE}" \
+            "- Original command: ${COMMENT_URL}" \
+            "- Queue status: QUEUED — NOT DISPATCHED" \
+            "" \
+            "This intake workflow records the task only. It does not invoke an AI provider, write repository files, merge, or deploy." \
+            "" \
+            "A separately reviewed agent runner must claim this task and return evidence on its assigned work branch.")"
+
+          TASK_URL="$(gh issue create --repo "${REPOSITORY}" --title "${TITLE}" --body "${BODY}")"
+
+          gh api "repos/${REPOSITORY}/issues/${SOURCE_ISSUE}/comments" \
+            -f body="DOMA Command Center: task ${TASK_ID} was added to the queue for ${AGENT}. Status: QUEUED — NOT DISPATCHED. ${TASK_URL}"

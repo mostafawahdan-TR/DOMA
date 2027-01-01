@@ -1,0 +1,29 @@
+name: DOMA Command Center Queue Tests
+
+on:
+  pull_request:
+    paths:
+      - "preview/doma-task-queue.js"
+      - "tests/doma-task-queue.test.mjs"
+      - ".github/workflows/doma-command-center-tests.yml"
+  push:
+    branches:
+      - "orchestration/doma-command-center-v1"
+    paths:
+      - "preview/doma-task-queue.js"
+      - "tests/doma-task-queue.test.mjs"
+      - ".github/workflows/doma-command-center-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  queue-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Run offline queue tests
+        run: node --test tests/doma-task-queue.test.mjs

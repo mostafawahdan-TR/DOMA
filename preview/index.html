@@ -2225,25 +2225,35 @@ function generateImage(promptEn,sizeKey,styleKey,seed,onWait,signal){
   __imgGenQueue=result.then(function(){},function(){});
   return result;
 }
-function generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal){
+function generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal,skipLocal,skipOwn){
   /* DOMA own worker first: when the owner endpoint is configured, generation
      is produced by DOMA's own GPU worker, not any external image website. */
   var ownEndpoint="";try{ownEndpoint=(localStorage.getItem("doma-image-endpoint")||"").trim();}catch(e){}
   /* DOMA local engine: free generation on the user's own device GPU (WebGPU) */
   var localGen=false;try{localGen=localStorage.getItem("doma-local-gen")==="1";}catch(e){}
-  if(localGen&&navigator.gpu){
+  if(!skipLocal&&localGen&&navigator.gpu){
     return import("/DOMA/local/doma-local-image.js").catch(function(){return import("local/doma-local-image.js");})
       .then(function(m){return m.domaLocalGenerate(realisticImagePrompt(promptEn),seed,function(p){
         if(onWait&&p&&p.message)onWait(0);});})
-      .then(function(blob){return{blob:blob,url:URL.createObjectURL(blob),prompt:promptEn,provider:"DOMA"};});
+      .then(function(blob){return{blob:blob,url:URL.createObjectURL(blob),prompt:promptEn,provider:"DOMA"};})
+      .catch(function(err){
+        if(signal&&signal.aborted)throw err;
+        console.warn("DOMA local image engine failed; trying the configured image provider.");
+        return generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal,true,false);
+      });
   }
-  if(ownEndpoint){
+  if(!skipOwn&&ownEndpoint){
     var wh0=IMG_SIZES[sizeKey]||IMG_SIZES.sq;
     return fetchTimeout(ownEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({prompt:realisticImagePrompt(promptEn),width:wh0[0],height:wh0[1],seed:seed}),signal:signal},180000)
       .then(function(r){if(!r.ok)throw new Error("DOMA worker "+r.status);return r.blob();})
       .then(function(blob){if(!blob||blob.size<1024)throw new Error("DOMA worker empty image");
-        return{blob:blob,url:URL.createObjectURL(blob),prompt:promptEn,provider:"DOMA"};});
+        return{blob:blob,url:URL.createObjectURL(blob),prompt:promptEn,provider:"DOMA"};})
+      .catch(function(err){
+        if(signal&&signal.aborted)throw err;
+        console.warn("DOMA image worker failed; falling back to the free image provider.");
+        return generateImageNow(promptEn,sizeKey,styleKey,seed,onWait,signal,true,true);
+      });
   }
 
   var wh=IMG_SIZES[sizeKey]||IMG_SIZES.sq;

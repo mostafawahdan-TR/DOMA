@@ -189,3 +189,8 @@ Reviewed the exact source blob `e5a68f314dc1fc56affa123e47f9a2edd14cc05d` (13,10
 2. **Harden invariant**: attachment chip image URL; current producer is `URL.createObjectURL()` after image validation, but renderer does not enforce that contract.
 3. **Test before closure**: Markdown escaping/rendering, code highlighting and sandboxed preview; include `<script>`, event-handler attributes, SVG payloads, `javascript:`/ `data:` URLs, malformed Markdown links, and hostile imported book metadata.
 4. **No remediation committed in this update**: this is documentation-only on `audit/html-sink-inventory-20270101`; `main`, `preview/index.html`, production, credentials, and deployment remain unchanged.
+
+
+### Renderer helper follow-up
+
+A subsequent static read of `highlightCode()` confirms that both matched tokens and untouched code segments are passed through `esc()` before being wrapped in syntax-highlighting spans. `renderMath()` receives text that has already passed through `esc(src)` in `renderMarkdown()`; the generated `sup`/`sub` tags are renderer-owned markup. This reduces the concern for direct markup breakout in those helpers, but does not replace browser regression tests for malformed input, entity handling, link parsing, and sandbox behavior. No browser test was run.

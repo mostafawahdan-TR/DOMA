@@ -157,3 +157,35 @@ The existing `preview/reports/doma-master-audit.mjs` uses `count('innerHTML')`, 
 The same fresh source fetch still contains `window.DOMA_BUILD="preview-v141-phase1-20261229"` (line 13099), not a v149 build marker. This does not alone prove what GitHub Pages is currently serving, but the source marker cannot substantiate the reported v149 live verification. Verify the deployed response independently and then update the marker in a controlled Preview-only change if appropriate.
 
 No production/root file was modified. This follow-up changes only this audit document on `audit/html-sink-inventory-20270101`.
+
+
+## Caller and data-flow trace (2027-01-01)
+
+Reviewed the exact source blob `e5a68f314dc1fc56affa123e47f9a2edd14cc05d` (13,102 lines). This is a static source trace; no browser execution was performed.
+
+### `liveBubble()` raw HTML methods
+
+- `liveBubble().html(h)`: exactly **one direct call site** in the current source, inside `doBooks()` (source lines 3721-3725). Its value is `renderMarkdown(partial) + booksHtml(books)`.
+- `renderMarkdown()` first applies `esc(src)` before Markdown parsing. Markdown-generated HTML is built from escaped text; links are restricted by the Markdown link patterns to `http(s)` syntax, and link labels remain escaped. Code-fence content passes through `highlightCode()`; the code preview iframe is sandboxed with `allow-scripts` and no `allow-same-origin`. This is a promising boundary, but needs malicious-input browser tests and review of `highlightCode()` before calling it proven safe.
+- `booksHtml()` escapes title, author, source, URL attributes and only emits cover images/links when `safeHttpUrl()` accepts the destination. The URL helper accepts only `http:` and `https:`.
+- Therefore the single current `.html()` caller is **not presently an obvious direct injection path from the book metadata or Markdown text**, but remains a raw-HTML sink whose safety depends on the complete renderer and browser behavior. Keep it in the regression suite.
+
+### `liveBubble().status(txt, extraHtml)`
+
+- `txt` is escaped with `esc(txt)` before insertion.
+- The optional `extraHtml` is concatenated raw. Current call sites pass only fixed, literal `<div class="img-skel">…</div>` markup from `doImageGen()` (four status updates) and the output of `booksHtml(books)` from `doBooks()`. No dynamic user text is passed as `extraHtml` in the reviewed source.
+- Current reviewed call-site count: **5 calls with a second argument** (four image skeleton updates and one books result); all other status calls pass status text only.
+- This is currently constrained by call-site construction, not by the method contract. Safer design: replace `extraHtml` with structured status variants or DOM nodes; until then, retain an explicit allowlist/constant-only rule and tests.
+
+### Attachment preview URL
+
+- `handleFiles()` creates image preview URLs only after `validateImageUpload(file)` accepts the file, using `URL.createObjectURL(f)` (source lines 3380-3394 in this baseline; re-check line numbers against the exact file if changed).
+- The object URL is stored as `attachments[].url`; `renderAttachChips()` interpolates it directly into an image `src` without escaping or scheme validation (lines 3127-3135).
+- The currently observed producer is browser-generated `blob:` URL, not an arbitrary remote/user-supplied URL. Thus the immediate exploitability is lower than an unconstrained URL sink, but the sink relies on an implicit invariant. Make the invariant explicit by validating the `blob:` URL form or by creating the image element with DOM APIs and assigning the generated object URL to `img.src`; never broaden this to arbitrary schemes. Continue revoking URLs on removal/clear.
+
+### Revised triage
+
+1. **Keep open / harden**: raw `liveBubble().html()` and `status(extraHtml)` APIs; current callers appear constrained, but the API permits arbitrary HTML and should be narrowed.
+2. **Harden invariant**: attachment chip image URL; current producer is `URL.createObjectURL()` after image validation, but renderer does not enforce that contract.
+3. **Test before closure**: Markdown escaping/rendering, code highlighting and sandboxed preview; include `<script>`, event-handler attributes, SVG payloads, `javascript:`/ `data:` URLs, malformed Markdown links, and hostile imported book metadata.
+4. **No remediation committed in this update**: this is documentation-only on `audit/html-sink-inventory-20270101`; `main`, `preview/index.html`, production, credentials, and deployment remain unchanged.

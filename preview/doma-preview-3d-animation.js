@@ -40,6 +40,13 @@ import * as THREE from 'three';
       note:"The GLB has no morph targets or eyelid bones; eye blinking requires a face-rig asset update."
     };
     window.DOMA_ANIMATION_DIAGNOSTICS=diag;
+    if(new URLSearchParams(location.search).has("domaDebug")){
+      const panel=document.createElement("pre");
+      panel.id="doma-preview-motion-debug";
+      panel.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;width:min(320px,92vw);max-height:34vh;overflow:auto;margin:0;padding:9px;border:1px solid #36baff;border-radius:9px;background:rgba(3,8,28,.94);color:#e6f6ff;font:10px/1.4 ui-monospace,monospace;white-space:pre-wrap;direction:ltr;text-align:left;pointer-events:none";
+      document.body.appendChild(panel);
+      setInterval(()=>{panel.textContent="DOMA LIVE BONE MOTION\\n"+JSON.stringify({engine:diag.engine,loaded:diag.loaded,attached:diag.attached,state:diag.state,frames:diag.frames,changedBones:diag.changedBones,maxDelta:diag.maxDelta,movingBones:diag.movingBones,clips:diag.clips,faceRigAvailable:diag.faceRigAvailable,eyeBlinkAvailable:diag.eyeBlinkAvailable,errors:diag.errors},null,1)},500);
+    }
 
     let state="welcome",active=actions.welcome||actions.heart||null;
     let base=null,captureAt=performance.now()+450,motionEpoch=performance.now();

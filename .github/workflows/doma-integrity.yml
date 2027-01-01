@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Run integrity unit tests
-        run: node --test tests/doma-integrity.test.mjs
+        run: node --test tests/doma-integrity.test.mjs tests/image-generation-fallback.test.mjs
       - name: Generate SHA-256 manifest for this exact commit
         run: node tools/doma-integrity.mjs --write "$RUNNER_TEMP/DOMA_SHA256_MANIFEST.json"
       - name: Publish manifest as a downloadable audit artifact

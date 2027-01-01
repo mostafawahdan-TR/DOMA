@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>DOMA 3D Bone Animation Lab</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 15%,#122b49,#050b18 70%);color:#e9f5ff;font:14px system-ui,sans-serif;text-align:center;min-height:100vh}
+header{padding:14px 12px 4px}h1{font-size:19px;margin:0 0 4px}.sub{opacity:.7;font-size:12px}
+#stage{width:min(100vw,560px);height:min(68vh,650px);min-height:360px;margin:8px auto 0;position:relative}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+#status{position:absolute;left:10px;right:10px;top:8px;padding:8px;border-radius:9px;background:#071321d9;border:1px solid #244767;text-align:left;font:11px/1.45 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none}
+#controls{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;padding:10px 12px 22px}
+button{border:1px solid #2878b9;background:#0d2540;color:#eaf6ff;border-radius:18px;padding:9px 13px;font-weight:600}
+button.active{background:#145a91;border-color:#62c4ff}
+#log{max-width:560px;margin:0 auto 20px;padding:0 12px;color:#a9c8e2;font:11px/1.5 ui-monospace,monospace;text-align:left}
+</style></head>
+<body>
+<header><h1>DOMA 3D — Real Bone Animation Test</h1><div class="sub">Original GLB • procedural skeletal motion • Android verification</div></header>
+<div id="stage"><canvas id="c"></canvas><pre id="status">Loading original DOMA character…</pre></div>
+<div id="controls">
+<button data-state="welcome" class="active">Welcome</button><button data-state="idle">Idle</button><button data-state="working">Working</button><button data-state="listening">Listening</button><button data-state="thinking">Thinking</button><button data-state="speaking">Speaking</button><button data-state="celebrating">Celebrate</button>
+</div><pre id="log"></pre>
+<script src="../assets/b64/doma-final-3d-0.js?v=fix7"></script><script src="../assets/b64/doma-final-3d-1.js?v=fix7"></script><script src="../assets/b64/doma-final-3d-2.js?v=fix7"></script><script src="../assets/b64/doma-final-3d-3.js?v=fix7"></script><script src="../assets/b64/doma-final-3d-4.js?v=fix7"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const canvas=document.getElementById('c'),status=document.getElementById('status'),log=document.getElementById('log');
+const report={three:THREE.REVISION,loaded:false,clips:[],bones:[],requiredBones:['root','head','arm_L','arm_R','leg_L','leg_R'],missingBones:[],animationMethod:'procedural direct bone quaternion/position transforms on original GLB',state:'welcome',frames:0,changedBones:0,maxWorldDelta:0,skeletalTransformEvidence:false,errors:[],motionSamples:[]};
+const say=()=>{status.textContent=JSON.stringify(report,(k,v)=>k==='motionSamples'?v.slice(-4):v,2)};
+try{
+ if(!Array.isArray(window.DOMA_FINAL_3D_PARTS)||window.DOMA_FINAL_3D_PARTS.length!==5)throw Error('GLB parts missing: expected 5 chunks');
+ const bin=atob(window.DOMA_FINAL_3D_PARTS.join('')),bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ const gltfUrl=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
+ const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setClearColor(0x000000,0);
+ const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ scene.add(new THREE.HemisphereLight(0xd9edff,0x25334b,2.0));
+ const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(2,4,5);scene.add(key);
+ const fill=new THREE.DirectionalLight(0x63baff,1.0);fill.position.set(-3,1,-3);scene.add(fill);
+ const loader=new GLTFLoader();
+ loader.load(gltfUrl,gltf=>{
+  try{
+   const model=gltf.scene;scene.add(model);
+   const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+   model.position.sub(center);const maxDim=Math.max(size.x,size.y,size.z)||1;model.scale.setScalar(1.7/maxDim);
+   const sphere=new THREE.Sphere();new THREE.Box3().setFromObject(model).getBoundingSphere(sphere);
+   camera.position.set(0,0,Math.max(2.8,sphere.radius*3.4));camera.lookAt(0,0,0);
+   const resize=()=>{const r=canvas.getBoundingClientRect(),w=Math.max(1,Math.round(r.width*renderer.getPixelRatio())),h=Math.max(1,Math.round(r.height*renderer.getPixelRatio()));if(canvas.width!==w||canvas.height!==h){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}};
+   new ResizeObserver(resize).observe(canvas);resize();
+   const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
+   const names=Object.keys(bones);report.bones=names;report.missingBones=report.requiredBones.filter(n=>!bones[n]);report.clips=gltf.animations.map(a=>({name:a.name,duration:a.duration,tracks:a.tracks.length}));
+   if(!names.length)throw Error('Original GLB loaded but contains no THREE.Bone objects');
+   if(report.missingBones.length)throw Error('Original GLB rig is missing required bones: '+report.missingBones.join(', '));
+   const base={};for(const [name,b] of Object.entries(bones))base[name]={q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()};
+   const pick=(...keys)=>keys.map(k=>bones[k]).filter(Boolean);
+   const root=pick('root')[0]||model,head=pick('head')[0],arms=pick('arm_L')[0]&&pick('arm_R')[0]?[bones.arm_L,bones.arm_R]:[],legs=pick('leg_L')[0]&&pick('leg_R')[0]?[bones.leg_L,bones.leg_R]:[];
+   const presets={
+    welcome:{head:.07,arms:.28,legs:.025,root:.018},
+    idle:{head:.035,arms:.045,legs:.012,root:.012},
+    working:{head:.10,arms:.20,legs:.018,root:.012},
+    listening:{head:.17,arms:.035,legs:.008,root:.008},
+    thinking:{head:.13,arms:.12,legs:.01,root:.012},
+    speaking:{head:.09,arms:.24,legs:.012,root:.018},
+    celebrating:{head:.12,arms:.48,legs:.10,root:.045}
+   };
+   let state='welcome',start=performance.now(),lastSample=0;
+   const setState=s=>{if(!presets[s])return;state=s;start=performance.now();report.state=s;document.querySelectorAll('[data-state]').forEach(b=>b.classList.toggle('active',b.dataset.state===s));};
+   document.querySelectorAll('[data-state]').forEach(b=>b.addEventListener('click',()=>setState(b.dataset.state)));
+   window.doma3DBoneTest={report,setState};
+   report.loaded=true;report.modelSize={x:size.x,y:size.y,z:size.z};report.webgl=renderer.getContext().getParameter(renderer.getContext().VERSION);
+   const prev=new Map();names.forEach(n=>prev.set(n,bones[n].matrixWorld.clone()));
+   const clock=new THREE.Clock();
+   function frame(){
+    requestAnimationFrame(frame);const t=performance.now()/1000,dt=clock.getDelta(),p=presets[state],phase=(performance.now()-start)/1000;
+    // Procedural transforms animate the original GLB skeleton directly; no video, sprite, or replacement model.
+    if(head){head.quaternion.copy(base.head.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t*1.7)*p.head,Math.sin(t*.8)*p.head*.35,Math.sin(t*1.2)*p.head*.65,'XYZ')))}
+    if(arms.length===2){for(let i=0;i<2;i++){const sign=i===0?-1:1,amp=p.arms;const wave=Math.sin(t*(state==='celebrating'?4.2:2.1)+i*Math.PI)*amp;arms[i].quaternion.copy(base[arms[i].name].q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(wave*.65,0,sign*(wave+(state==='celebrating'?.35:0)),'XYZ')))}}
+    if(legs.length===2){for(let i=0;i<2;i++){const swing=Math.sin(t*2.6+i*Math.PI)*p.legs;legs[i].quaternion.copy(base[legs[i].name].q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(swing,0,0,'XYZ')))}}
+    if(root!==model){root.position.copy(base.root.p);root.position.y+=Math.sin(t*2.0)*p.root;}
+    model.updateMatrixWorld(true);
+    let changed=0,maxDelta=0;
+    for(const n of names){const b=bones[n],old=prev.get(n),now=b.matrixWorld;let d=0;for(let k=0;k<16;k++)d=Math.max(d,Math.abs(now.elements[k]-old.elements[k]));if(d>1e-5)changed++;maxDelta=Math.max(maxDelta,d);old.copy(now)}
+    const targetBoneDeltas={};for(const n of report.requiredBones){const b=bones[n],b0=base[n];targetBoneDeltas[n]=Math.max(b.quaternion.angleTo(b0.q),b.position.distanceTo(b0.p));}
+    const movingTargetBones=report.requiredBones.filter(n=>targetBoneDeltas[n]>1e-5);
+    report.changedBones=changed;report.maxWorldDelta=maxDelta;report.targetBoneDeltas=targetBoneDeltas;report.movingTargetBones=movingTargetBones;report.frames++;report.skeletalTransformEvidence=movingTargetBones.length>0&&maxDelta>1e-5;
+    renderer.render(scene,camera);
+    if(performance.now()-lastSample>500){lastSample=performance.now();report.motionSamples.push({state,changedBones:changed,maxWorldDelta:Number(maxDelta.toFixed(6)),movingTargetBones,targetBoneDeltas,skeletalTransformEvidence:report.skeletalTransformEvidence,frames:report.frames});if(report.motionSamples.length>12)report.motionSamples.shift();say()}
+   }
+   say();frame();
+  }catch(e){report.errors.push(String(e&&e.stack||e));say()}
+ },undefined,e=>{report.errors.push('GLB load failed: '+String(e&&e.message||e));say()});
+}catch(e){report.errors.push(String(e&&e.stack||e));say()}
+</script></body></html>

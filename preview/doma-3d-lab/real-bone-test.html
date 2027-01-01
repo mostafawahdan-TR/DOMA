@@ -50,8 +50,9 @@ try{
    const resize=()=>{const r=canvas.getBoundingClientRect(),w=Math.max(1,Math.round(r.width*renderer.getPixelRatio())),h=Math.max(1,Math.round(r.height*renderer.getPixelRatio()));if(canvas.width!==w||canvas.height!==h){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}};
    new ResizeObserver(resize).observe(canvas);resize();
    const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
-   const names=Object.keys(bones);report.bones=names;report.clips=gltf.animations.map(a=>({name:a.name,duration:a.duration,tracks:a.tracks.length}));
+   const names=Object.keys(bones);report.bones=names;report.missingBones=report.requiredBones.filter(n=>!bones[n]);report.clips=gltf.animations.map(a=>({name:a.name,duration:a.duration,tracks:a.tracks.length}));
    if(!names.length)throw Error('Original GLB loaded but contains no THREE.Bone objects');
+   if(report.missingBones.length)throw Error('Original GLB rig is missing required bones: '+report.missingBones.join(', '));
    const base={};for(const [name,b] of Object.entries(bones))base[name]={q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()};
    const pick=(...keys)=>keys.map(k=>bones[k]).filter(Boolean);
    const root=pick('root')[0]||model,head=pick('head')[0],arms=pick('arm_L')[0]&&pick('arm_R')[0]?[bones.arm_L,bones.arm_R]:[],legs=pick('leg_L')[0]&&pick('leg_R')[0]?[bones.leg_L,bones.leg_R]:[];

@@ -16,8 +16,8 @@ import * as THREE from 'three';
 
     const names=Object.keys(actions);
     const presets={
-      welcome:{head:.026,arms:.014,legs:.006,breath:.004,frequency:1.35},
-      idle:{head:.032,arms:.020,legs:.008,breath:.006,frequency:1.45},
+      welcome:{head:.042,arms:.040,legs:.008,breath:.009,frequency:1.35},
+      idle:{head:.038,arms:.030,legs:.010,breath:.009,frequency:1.45},
       working:{head:.052,arms:.105,legs:.018,breath:.005,frequency:2.8},
       listening:{head:.105,arms:.014,legs:.006,breath:.004,frequency:1.15},
       thinking:{head:.082,arms:.052,legs:.008,breath:.004,frequency:1.05},
@@ -56,7 +56,7 @@ import * as THREE from 'three';
     };
     const eulerQ=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,"XYZ"));
     const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const factor=reduced?.25:1;
+    const factor=reduced ? 0.25 : 1;
 
     mixer.update=function(delta){
       originalUpdate(delta);
@@ -77,7 +77,7 @@ import * as THREE from 'three';
       }
       [["arm_L",-1],["arm_R",1]].forEach(([name,side],i)=>{
         const b=bones[name],b0=base[name];if(!b||!b0)return;
-        const phase=t*p.frequency+(i*Math.PI);
+        const phase=t*p.frequency;
         const swing=Math.sin(phase)*p.arms*factor;
         b.quaternion.copy(b0.q).multiply(eulerQ(
           swing*.58,Math.sin(phase*.55)*p.arms*.12*factor,

@@ -53,3 +53,7 @@
 2027-01-01 History correction: after reload, opening History shows saved test conversation; headless PASS. Device not proven.
 
 2027-01-01 Audio band: mic button visible 44px mobile headless, pageErrors []. Real speech/device not proven.
+
+2027-01-01 Files band audit: camera/photos/files/import/memory inputs exist in Preview. Real upload/parse/device not proven.
+
+2027-01-01 Owner device screenshot: identity overlapped greeting. Display-only fix shrinks identity when messages exist and pads thread; local history test PASS. Device recheck pending.

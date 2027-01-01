@@ -59,3 +59,9 @@
 2027-01-01 Owner device screenshot: identity overlapped greeting. Display-only fix shrinks identity when messages exist and pads thread; local history test PASS. Device recheck pending.
 
 2027-01-01 Owner requested smaller top-center identity like Juno avatar screenshot. Display-only size 120px/name 18px; local screenshot captured. Device/live pending.
+
+2027-01-01 Latest Preview reference v146 saved by owner request; identity size live marker verified. Settings regression executed.
+
+2027-01-01 Owner device screenshot v146: smaller identity visible, chat reply visible. Book-writing intent asked clarifying questions instead of starting content; needs repair.
+
+2027-01-01 Regression after book intent: core/settings/tabs headless PASS pageErrors [].

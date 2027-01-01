@@ -1,27 +1,9 @@
-<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>DOMA 3D Lab</title>
-<body style="margin:0;background:#07111f;color:#fff;font-family:sans-serif;text-align:center">
-<h2>DOMA 3D Lab</h2><canvas id="c" width="360" height="450" style="width:240px;height:300px"></canvas>
-<div id="log" style="white-space:pre-wrap;text-align:left;padding:12px"></div>
-<button id="export">Export JSON</button>
-<script src="../assets/b64/doma-final-3d-0.js?v=fix6"></script><script src="../assets/b64/doma-final-3d-1.js?v=fix6"></script><script src="../assets/b64/doma-final-3d-2.js?v=fix6"></script><script src="../assets/b64/doma-final-3d-3.js?v=fix6"></script><script src="../assets/b64/doma-final-3d-4.js?v=fix6"></script>
-<script src="../doma-animation-manifest.js"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module">
-import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-const report={userAgent:navigator.userAgent,three:THREE.REVISION,clips:[],errors:[],frames:0,mixerUpdates:0,changedBones:0};
-const log=document.getElementById('log');const show=()=>log.textContent=JSON.stringify(report,null,2);
-const bin=atob(window.DOMA_FINAL_3D_PARTS.join('')),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-const url=URL.createObjectURL(new Blob([arr],{type:'model/gltf-binary'}));
-const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),alpha:true,antialias:true});
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,.8,.1,100);camera.position.z=3.2;
-scene.add(new THREE.AmbientLight(0xffffff,2.2));const l=new THREE.DirectionalLight(0xffffff,2);l.position.set(1,2,3);scene.add(l);
-new GLTFLoader().load(url,gltf=>{scene.add(gltf.scene);const box=new THREE.Box3().setFromObject(gltf.scene),c=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());gltf.scene.position.sub(c);gltf.scene.scale.setScalar(1.55/Math.max(size.x,size.y,size.z));
-report.clips=gltf.animations.map(x=>x.name);const mixer=new THREE.AnimationMixer(gltf.scene),actions={};gltf.animations.forEach(x=>actions[x.name]=mixer.clipAction(x).setLoop(THREE.LoopPingPong,Infinity));
-const bones=[];gltf.scene.traverse(o=>{if(o.isBone)bones.push(o)});report.bones=bones.map(b=>b.name);
-const before=bones.map(b=>b.quaternion.toArray());let current=null,idx=0;const states=['welcome','DOMA_RIGAction','explaining','heart','listening','thinking','thumbs','celebrate'];
-function play(){const next=actions[states[idx%states.length]];next.reset().play();if(current)current.crossFadeTo(next,.35,false);current=next;report.current=states[idx%states.length];idx++}
-play();setInterval(play,4000);const clock=new THREE.Clock();
-function loop(){requestAnimationFrame(loop);mixer.update(clock.getDelta());report.mixerUpdates++;renderer.render(scene,camera);report.frames++;report.changedBones=bones.filter((b,i)=>b.quaternion.toArray().some((v,j)=>Math.abs(v-before[i][j])>.001)).length;if(report.frames%30===0)show()}loop();show();
-},undefined,e=>{report.errors.push(String(e));show()});
-document.getElementById('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='doma-3d-lab.json';a.click()};
-</script></body>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0;url=real-bone-test.html">
+<title>DOMA 3D Lab</title></head>
+<body style="margin:0;background:#07111f;color:#fff;font:16px system-ui;padding:24px">
+<p>Opening the isolated DOMA real-bone animation test…</p>
+<p><a href="real-bone-test.html" style="color:#72c8ff">Open the animation test</a></p>
+<script>location.replace('real-bone-test.html'+location.search);</script>
+</body></html>

@@ -3,7 +3,7 @@
 <h2>DOMA 3D Lab</h2><canvas id="c" width="360" height="450" style="width:240px;height:300px"></canvas>
 <div id="log" style="white-space:pre-wrap;text-align:left;padding:12px"></div>
 <button id="export">Export JSON</button>
-<script src="../assets/b64/doma-final-3d-0.js?v=fix4"></script><script src="../assets/b64/doma-final-3d-1.js?v=fix4"></script><script src="../assets/b64/doma-final-3d-2.js?v=fix4"></script><script src="../assets/b64/doma-final-3d-3.js?v=fix4"></script><script src="../assets/b64/doma-final-3d-4.js?v=fix4"></script>
+<script src="../assets/b64/doma-final-3d-0.js?v=fix5"></script><script src="../assets/b64/doma-final-3d-1.js?v=fix5"></script><script src="../assets/b64/doma-final-3d-2.js?v=fix5"></script><script src="../assets/b64/doma-final-3d-3.js?v=fix5"></script><script src="../assets/b64/doma-final-3d-4.js?v=fix5"></script>
 <script src="../doma-animation-manifest.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -16,7 +16,7 @@ const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),alph
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,.8,.1,100);camera.position.z=3.2;
 scene.add(new THREE.AmbientLight(0xffffff,2.2));const l=new THREE.DirectionalLight(0xffffff,2);l.position.set(1,2,3);scene.add(l);
 new GLTFLoader().load(url,gltf=>{scene.add(gltf.scene);const box=new THREE.Box3().setFromObject(gltf.scene),c=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());gltf.scene.position.sub(c);gltf.scene.scale.setScalar(1.55/Math.max(size.x,size.y,size.z));
-report.clips=gltf.animations.map(x=>x.name);const mixer=new THREE.AnimationMixer(gltf.scene),actions={};gltf.animations.forEach(x=>actions[x.name]=mixer.clipAction(x));
+report.clips=gltf.animations.map(x=>x.name);const mixer=new THREE.AnimationMixer(gltf.scene),actions={};gltf.animations.forEach(x=>actions[x.name]=mixer.clipAction(x).setLoop(THREE.LoopPingPong,Infinity));
 const bones=[];gltf.scene.traverse(o=>{if(o.isBone)bones.push(o)});report.bones=bones.map(b=>b.name);
 const before=bones.map(b=>b.quaternion.toArray());let current=null,idx=0;const states=['welcome','DOMA_RIGAction','explaining','heart','listening','thinking','thumbs','celebrate'];
 function play(){const next=actions[states[idx%states.length]];next.reset().play();if(current)current.crossFadeTo(next,.35,false);current=next;report.current=states[idx%states.length];idx++}

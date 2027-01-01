@@ -1,0 +1,3 @@
+# Historical Baseline — Not Current Verification
+
+Inspected on 2026-12-30: DOMA_CAPABILITY_MATRIX.md, DOMA_BACKLOG.md, DOMA_PROJECT_STATUS.md, DOMA_ARCHITECTURE.md and DOMA_HANDOFF.md. Those files state last update 2026-12-19. Treat them as historical evidence and reconcile against current code/tests before marking numbered capabilities complete. Historical matrix includes chat, search, image generation/retrieval, TTS, document extraction, code preview, account sync and Android; it also records limitations including image understanding/editing, live voice, native document generation, cross-device validation and server-side AI gateway. None is asserted as current verified status here.

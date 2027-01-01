@@ -65,3 +65,7 @@
 2027-01-01 Owner device screenshot v146: smaller identity visible, chat reply visible. Book-writing intent asked clarifying questions instead of starting content; needs repair.
 
 2027-01-01 Regression after book intent: core/settings/tabs headless PASS pageErrors [].
+
+2027-01-01 Book-writing fix live marker verified v147; owner retest pending.
+
+2027-01-01 Owner criticism recorded: identity size first fix insufficient on device, character is video not real 3D, book intent failed. Strong identity fix v148 live marker verified, device recheck pending.

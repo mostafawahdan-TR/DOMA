@@ -8,7 +8,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = "mostafawahdan-TR/DOMA";
 const LIVE_FILES = ["preview/index.html", "preview/sw.js", "preview/manifest.json"];
 export function sha256(data) { return createHash("sha256").update(data).digest("hex"); }
-export function parseBuildId(html) { return html.match(/window\\.DOMA_BUILD\\s*=\\s*["']([^"']+)["']/)?.[1] ?? null; }
+export function parseBuildId(html) { return html.match(/window\.DOMA_BUILD\s*=\s*["']([^"']+)["']/)?.[1] ?? null; }
 export function compareManifests(expected, actual) {
   const problems = [];
   if (expected.schema_version !== actual.schema_version) problems.push("schema_version");
@@ -24,7 +24,7 @@ export async function buildManifest() {
   const commit = git(["rev-parse", "HEAD"]);
   let branch = "detached";
   try { branch = git(["branch", "--show-current"]) || "detached"; } catch {}
-  const tracked = git(["ls-files", "-z"]).split("\\0").filter(Boolean).sort();
+  const tracked = git(["ls-files", "-z"]).split("\0").filter(Boolean).sort();
   const files = [];
   for (const relative of tracked) {
     const bytes = await readFile(path.join(ROOT, relative));
@@ -54,7 +54,7 @@ async function main() {
     if (!value) throw new Error("Usage: --write <output.json>");
     const manifest = await buildManifest();
     await mkdir(path.dirname(path.resolve(value)), { recursive: true });
-    await writeFile(value, JSON.stringify(manifest, null, 2) + "\\n");
+    await writeFile(value, JSON.stringify(manifest, null, 2) + "\n");
     console.log("MANIFEST_WRITTEN", value, "COMMIT", manifest.commit_sha, "FILES", manifest.files.length, "BUILD", manifest.build_id);
     return;
   }

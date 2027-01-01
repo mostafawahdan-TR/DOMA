@@ -47,3 +47,9 @@
 2027-01-01 Owner approved merge/publish: Preview + master reports pushed to main commit bc80d029. Production root not changed. Live Pages/device verification pending.
 
 2027-01-01 Markdown XSS headless: script input escaped, bold rendered. Other innerHTML paths still need review.
+
+2027-01-01 History reload headless: message not visible in body after reload; storage check executed separately. Not claimed fixed.
+
+2027-01-01 History correction: after reload, opening History shows saved test conversation; headless PASS. Device not proven.
+
+2027-01-01 Audio band: mic button visible 44px mobile headless, pageErrors []. Real speech/device not proven.

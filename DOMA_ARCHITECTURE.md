@@ -6,3 +6,5 @@ Last updated: 2026-12-19
 - Backend: Supabase free tier — Auth magic-link, Postgres with RLS (profiles, conversations, usage_events, subscriptions), publishable key only in app.
 - Android: native WebView shell (com.mostafawahdan.doma) loading live site with offline fallback, native speech bridge, signed APK via permanent download page.
 - Known limits: no server AI gateway yet (no vision, no server usage limits), free email rate limit, Pollinations fallback puts prompt in URL.
+
+2027-01-01 Master execution: Preview published to main; external dependencies remain; pure owner infrastructure not proven.

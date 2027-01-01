@@ -5,3 +5,5 @@ Last updated: 2026-12-19
 - Each cycle: inspect repo+production, highest-priority safe task, test, deploy, verify live byte-match, document, report one outcome.
 - Rollback: git history on main; redeploy previous commit files. Never force-push.
 - Monitoring: daily cycle checks live pages, engines, Supabase anon-denied, secrets scan.
+
+2027-01-01 Live Preview marker verified; owner-device verification pending.

@@ -43,3 +43,7 @@
 2027-01-01 Regression rerun headless: core, four tabs, 17 settings sections, six sidebar modules all changed/passed with pageErrors []. Device/online/deep functions not proven.
 
 2027-01-01 Usage ledger foundation Preview-only; headless local total test PASS. Server enforcement/revenue/owner dashboard not complete.
+
+2027-01-01 Owner approved merge/publish: Preview + master reports pushed to main commit bc80d029. Production root not changed. Live Pages/device verification pending.
+
+2027-01-01 Markdown XSS headless: script input escaped, bold rendered. Other innerHTML paths still need review.

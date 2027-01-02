@@ -5840,7 +5840,7 @@ function speak(text){
   if(speaking){speechSynthesis.cancel();speaking=false;return;}
   var clean=String(text||"").replace(/```[\s\S]*?```/g,"").replace(/[#*>`\-]/g," ").slice(0,1200);
   var u=new SpeechSynthesisUtterance(clean);
-  u.lang=/[\u0600-\u06FF]/.test(clean)?"ar-EG":"en-US";
+  u.lang=/[\u0600-\u06FF]/.test(clean)?"ar-EG":"en-US";u.rate=.92;u.pitch=1;var vs=speechSynthesis.getVoices();u.voice=vs.find(v=>v.lang&&v.lang.startsWith(u.lang.slice(0,2))&&!/Google/i.test(v.name))||vs.find(v=>v.lang&&v.lang.startsWith(u.lang.slice(0,2)))||null;
   u.onend=function(){speaking=false;};
   u.onerror=function(e){speaking=false;
     if(e&&/^(canceled|interrupted)$/i.test(e.error||""))return;

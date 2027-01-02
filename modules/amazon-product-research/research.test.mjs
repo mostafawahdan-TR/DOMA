@@ -1,1 +1,16 @@
-import assert from 'node:assert';import{scoreProduct,margin}from'./research.mjs';assert.equal(scoreProduct({price:30,reviews:100,rating:4.5,margin:.4}).decision,'Go');assert.ok(margin({price:30,cost:8,fbaFee:5}).profit>0);console.log('AMAZON_RESEARCH_TESTS_PASS')
+import assert from 'node:assert';
+import {scoreProduct,margin,calculateFbaFee,calculateProductEconomics,RESULT_SOURCES} from './research.mjs';
+assert.equal(scoreProduct({price:30,reviews:100,rating:4.5,margin:.4}).decision,'Go');
+assert.ok(margin({price:30,cost:8,fbaFee:5}).profit>0);
+const fba=calculateFbaFee({weightKg:2,dimensionsCm:{length:20,width:10,height:5},baseFee:1,weightRatePerKg:2,volumeRatePerLiter:3});
+assert.equal(fba.value,8);assert.equal(fba.source,RESULT_SOURCES.ESTIMATE);
+const imported=calculateProductEconomics({price:30,cost:8,fbaFee:5,weightKg:1,dimensionsCm:{length:10,width:10,height:10},extraFees:2});
+assert.equal(imported.fbaFee,5);assert.equal(imported.sources.fbaFee,'IMPORTED_MEASURED');assert.equal(imported.sources.extraFees,'IMPORTED_MEASURED');assert.equal(imported.sources.margin,'CALCULATED');
+assert.equal(imported.profit,10.5);
+const estimated=calculateProductEconomics({price:30,cost:8,weightKg:2,dimensionsCm:{length:20,width:10,height:5},extraFees:1},{fbaRates:{baseFee:1,weightRatePerKg:2,volumeRatePerLiter:3}});
+assert.equal(estimated.fbaFee,8);assert.equal(estimated.sources.fbaFee,'ESTIMATE');assert.equal(estimated.sources.margin,'CALCULATED');assert.equal(estimated.extraFees,1);
+const noRates=calculateProductEconomics({price:30,cost:8,weightKg:2});assert.equal(noRates.fbaFee,null);assert.equal(noRates.sources.fbaFee,'ESTIMATE');assert.equal(noRates.margin,null);
+assert.throws(()=>calculateProductEconomics({price:30,cost:8,fbaFee:-1}));
+console.log('AMAZON_RESEARCH_TESTS_PASS');
+console.log('AMAZON_FBA_IMPORT_AND_RECALC_TESTS_PASS');
+console.log('AMAZON_SOURCE_PROVENANCE_TESTS_PASS');

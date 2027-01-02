@@ -71,14 +71,14 @@
   /* ---- UI ---- */
   var css = document.createElement('style');
   css.textContent =
-    '.dr-btn{display:block;width:100%;text-align:start;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;cursor:pointer}' +
-    '#domaResearch{position:fixed;inset:0;z-index:99998;background:rgba(10,14,24,.72);display:none;overflow:auto}' +
-    '#domaResearch .dr-card{max-width:860px;margin:24px auto;background:#101827;color:#eef2f8;border-radius:18px;padding:18px;font-family:system-ui,sans-serif}' +
-    '#domaResearch h2{margin:4px 0 12px;font-size:20px}#domaResearch h3{margin:16px 0 8px;font-size:16px}' +
+    '.dr-btn{display:block;width:100%;text-align:start;margin:8px 0;padding:14px;font-size:16px;font-weight:700;border-radius:12px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;cursor:pointer}' +
+    '#domaResearch{position:fixed;inset:0;width:100vw;height:100dvh;z-index:99998;background:#0b1220;display:none;overflow:auto}' +
+    '#domaResearch .dr-card{width:100%;min-height:100dvh;box-sizing:border-box;margin:0;background:#101827;color:#eef2f8;border-radius:0;padding:28px clamp(16px,4vw,56px);font-family:system-ui,sans-serif}' +
+    '#domaResearch h2{margin:4px 0 16px;font-size:clamp(26px,4vw,40px)}#domaResearch h3{margin:16px 0 8px;font-size:16px}' +
     '.dr-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}' +
     '.dr-tabs button{padding:8px 12px;border-radius:999px;border:1px solid #3a4a66;background:#182238;color:#eef2f8;cursor:pointer}' +
     '.dr-tabs button.on{background:#0e7490;border-color:#0e7490}' +
-    '.dr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}' +
+    '.dr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:1200px}' +
     '#domaResearch label{font-size:12px;color:#aebbd2;display:block}' +
     '#domaResearch input,#domaResearch select{width:100%;box-sizing:border-box;margin-top:3px;padding:9px;border-radius:10px;border:1px solid #3a4a66;background:#0b1220;color:#fff}' +
     '.dr-go{margin-top:12px;padding:11px 18px;border:0;border-radius:12px;background:#0e7490;color:#fff;font-weight:700;cursor:pointer}' +
@@ -135,6 +135,8 @@
       field('From', 'drFrom', 'text', 'Kuwait') + field('Destination country / city', 'drTo', 'text', 'Dubai') +
       field('Departure date', 'drDep', 'date') + field('Return date', 'drRet', 'date') +
       field('People', 'drPeople', 'number', '2') + field('Budget (total)', 'drBudget', 'number', '500') +
+      field('Duration (nights)', 'drNights', 'number', '3') + field('Travel month (1-12)', 'drMonth', 'number', '1') +
+      field('Travel year', 'drYear', 'number', '2027') +
       field('Preferences', 'drPref', 'text', 'direct, near beach…') + '</div>' +
       '<button class="dr-go" id="drGo" type="button">Search inside DOMA</button>' + settingsHTML();
     wireSettings(); resEl.innerHTML = '';
@@ -142,7 +144,7 @@
   }
   function travelSearch(kind) {
     var q = { type: kind, from: val('drFrom'), to: val('drTo'), departure: val('drDep'),
-              return: val('drRet'), people: val('drPeople'), budget: val('drBudget'), preferences: val('drPref') };
+              return: val('drRet'), people: val('drPeople'), budget: val('drBudget'), nights: val('drNights'), month: val('drMonth'), year: val('drYear'), preferences: val('drPref') };
     if (!q.to) { resEl.innerHTML = '<div class="dr-warn">Enter a destination first.</div>'; return; }
     var p = providers();
     if (!p.travelEp) {
@@ -290,7 +292,7 @@
     panel.style.display = 'block';
     v.tabs[0][1]();
   }
-  function addButtons() {
+  function addButtons() { ['domaTravelAssistant','domaProductSearch'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove();});
     if (document.getElementById('domaResearchBtns')) return;
     var host = document.querySelector('#history,#drawer,#sidebar');
     if (!host) return;

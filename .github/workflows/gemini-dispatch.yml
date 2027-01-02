@@ -1,0 +1,62 @@
+name: Gemini Cloud Assistant - Dispatch
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  dispatch:
+    if: >-
+      ${{ github.event.sender.type == 'User' &&
+      github.event.issue.number == 2 &&
+      !github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '@gemini-cli') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ubuntu-latest
+    outputs:
+      command: ${{ steps.route.outputs.command }}
+      additional_context: ${{ steps.route.outputs.additional_context }}
+    steps:
+      - name: Route request
+        id: route
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        env:
+          REQUEST: ${{ github.event.comment.body }}
+        with:
+          script: |
+            const request = process.env.REQUEST || "";
+            if (request.startsWith("@gemini-cli /approve")) {
+              core.setFailed("Execution approvals are disabled. Gemini is currently read-only.");
+            } else if (request.startsWith("@gemini-cli")) {
+              core.setOutput("command", "invoke");
+              core.setOutput("additional_context", request.replace(/^@gemini-cli\\s*/, "").trim());
+            } else {
+              core.setOutput("command", "ignore");
+            }
+
+      - name: Acknowledge
+        if: ${{ steps.route.outputs.command == 'invoke' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPOSITORY" \
+            --body "Gemini received a read-only planning request. No repository files can be changed by this workflow. Track execution: $RUN_URL"
+
+  invoke:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'invoke' }}
+    uses: ./.github/workflows/gemini-invoke.yml
+    permissions:
+      contents: read
+      issues: write
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

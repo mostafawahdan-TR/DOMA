@@ -1,0 +1,1 @@
+import assert from 'node:assert';import{scoreProduct,margin}from'./research.mjs';assert.equal(scoreProduct({price:30,reviews:100,rating:4.5,margin:.4}).decision,'Go');assert.ok(margin({price:30,cost:8,fbaFee:5}).profit>0);console.log('AMAZON_RESEARCH_TESTS_PASS')

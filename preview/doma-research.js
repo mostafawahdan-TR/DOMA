@@ -72,7 +72,7 @@
   var css = document.createElement('style');
   css.textContent =
     '.dr-btn{display:block;width:100%;text-align:start;margin:8px 0;padding:14px;font-size:16px;font-weight:700;border-radius:12px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;cursor:pointer}' +
-    '#domaResearch{position:fixed;inset:0;width:100vw;height:100dvh;z-index:99998;background:#0b1220;display:none;overflow:auto}' +
+    '#domaResearch{direction:ltr;text-align:left;position:fixed;inset:0;width:100vw;height:100dvh;z-index:99998;background:#0b1220;display:none;overflow:auto}' +
     '#domaResearch .dr-card{width:100%;min-height:100dvh;box-sizing:border-box;margin:0;background:#101827;color:#eef2f8;border-radius:0;padding:28px clamp(16px,4vw,56px);font-family:system-ui,sans-serif}' +
     '#domaResearch h2{margin:4px 0 16px;font-size:clamp(26px,4vw,40px)}#domaResearch h3{margin:16px 0 8px;font-size:16px}' +
     '.dr-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}' +

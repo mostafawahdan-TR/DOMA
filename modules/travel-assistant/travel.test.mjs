@@ -7,3 +7,12 @@ assert.equal(bookingDraft({deepLink:'https://example.com'}).requiresHumanConfirm
 const log=new AuditLog();log.log('draft');assert.equal(log.events.length,1);
 const p=new CachedProvider(new FixtureProvider());assert.equal((await p.call('searchFlights',{from:'KWI',to:'DXB',departureDate:'2027-01-16'}))[0].availability,'NOT_LIVE');
 console.log('TRAVEL_TESTS_PASS');
+import{SCHEMAS,validateOffer,normalizeSearchQuery,RateLimiter,compareOffers,confirmBookingDraft}from'./travel.mjs';
+assert.ok(SCHEMAS.FlightOffer.includes('deepLink'));
+assert.equal(normalizeSearchQuery({from:' kwi ',to:'dxb',departureDate:'2027-01-16',returnDate:'2027-01-19',travelers:2}).from,'KWI');
+assert.throws(()=>normalizeSearchQuery({from:'KWI',to:'DXB',departureDate:'2027-01-19',returnDate:'2027-01-16'}));
+assert.throws(()=>validateOffer({id:'x',source:'fixture',availability:'NOT_LIVE',deepLink:'http://example.com'}));
+assert.equal(compareOffers([{id:'b',source:'fixture',availability:'NOT_LIVE',price:80},{id:'a',source:'fixture',availability:'NOT_LIVE',price:50}])[0].id,'a');
+const rl=new RateLimiter(2,1000);assert.equal(rl.allow(0),true);assert.equal(rl.allow(1),true);assert.equal(rl.allow(2),false);
+assert.equal(confirmBookingDraft(bookingDraft({id:'x'}),{confirmedBy:'owner'}).status,'CONFIRMED_FOR_HANDOFF');
+console.log('TRAVEL_SCHEMA_TESTS_PASS');
